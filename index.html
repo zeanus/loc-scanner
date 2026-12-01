@@ -235,16 +235,104 @@
     }
     .chip.active { background: #dbeafe; border-color: var(--primary); color: #1d4ed8; }
 
+    /* ================= 탭 2: 대량 관리 & G01~G33 구역 선택 패널 ================= */
     .toolbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
-    .toolbar .btn { padding: 10px 6px; font-size: 13px; min-width: 90px; }
-    .filter-scroll {
-      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 8px;
+    .toolbar .btn { padding: 10px 6px; font-size: 13px; min-width: 84px; }
+
+    .zone-panel {
+      background: var(--card); border-radius: 12px; padding: 11px 12px;
+      margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.06);
+      border: 1px solid #e5e7eb;
     }
-    .filter-pill {
-      white-space: nowrap; padding: 6px 12px; border-radius: 20px;
-      border: 1px solid var(--border); background: #fff; font-size: 13px; font-weight: 600; cursor: pointer;
+    .zone-panel-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
     }
-    .filter-pill.active { background: #1e293b; color: #fff; border-color: #1e293b; }
+    .zone-summary {
+      font-size: 13px; font-weight: 800; color: #1e293b;
+      display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    }
+    .zone-summary-badge {
+      background: #dbeafe; color: #1d4ed8; padding: 2px 8px;
+      border-radius: 12px; font-size: 12px; font-weight: 800;
+    }
+    .zone-head-actions { display: flex; gap: 5px; align-items: center; flex-shrink: 0; }
+    .btn-xs {
+      padding: 5px 9px; border-radius: 7px; border: 1px solid var(--border);
+      background: #f8fafc; color: #334155; font-size: 12px; font-weight: 700; cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn-xs.active {
+      background: #1e293b; color: #fff; border-color: #1e293b;
+    }
+
+    .zone-body {
+      margin-top: 10px; padding-top: 10px; border-top: 1px solid #f1f5f9;
+    }
+    .zone-body.collapsed { display: none; }
+
+    .zone-mode-row {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 6px; flex-wrap: wrap; margin-bottom: 8px;
+    }
+    .zone-opt-check {
+      display: flex; align-items: center; gap: 5px;
+      font-size: 12px; font-weight: 700; color: #374151; cursor: pointer;
+    }
+    .zone-range-tabs {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px;
+    }
+    .range-tab {
+      padding: 6px 2px; border-radius: 7px; border: 1px solid var(--border);
+      background: #f9fafb; font-size: 11px; font-weight: 700; color: #475569; cursor: pointer;
+    }
+    .range-tab.active {
+      background: #334155; color: #fff; border-color: #334155;
+    }
+
+    .zone-grid {
+      display: grid; grid-template-columns: repeat(5, 1fr); gap: 5px;
+    }
+    @media (min-width: 440px) {
+      .zone-grid { grid-template-columns: repeat(6, 1fr); }
+    }
+    .zone-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 7px 2px; border-radius: 8px; border: 1px solid var(--border);
+      background: #fff; cursor: pointer; transition: 0.1s; min-height: 44px;
+    }
+    .zone-btn .z-name { font-size: 13px; font-weight: 800; color: #111827; line-height: 1.1; }
+    .zone-btn .z-cnt {
+      font-size: 10px; font-weight: 700; color: #16a34a; margin-top: 2px;
+      background: #dcfce7; padding: 1px 6px; border-radius: 10px;
+    }
+    .zone-btn.zero {
+      background: #f9fafb; border-color: #e5e7eb; opacity: 0.52;
+    }
+    .zone-btn.zero .z-name { color: #6b7280; font-weight: 600; }
+    .zone-btn.zero .z-cnt { background: #f3f4f6; color: #9ca3af; }
+
+    .zone-btn.selected {
+      background: var(--primary); border-color: var(--primary); opacity: 1;
+      box-shadow: 0 2px 5px rgba(37, 99, 235, 0.28);
+    }
+    .zone-btn.selected .z-name { color: #fff; }
+    .zone-btn.selected .z-cnt { background: rgba(255,255,255,0.22); color: #fff; }
+
+    /* 상태 필터 + 검색 줄 */
+    .sub-filter-row {
+      display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap;
+    }
+    .status-seg {
+      display: flex; background: #e5e7eb; padding: 2px; border-radius: 8px; gap: 2px;
+    }
+    .seg-btn {
+      padding: 6px 9px; border: none; border-radius: 6px; background: transparent;
+      font-size: 12px; font-weight: 700; color: #4b5563; cursor: pointer; white-space: nowrap;
+    }
+    .seg-btn.active { background: #fff; color: #111827; box-shadow: 0 1px 2px rgba(0,0,0,0.08); }
+    .search-input {
+      flex: 1; min-width: 120px; padding: 7px 10px !important; font-size: 13px !important;
+    }
 
     .loc-item {
       display: flex; align-items: center; gap: 10px;
@@ -340,22 +428,66 @@
     </div>
   </div>
 
-  <!-- 탭 2: 입고 현황 및 엑셀 복사 -->
+  <!-- 탭 2: 입고 현황 및 G01~G33 구역 선택 -->
   <div id="sec-list" class="container section">
     <div class="toolbar">
       <button type="button" class="btn btn-primary" onclick="copySelected()">📋 선택 복사</button>
       <button type="button" class="btn btn-amber" onclick="batchUpdate('선점중')">🏷️ 선점</button>
       <button type="button" class="btn btn-green" onclick="batchUpdate('입고완료')">✅ 입고완료</button>
-      <button type="button" class="btn btn-dark" style="flex:0.35; min-width:52px;" onclick="loadList()">🔄</button>
+      <button type="button" class="btn btn-dark" style="flex:0.35; min-width:50px;" onclick="loadList()">🔄</button>
     </div>
 
-    <div class="filter-scroll" id="gFilterBar"></div>
+    <!-- G01 ~ G33 구역 선택 패널 -->
+    <div class="zone-panel">
+      <div class="zone-panel-head">
+        <div class="zone-summary">
+          <span>📍 구역:</span>
+          <span id="zoneSummaryBadge" class="zone-summary-badge">전체 (G01~G33)</span>
+        </div>
+        <div class="zone-head-actions">
+          <button type="button" id="btnResetZone" class="btn-xs" style="display:none;" onclick="clearZoneFilter()">전체 보기</button>
+          <button type="button" id="btnToggleZonePanel" class="btn-xs active" onclick="toggleZonePanel()">접기 ▲</button>
+        </div>
+      </div>
+
+      <div id="zonePanelBody" class="zone-body">
+        <div class="zone-mode-row">
+          <label class="zone-opt-check">
+            <input type="checkbox" id="chkMultiZone" onchange="toggleMultiZoneMode(this.checked)">
+            여러 구역 같이 선택
+          </label>
+          <label class="zone-opt-check">
+            <input type="checkbox" id="chkOnlyNonEmpty" onchange="toggleOnlyNonEmpty(this.checked)">
+            빈자리 있는 구역만
+          </label>
+        </div>
+
+        <div class="zone-range-tabs" id="zoneRangeTabs">
+          <button type="button" class="range-tab active" data-range="ALL" onclick="setZoneRange('ALL')">전체</button>
+          <button type="button" class="range-tab" data-range="1-11" onclick="setZoneRange('1-11')">G01~11</button>
+          <button type="button" class="range-tab" data-range="12-22" onclick="setZoneRange('12-22')">G12~22</button>
+          <button type="button" class="range-tab" data-range="23-33" onclick="setZoneRange('23-33')">G23~33</button>
+        </div>
+
+        <div class="zone-grid" id="zoneGrid"></div>
+      </div>
+    </div>
+
+    <!-- 상태 필터 + 빠른 검색 -->
+    <div class="sub-filter-row">
+      <div class="status-seg">
+        <button type="button" class="seg-btn active" data-st="ALL" onclick="setStatusFilter('ALL')">전체</button>
+        <button type="button" class="seg-btn" data-st="빈자리" onclick="setStatusFilter('빈자리')">빈자리</button>
+        <button type="button" class="seg-btn" data-st="선점중" onclick="setStatusFilter('선점중')">선점중</button>
+      </div>
+      <input type="text" id="listSearchInput" class="search-input" placeholder="번호·이름 검색 (예: 15-03)" oninput="setSearchQuery(this.value)">
+    </div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:0 4px;">
       <label style="font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px;">
-        <input type="checkbox" id="chkAll" class="loc-chk" onchange="toggleAllChk(this.checked)"> 전체 선택
+        <input type="checkbox" id="chkAll" class="loc-chk" onchange="toggleAllChk(this.checked)"> 현재 목록 전체 선택
       </label>
-      <span id="listCountText" style="font-size:13px; color:#4b5563;">총 0건</span>
+      <span id="listCountText" style="font-size:13px; font-weight:700; color:#374151;">표시 0건 / 전체 0건</span>
     </div>
 
     <div id="locListContainer">불러오는 중...</div>
@@ -404,6 +536,7 @@
   <script>
     const LOCATION_REGEX = /^[0-9A-Z]+(-[0-9A-Z]+){2,3}$/i;
     const MAX_TIERS = 7;
+    const MAX_G_ZONE = 33; // G01 ~ G33 기본 구역
     const QUEUE_STORAGE_KEY = 'wms_bg_sync_queue_v1';
     const CAM_ID_KEY = 'wms_preferred_cam_id_v1';
     const CAM_LABEL_KEY = 'wms_preferred_cam_label_v1';
@@ -430,10 +563,28 @@
     let isQueueProcessing = false;
     let syncDoneHideTimer = null;
 
-    let recentItems = []; // { id, code, state: 'saving'|'saved'|'dup'|'err', msg }
-    let serverData = [];  // 서버에서 받아온 원본 목록
-    let allData = [];     // 화면에 표시할 병합 목록
-    let filterG = 'ALL';
+    let recentItems = [];
+    let serverData = [];
+    let allData = [];
+
+    // G01~G33 구역 필터 및 목록 필터 상태
+    let selectedZones = new Set(); // 비어 있으면 전체 구역
+    let multiZoneMode = false;
+    let onlyNonEmptyZones = false;
+    let zoneRange = 'ALL'; // 'ALL' | '1-11' | '12-22' | '23-33'
+    let zonePanelOpen = true;
+    let statusFilter = 'ALL'; // 'ALL' | '빈자리' | '선점중'
+    let searchQuery = '';
+
+    // G1 -> G01 통일 정규화 (G01~G33 매칭 일관성 확보)
+    function normalizeGLine(gRaw) {
+      const s = String(gRaw || '').trim().toUpperCase();
+      const m = s.match(/^([A-Z]+)(\d+)$/);
+      if (m) {
+        return m[1] + String(parseInt(m[2], 10)).padStart(2, '0');
+      }
+      return s;
+    }
 
     function showError(msg) {
       const box = document.getElementById('errorBox');
@@ -456,6 +607,7 @@
       if (savedWorker) document.getElementById('workerName').value = savedWorker;
       initTierButtons();
       restoreQueueFromStorage();
+      renderZonePanel();
       loadList();
       if (syncQueue.length > 0) {
         processSyncQueue();
@@ -515,7 +667,7 @@
       } catch (e) {}
     }
 
-    // ================= 백그라운드 대기열 (0초 체감 저장 핵심) =================
+    // ================= 백그라운드 대기열 (0초 체감 저장) =================
     function persistQueue() {
       try {
         localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(syncQueue));
@@ -660,7 +812,9 @@
     function rebuildMergedData() {
       const map = new Map();
       serverData.forEach(item => {
-        map.set(item.code.toUpperCase(), Object.assign({}, item));
+        const cloned = Object.assign({}, item);
+        cloned.gLineNorm = normalizeGLine(cloned.gLine || (String(cloned.code || '').split('-')[1] || ''));
+        map.set(cloned.code.toUpperCase(), cloned);
       });
 
       syncQueue.forEach(task => {
@@ -669,10 +823,12 @@
           const code = String(p.code || '').toUpperCase();
           if (!map.has(code)) {
             const parts = code.split('-');
+            const gRaw = parts[1] || '';
             map.set(code, {
               code: code,
               floor: parts[0] || '',
-              gLine: parts[1] || '',
+              gLine: gRaw,
+              gLineNorm: normalizeGLine(gRaw),
               bay: parts[2] || '',
               level: parts[3] || '',
               status: '빈자리',
@@ -701,8 +857,8 @@
       const merged = Array.from(map.values());
       merged.sort((a, b) => {
         if (a.floor !== b.floor) return String(a.floor).localeCompare(String(b.floor));
-        const gA = parseInt(String(a.gLine).replace(/\D/g, ''), 10) || 0;
-        const gB = parseInt(String(b.gLine).replace(/\D/g, ''), 10) || 0;
+        const gA = parseInt(String(a.gLineNorm || a.gLine).replace(/\D/g, ''), 10) || 0;
+        const gB = parseInt(String(b.gLineNorm || b.gLine).replace(/\D/g, ''), 10) || 0;
         if (gA !== gB) return gA - gB;
         const bayA = parseInt(a.bay, 10) || 0;
         const bayB = parseInt(b.bay, 10) || 0;
@@ -712,7 +868,7 @@
 
       allData = merged;
       document.getElementById('totalBadge').textContent = allData.length;
-      renderFilters();
+      renderZonePanel();
       renderList();
     }
 
@@ -762,7 +918,6 @@
     function findSavedOrBestCamera(rears) {
       if (!rears || rears.length === 0) return null;
 
-      // 1순위: 사용자가 이전에 선택해 저장된 렌즈
       const savedId = localStorage.getItem(CAM_ID_KEY);
       const savedLabel = localStorage.getItem(CAM_LABEL_KEY);
       if (savedId) {
@@ -774,7 +929,6 @@
         if (byLabel) return { device: byLabel, source: 'saved' };
       }
 
-      // 2순위: 해상도·자동초점·플래시 기준 최고 성능 후면 카메라 자동 선별
       let best = rears[0];
       let bestScore = scoreCameraDevice(rears[0]);
       let minScore = bestScore;
@@ -911,7 +1065,6 @@
       let targetDeviceId = explicitDeviceId || null;
       let pickedSource = explicitDeviceId ? 'manual' : 'none';
 
-      // 이미 카메라 권한이 있는 경우: 열기 전에 저장된 렌즈 또는 최고화질 렌즈를 먼저 선택
       if (!targetDeviceId) {
         try {
           const preRears = await enumerateRearCameras();
@@ -927,7 +1080,6 @@
         } catch (e) {}
       }
 
-      // 선택된 렌즈로 열기 (실패 시 기본 후면 카메라로 안전 폴백)
       try {
         nativeStream = await openHighResStream(targetDeviceId);
       } catch (openErr) {
@@ -938,11 +1090,9 @@
 
       nativeTrack = nativeStream.getVideoTracks()[0];
 
-      // 권한 획득 후 전체 후면 카메라 목록 갱신
       rearCameras = await enumerateRearCameras();
       let activeId = (nativeTrack && nativeTrack.getSettings) ? nativeTrack.getSettings().deviceId : '';
 
-      // 처음 실행(권한 방금 허용됨)이거나 저장된 렌즈가 아직 없을 때, 더 나은 고화질 메인 카메라가 있는지 검사
       if (!explicitDeviceId && rearCameras.length >= 2) {
         const picked = findSavedOrBestCamera(rearCameras);
         if (picked && picked.device && picked.device.deviceId && picked.device.deviceId !== activeId &&
@@ -955,7 +1105,6 @@
             activeId = (nativeTrack && nativeTrack.getSettings) ? nativeTrack.getSettings().deviceId : '';
           } catch (e) {}
         } else if (!localStorage.getItem(CAM_ID_KEY)) {
-          // InputDeviceInfo에서 해상도 구분이 안 된 기기: 현재 카메라가 저화질(1280 미만)이거나 자동초점이 없으면 다른 후면 렌즈 중 최고화질 탐색
           const curSettings = nativeTrack.getSettings ? nativeTrack.getSettings() : {};
           const curCaps = nativeTrack.getCapabilities ? nativeTrack.getCapabilities() : {};
           const curHasFocus = Array.isArray(curCaps.focusMode) && curCaps.focusMode.includes('continuous');
@@ -1002,7 +1151,6 @@
       if (foundIdx >= 0) currentCamIdx = foundIdx;
       document.getElementById('btnSwitchCam').style.display = rearCameras.length >= 2 ? 'block' : 'none';
 
-      // 수동 전환 시 해당 렌즈를 기본 카메라로 영구 저장
       if (explicitDeviceId && activeId) {
         const matched = rearCameras.find(c => c.deviceId === activeId);
         savePreferredCamera(activeId, (matched && matched.label) || nativeTrack.label || '');
@@ -1550,7 +1698,7 @@
       });
     }
 
-    // ================= 탭 2: 입고 현황 관리 =================
+    // ================= 탭 2: 입고 현황 및 G01~G33 구역 필터 =================
     function switchTab(tab) {
       document.getElementById('tabScanBtn').classList.toggle('active', tab === 'scan');
       document.getElementById('tabListBtn').classList.toggle('active', tab === 'list');
@@ -1577,31 +1725,190 @@
       }
     }
 
-    function renderFilters() {
-      const bar = document.getElementById('gFilterBar');
-      const gSet = [...new Set(allData.map(d => d.gLine).filter(Boolean))];
-      let html = `<button type="button" class="filter-pill ${filterG === 'ALL' ? 'active' : ''}" onclick="setFilter('ALL')">전체 (${allData.length})</button>`;
-      gSet.forEach(g => {
-        const cnt = allData.filter(d => d.gLine === g).length;
-        html += `<button type="button" class="filter-pill ${filterG === g ? 'active' : ''}" onclick="setFilter('${g}')">${g} (${cnt})</button>`;
-      });
-      bar.innerHTML = html;
+    function toggleZonePanel() {
+      zonePanelOpen = !zonePanelOpen;
+      document.getElementById('zonePanelBody').classList.toggle('collapsed', !zonePanelOpen);
+      const btn = document.getElementById('btnToggleZonePanel');
+      btn.textContent = zonePanelOpen ? '접기 ▲' : '구역 선택 ▼';
+      btn.classList.toggle('active', zonePanelOpen);
     }
 
-    function setFilter(g) {
-      filterG = g;
+    function toggleMultiZoneMode(checked) {
+      multiZoneMode = checked;
+      if (!multiZoneMode && selectedZones.size > 1) {
+        const first = Array.from(selectedZones)[0];
+        selectedZones = new Set([first]);
+      }
       document.getElementById('chkAll').checked = false;
-      renderFilters();
+      renderZonePanel();
       renderList();
+    }
+
+    function toggleOnlyNonEmpty(checked) {
+      onlyNonEmptyZones = checked;
+      renderZonePanel();
+    }
+
+    function setZoneRange(rangeKey) {
+      zoneRange = rangeKey;
+      document.querySelectorAll('#zoneRangeTabs .range-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.range === rangeKey);
+      });
+      renderZonePanel();
+    }
+
+    function clearZoneFilter() {
+      selectedZones.clear();
+      document.getElementById('chkAll').checked = false;
+      renderZonePanel();
+      renderList();
+    }
+
+    function onZoneClick(zoneCode) {
+      if (multiZoneMode) {
+        if (selectedZones.has(zoneCode)) {
+          selectedZones.delete(zoneCode);
+        } else {
+          selectedZones.add(zoneCode);
+        }
+      } else {
+        if (selectedZones.size === 1 && selectedZones.has(zoneCode)) {
+          // 같은 구역을 다시 누르면 전체 보기로 복귀
+          selectedZones.clear();
+        } else {
+          selectedZones = new Set([zoneCode]);
+        }
+      }
+      document.getElementById('chkAll').checked = false;
+      renderZonePanel();
+      renderList();
+    }
+
+    function setStatusFilter(st) {
+      statusFilter = st;
+      document.querySelectorAll('.status-seg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.st === st);
+      });
+      document.getElementById('chkAll').checked = false;
+      renderList();
+    }
+
+    function setSearchQuery(val) {
+      searchQuery = String(val || '').trim().toUpperCase();
+      document.getElementById('chkAll').checked = false;
+      renderList();
+    }
+
+    function buildZoneCounts() {
+      const counts = new Map();
+      for (let i = 1; i <= MAX_G_ZONE; i++) {
+        counts.set('G' + String(i).padStart(2, '0'), 0);
+      }
+      allData.forEach(item => {
+        const g = item.gLineNorm || normalizeGLine(item.gLine);
+        if (!g) return;
+        counts.set(g, (counts.get(g) || 0) + 1);
+      });
+      return counts;
+    }
+
+    function inSelectedRange(zoneCode) {
+      if (zoneRange === 'ALL') return true;
+      const m = zoneCode.match(/^G(\d+)$/);
+      if (!m) return true; // G 이외의 특수 구역은 항상 표시
+      const n = parseInt(m[1], 10);
+      if (zoneRange === '1-11') return n >= 1 && n <= 11;
+      if (zoneRange === '12-22') return n >= 12 && n <= 22;
+      if (zoneRange === '23-33') return n >= 23 && n <= 33;
+      return true;
+    }
+
+    function renderZonePanel() {
+      const counts = buildZoneCounts();
+      const summaryEl = document.getElementById('zoneSummaryBadge');
+      const resetBtn = document.getElementById('btnResetZone');
+
+      if (selectedZones.size === 0) {
+        summaryEl.textContent = `전체 (${allData.length}건)`;
+        resetBtn.style.display = 'none';
+      } else {
+        const sortedSel = Array.from(selectedZones).sort((a, b) => {
+          const nA = parseInt(a.replace(/\D/g, ''), 10) || 0;
+          const nB = parseInt(b.replace(/\D/g, ''), 10) || 0;
+          return nA - nB;
+        });
+        const label = sortedSel.length <= 3
+          ? sortedSel.join(', ')
+          : `${sortedSel.slice(0, 2).join(', ')} 외 ${sortedSel.length - 2}개`;
+        let sumCnt = 0;
+        sortedSel.forEach(z => { sumCnt += (counts.get(z) || 0); });
+        summaryEl.textContent = `${label} (${sumCnt}건)`;
+        resetBtn.style.display = 'inline-block';
+      }
+
+      // 기본 G01~G33 + 추가로 존재하는 기타 구역 정렬
+      const zoneKeys = Array.from(counts.keys()).sort((a, b) => {
+        const isGa = /^G\d+$/.test(a);
+        const isGb = /^G\d+$/.test(b);
+        if (isGa && isGb) return parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10);
+        if (isGa) return -1;
+        if (isGb) return 1;
+        return a.localeCompare(b);
+      });
+
+      const visibleZones = zoneKeys.filter(z => {
+        if (!inSelectedRange(z)) return false;
+        if (onlyNonEmptyZones && (counts.get(z) || 0) === 0 && !selectedZones.has(z)) return false;
+        return true;
+      });
+
+      const grid = document.getElementById('zoneGrid');
+      if (visibleZones.length === 0) {
+        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:12px; font-size:12px; color:#6b7280;">해당 구간에 등록된 빈 자리가 없습니다.</div>`;
+        return;
+      }
+
+      grid.innerHTML = visibleZones.map(z => {
+        const cnt = counts.get(z) || 0;
+        const isSel = selectedZones.has(z);
+        const zeroCls = (cnt === 0 && !isSel) ? ' zero' : '';
+        const selCls = isSel ? ' selected' : '';
+        return `
+          <button type="button" class="zone-btn${zeroCls}${selCls}" onclick="onZoneClick('${z}')">
+            <span class="z-name">${z}</span>
+            <span class="z-cnt">${cnt}</span>
+          </button>
+        `;
+      }).join('');
+    }
+
+    function getFilteredData() {
+      return allData.filter(item => {
+        if (selectedZones.size > 0) {
+          const g = item.gLineNorm || normalizeGLine(item.gLine);
+          if (!selectedZones.has(g)) return false;
+        }
+        if (statusFilter !== 'ALL' && item.status !== statusFilter) {
+          return false;
+        }
+        if (searchQuery) {
+          const hay = `${item.code} ${item.worker} ${item.memo}`.toUpperCase();
+          if (!hay.includes(searchQuery)) return false;
+        }
+        return true;
+      });
     }
 
     function renderList() {
       const container = document.getElementById('locListContainer');
-      const filtered = filterG === 'ALL' ? allData : allData.filter(d => d.gLine === filterG);
-      document.getElementById('listCountText').textContent = `총 ${filtered.length}건`;
+      const filtered = getFilteredData();
+      document.getElementById('listCountText').textContent = `표시 ${filtered.length}건 / 전체 ${allData.length}건`;
 
       if (filtered.length === 0) {
-        container.innerHTML = `<div class="card" style="text-align:center; padding:30px; color:#6b7280;">현재 등록된 빈 로케이션이 없습니다.</div>`;
+        const msg = allData.length === 0
+          ? '현재 등록된 빈 로케이션이 없습니다.'
+          : '선택한 구역·조건에 해당하는 빈 로케이션이 없습니다.';
+        container.innerHTML = `<div class="card" style="text-align:center; padding:30px; color:#6b7280;">${msg}</div>`;
         return;
       }
 
@@ -1638,7 +1945,8 @@
     function copySelected() {
       let codes = getCheckedCodes();
       if (codes.length === 0) {
-        const filtered = filterG === 'ALL' ? allData : allData.filter(d => d.gLine === filterG);
+        // 체크한 게 없으면 현재 필터링된 구역·조건의 '빈자리' 전체 복사
+        const filtered = getFilteredData();
         codes = filtered.filter(d => d.status === '빈자리').map(d => d.code);
       }
       if (codes.length === 0) { showToast('복사할 로케이션이 없습니다.'); return; }
