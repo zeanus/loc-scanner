@@ -14,6 +14,7 @@
   <style>
     :root {
       --primary: #2563eb;
+      --floor-accent: #2563eb;
       --success: #16a34a;
       --warn: #d97706;
       --danger: #dc2626;
@@ -29,22 +30,56 @@
       background: var(--bg); color: var(--text);
     }
 
+    /* 상단 고정 헤더 (1층/2층/3층 최상위 탭 + 스캔/현황 서브 탭 + 동기화 바) */
+    .sticky-header {
+      position: sticky; top: 0; z-index: 25;
+      background: var(--card);
+      box-shadow: 0 1px 4px rgba(0,0,0,0.08);
+    }
+
+    .floor-top-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr);
+      gap: 6px; padding: 8px 10px;
+      background: #0f172a;
+    }
+    .floor-top-btn {
+      display: flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 9px 4px; border: 1px solid rgba(255,255,255,0.14);
+      border-radius: 9px; background: rgba(255,255,255,0.07);
+      color: #cbd5e1; font-size: 14px; font-weight: 800;
+      cursor: pointer; transition: 0.12s;
+    }
+    .floor-top-btn .f-cnt {
+      font-size: 11px; font-weight: 800; padding: 1px 6px;
+      border-radius: 10px; background: rgba(255,255,255,0.14); color: #e2e8f0;
+    }
+    .floor-top-btn.active {
+      background: var(--floor-accent); color: #fff;
+      border-color: rgba(255,255,255,0.35);
+      box-shadow: 0 2px 8px rgba(0,0,0,0.28);
+    }
+    .floor-top-btn.active .f-cnt {
+      background: rgba(255,255,255,0.25); color: #fff;
+    }
+
     .tabs {
-      display: flex; position: sticky; top: 0; z-index: 20;
-      background: var(--card); border-bottom: 1px solid var(--border);
+      display: flex; background: var(--card);
+      border-bottom: 1px solid var(--border);
     }
     .tab-btn {
-      flex: 1; padding: 14px 8px; border: none; background: none;
-      font-size: 15px; font-weight: 700; color: #6b7280; cursor: pointer;
+      flex: 1; padding: 12px 8px; border: none; background: none;
+      font-size: 14px; font-weight: 800; color: #6b7280; cursor: pointer;
       border-bottom: 3px solid transparent;
     }
-    .tab-btn.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .tab-btn.active {
+      color: var(--floor-accent);
+      border-bottom-color: var(--floor-accent);
+    }
 
     /* 백그라운드 동기화 상태 바 */
     .sync-bar {
       display: none; align-items: center; justify-content: space-between; gap: 8px;
-      padding: 8px 14px; font-size: 12px; font-weight: 700;
-      position: sticky; top: 49px; z-index: 19;
+      padding: 7px 14px; font-size: 12px; font-weight: 700;
     }
     .sync-bar.syncing { display: flex; background: #eff6ff; color: #1d4ed8; border-bottom: 1px solid #bfdbfe; }
     .sync-bar.done { display: flex; background: #f0fdf4; color: #15803d; border-bottom: 1px solid #bbf7d0; }
@@ -65,6 +100,14 @@
       margin-bottom: 10px; display: none; word-break: break-word;
     }
 
+    .floor-mode-pill {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: #eff6ff; border: 1px solid #bfdbfe; color: #1e3a8a;
+      padding: 8px 12px; border-radius: 10px; font-size: 12px; font-weight: 700;
+      margin-bottom: 10px;
+    }
+    .floor-mode-pill strong { color: var(--floor-accent); font-weight: 900; }
+
     .card {
       background: var(--card); border-radius: 12px; padding: 12px;
       margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.06);
@@ -76,7 +119,7 @@
 
     /* 스캐너 뷰파인더 */
     .scanner-wrap {
-      position: relative; width: 100%; height: 280px;
+      position: relative; width: 100%; height: 270px;
       background: #0f172a; border-radius: 12px; overflow: hidden;
       margin-bottom: 10px;
     }
@@ -87,7 +130,7 @@
       width: 100%; height: 100%; display: none;
     }
     #reader video {
-      width: 100% !important; height: 280px !important; object-fit: cover !important;
+      width: 100% !important; height: 270px !important; object-fit: cover !important;
     }
 
     .aim-overlay {
@@ -131,7 +174,7 @@
       font-size: 14px; font-weight: 700; color: #fff; cursor: pointer;
       white-space: nowrap;
     }
-    .btn-primary { background: var(--primary); }
+    .btn-primary { background: var(--floor-accent); }
     .btn-dark { background: #334155; }
     .btn-amber { background: var(--warn); }
     .btn-green { background: var(--success); }
@@ -172,6 +215,7 @@
       background: #fee2e2; color: var(--danger); white-space: nowrap;
     }
 
+    /* 스캔 확인 및 수정 모달 */
     .modal-backdrop {
       position: fixed; inset: 0; background: rgba(15, 23, 42, 0.68);
       display: none; align-items: flex-end; justify-content: center;
@@ -189,11 +233,14 @@
     }
     .modal-header {
       display: flex; justify-content: space-between; align-items: center;
-      margin-bottom: 8px;
+      margin-bottom: 8px; gap: 6px;
     }
     .modal-badge {
       display: inline-block; background: #dbeafe; color: #1d4ed8;
       font-size: 12px; font-weight: 800; padding: 3px 10px; border-radius: 20px;
+    }
+    .modal-badge.warn {
+      background: #fef3c7; color: #b45309;
     }
     .edit-hint { font-size: 12px; color: #6b7280; font-weight: 600; }
 
@@ -202,10 +249,21 @@
       background: #0f172a; color: #38bdf8;
       border: 2px solid #38bdf8 !important; border-radius: 12px !important;
       padding: 13px 10px !important; text-align: center;
-      font-size: 25px !important; font-weight: 900; letter-spacing: 1px;
+      font-size: 24px !important; font-weight: 900; letter-spacing: 1px;
       text-transform: uppercase; margin-bottom: 10px;
     }
     .modal-code-input:focus { outline: none; border-color: #60a5fa !important; }
+
+    .modal-floor-row {
+      display: flex; gap: 6px; align-items: center; margin-bottom: 10px;
+    }
+    .modal-floor-btn {
+      flex: 1; padding: 7px 4px; border: 1px solid var(--border); border-radius: 8px;
+      background: #f8fafc; font-size: 13px; font-weight: 800; color: #334155; cursor: pointer;
+    }
+    .modal-floor-btn.selected {
+      background: #1e293b; color: #fff; border-color: #1e293b;
+    }
 
     .nudge-row {
       display: flex; gap: 6px; align-items: center; margin-bottom: 10px;
@@ -225,7 +283,7 @@
       background: #f9fafb; font-size: 14px; font-weight: 800; cursor: pointer;
     }
     .tier-btn.selected {
-      background: var(--primary); color: #fff; border-color: var(--primary);
+      background: var(--floor-accent); color: #fff; border-color: var(--floor-accent);
     }
 
     .chip-wrap { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
@@ -235,7 +293,7 @@
     }
     .chip.active { background: #dbeafe; border-color: var(--primary); color: #1d4ed8; }
 
-    /* ================= 탭 2: 대량 관리 & G01~G33 구역 선택 패널 ================= */
+    /* ================= 탭 2: 대량 관리 & 구역 선택 패널 ================= */
     .toolbar { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
     .toolbar .btn { padding: 10px 6px; font-size: 13px; min-width: 84px; }
 
@@ -300,7 +358,7 @@
       padding: 7px 2px; border-radius: 8px; border: 1px solid var(--border);
       background: #fff; cursor: pointer; transition: 0.1s; min-height: 44px;
     }
-    .zone-btn .z-name { font-size: 13px; font-weight: 800; color: #111827; line-height: 1.1; }
+    .zone-btn .z-name { font-size: 12px; font-weight: 800; color: #111827; line-height: 1.1; }
     .zone-btn .z-cnt {
       font-size: 10px; font-weight: 700; color: #16a34a; margin-top: 2px;
       background: #dcfce7; padding: 1px 6px; border-radius: 10px;
@@ -312,13 +370,12 @@
     .zone-btn.zero .z-cnt { background: #f3f4f6; color: #9ca3af; }
 
     .zone-btn.selected {
-      background: var(--primary); border-color: var(--primary); opacity: 1;
+      background: var(--floor-accent); border-color: var(--floor-accent); opacity: 1;
       box-shadow: 0 2px 5px rgba(37, 99, 235, 0.28);
     }
     .zone-btn.selected .z-name { color: #fff; }
     .zone-btn.selected .z-cnt { background: rgba(255,255,255,0.22); color: #fff; }
 
-    /* 상태 필터 + 검색 줄 */
     .sub-filter-row {
       display: flex; gap: 6px; align-items: center; margin-bottom: 8px; flex-wrap: wrap;
     }
@@ -341,7 +398,7 @@
     }
     .loc-item.reserved { border-left-color: var(--warn); background: #fffbeb; }
     .loc-item.pending-item { border-left-color: var(--primary); background: #f8fafc; }
-    .loc-chk { width: 20px; height: 20px; accent-color: var(--primary); }
+    .loc-chk { width: 20px; height: 20px; accent-color: var(--floor-accent); }
     .loc-info { flex: 1; }
     .loc-code { font-size: 16px; font-weight: 800; }
     .loc-meta { font-size: 12px; color: #6b7280; margin-top: 2px; }
@@ -354,26 +411,41 @@
     .badge-sync { background: #dbeafe; color: #1d4ed8; }
 
     #toast {
-      position: fixed; top: 62px; left: 50%; transform: translateX(-50%);
-      background: rgba(17,24,39,0.93); color: #fff; padding: 10px 18px;
+      position: fixed; top: 106px; left: 50%; transform: translateX(-50%);
+      background: rgba(17,24,39,0.94); color: #fff; padding: 10px 18px;
       border-radius: 24px; font-size: 14px; font-weight: 600;
       opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 100;
-      white-space: nowrap;
+      white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis;
     }
     #toast.show { opacity: 1; }
   </style>
 </head>
 <body>
 
-  <div class="tabs">
-    <button type="button" class="tab-btn active" id="tabScanBtn" onclick="switchTab('scan')">📷 바코드 스캔</button>
-    <button type="button" class="tab-btn" id="tabListBtn" onclick="switchTab('list')">📋 입고 현황 (<span id="totalBadge">0</span>)</button>
-  </div>
+  <!-- 최상단 고정 헤더: 1층/2층/3층 독립 탭 + 스캔/현황 탭 -->
+  <div class="sticky-header">
+    <div class="floor-top-tabs" id="floorTopTabs">
+      <button type="button" class="floor-top-btn" data-floor="1F" onclick="selectFloor('1F')">
+        <span>1층</span><span class="f-cnt" id="cnt-1F">0</span>
+      </button>
+      <button type="button" class="floor-top-btn" data-floor="2F" onclick="selectFloor('2F')">
+        <span>2층</span><span class="f-cnt" id="cnt-2F">0</span>
+      </button>
+      <button type="button" class="floor-top-btn" data-floor="3F" onclick="selectFloor('3F')">
+        <span>3층</span><span class="f-cnt" id="cnt-3F">0</span>
+      </button>
+    </div>
 
-  <!-- 백그라운드 전송 상태 표시 바 -->
-  <div id="syncBar" class="sync-bar">
-    <span id="syncText"></span>
-    <button type="button" id="syncRetryBtn" class="sync-retry-btn" style="display:none;" onclick="retryFailedTasks()">재전송</button>
+    <div class="tabs">
+      <button type="button" class="tab-btn active" id="tabScanBtn" onclick="switchTab('scan')">📷 <span id="tabScanFloorLbl">3층</span> 스캔</button>
+      <button type="button" class="tab-btn" id="tabListBtn" onclick="switchTab('list')">📋 <span id="tabListFloorLbl">3층</span> 현황 (<span id="totalBadge">0</span>)</button>
+    </div>
+
+    <!-- 백그라운드 전송 상태 표시 바 -->
+    <div id="syncBar" class="sync-bar">
+      <span id="syncText"></span>
+      <button type="button" id="syncRetryBtn" class="sync-retry-btn" style="display:none;" onclick="retryFailedTasks()">재전송</button>
+    </div>
   </div>
 
   <div id="toast"></div>
@@ -381,6 +453,11 @@
   <!-- 탭 1: 고속 바코드 스캔 -->
   <div id="sec-scan" class="container section active">
     <div id="errorBox" class="error-banner"></div>
+
+    <div class="floor-mode-pill" id="floorModePill">
+      <span>🏢 현재 <strong id="pillFloorText">3층 (3F)</strong> 스캔 모드</span>
+      <span id="pillPrefixHint">층 없는 바코드 → <strong>3F-</strong> 자동 부착</span>
+    </div>
 
     <div class="scanner-wrap" onclick="triggerRefocus()">
       <video id="nativeVideo" autoplay playsinline muted></video>
@@ -415,9 +492,12 @@
     </div>
 
     <div class="card">
-      <div class="card-title">바코드 훼손 시 직접 입력</div>
+      <div class="card-title">
+        <span>바코드 훼손 시 직접 입력</span>
+        <span style="color:#6b7280; font-weight:500;" id="manualPrefixNote">층 생략 시 자동 부착</span>
+      </div>
       <div class="row-flex">
-        <input type="text" id="manualCode" placeholder="예: 3F-G01-12-04" style="text-transform:uppercase;">
+        <input type="text" id="manualCode" placeholder="예: G01-12-04" style="text-transform:uppercase;">
         <button type="button" class="btn btn-dark" style="flex:0.35; padding:10px;" onclick="openManualConfirm()">확인</button>
       </div>
     </div>
@@ -428,7 +508,7 @@
     </div>
   </div>
 
-  <!-- 탭 2: 입고 현황 및 G01~G33 구역 선택 -->
+  <!-- 탭 2: 선택된 층의 입고 현황 및 구역 선택 -->
   <div id="sec-list" class="container section">
     <div class="toolbar">
       <button type="button" class="btn btn-primary" onclick="copySelected()">📋 선택 복사</button>
@@ -437,12 +517,12 @@
       <button type="button" class="btn btn-dark" style="flex:0.35; min-width:50px;" onclick="loadList()">🔄</button>
     </div>
 
-    <!-- G01 ~ G33 구역 선택 패널 -->
+    <!-- 해당 층 전용 구역 선택 패널 -->
     <div class="zone-panel">
       <div class="zone-panel-head">
         <div class="zone-summary">
-          <span>📍 구역:</span>
-          <span id="zoneSummaryBadge" class="zone-summary-badge">전체 (G01~G33)</span>
+          <span id="zoneTitleLabel">📍 3F 구역:</span>
+          <span id="zoneSummaryBadge" class="zone-summary-badge">전체</span>
         </div>
         <div class="zone-head-actions">
           <button type="button" id="btnResetZone" class="btn-xs" style="display:none;" onclick="clearZoneFilter()">전체 보기</button>
@@ -462,13 +542,7 @@
           </label>
         </div>
 
-        <div class="zone-range-tabs" id="zoneRangeTabs">
-          <button type="button" class="range-tab active" data-range="ALL" onclick="setZoneRange('ALL')">전체</button>
-          <button type="button" class="range-tab" data-range="1-11" onclick="setZoneRange('1-11')">G01~11</button>
-          <button type="button" class="range-tab" data-range="12-22" onclick="setZoneRange('12-22')">G12~22</button>
-          <button type="button" class="range-tab" data-range="23-33" onclick="setZoneRange('23-33')">G23~33</button>
-        </div>
-
+        <div class="zone-range-tabs" id="zoneRangeTabs"></div>
         <div class="zone-grid" id="zoneGrid"></div>
       </div>
     </div>
@@ -480,14 +554,14 @@
         <button type="button" class="seg-btn" data-st="빈자리" onclick="setStatusFilter('빈자리')">빈자리</button>
         <button type="button" class="seg-btn" data-st="선점중" onclick="setStatusFilter('선점중')">선점중</button>
       </div>
-      <input type="text" id="listSearchInput" class="search-input" placeholder="번호·이름 검색 (예: 15-03)" oninput="setSearchQuery(this.value)">
+      <input type="text" id="listSearchInput" class="search-input" placeholder="번호·이름 검색 (예: 09)" oninput="setSearchQuery(this.value)">
     </div>
 
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:0 4px;">
       <label style="font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px;">
         <input type="checkbox" id="chkAll" class="loc-chk" onchange="toggleAllChk(this.checked)"> 현재 목록 전체 선택
       </label>
-      <span id="listCountText" style="font-size:13px; font-weight:700; color:#374151;">표시 0건 / 전체 0건</span>
+      <span id="listCountText" style="font-size:13px; font-weight:700; color:#374151;">표시 0건 / 3F 0건</span>
     </div>
 
     <div id="locListContainer">불러오는 중...</div>
@@ -497,7 +571,7 @@
   <div id="confirmModal" class="modal-backdrop">
     <div class="modal-sheet">
       <div class="modal-header">
-        <span class="modal-badge">스캔 인식 완료</span>
+        <span class="modal-badge" id="modalFloorBadge">스캔 인식 완료</span>
         <span class="edit-hint">✏️ 코드 터치 시 직접 수정</span>
       </div>
 
@@ -505,17 +579,27 @@
              oninput="syncQuickButtonsFromInput()"
              autocomplete="off" autocapitalize="characters" spellcheck="false">
 
+      <!-- 모달 내 층 빠른 변경 (잘못된 층 탭에서 찍었을 때 원터치 보정) -->
+      <div class="modal-floor-row" id="modalFloorRow">
+        <span class="nudge-label">층 변경</span>
+        <button type="button" class="modal-floor-btn" data-fl="1F" onclick="changeModalFloor('1F')">1F</button>
+        <button type="button" class="modal-floor-btn" data-fl="2F" onclick="changeModalFloor('2F')">2F</button>
+        <button type="button" class="modal-floor-btn" data-fl="3F" onclick="changeModalFloor('3F')">3F</button>
+      </div>
+
       <div id="quickFixWrap">
-        <div class="nudge-row">
+        <div class="nudge-row" id="bayNudgeRow">
           <span class="nudge-label">번호 보정</span>
           <button type="button" class="nudge-btn" onclick="nudgeBay(-1)">◀ -1</button>
           <button type="button" class="nudge-btn" onclick="nudgeBay(1)">+1 ▶</button>
         </div>
-        <div class="card-title" style="margin-bottom:6px;">
-          <span>단 보정 (01~07단)</span>
-          <span style="color:#6b7280; font-weight:500;">터치 시 즉시 반영</span>
+        <div id="tierSectionWrap">
+          <div class="card-title" style="margin-bottom:6px;">
+            <span id="tierRangeLabel">단 보정</span>
+            <span style="color:#6b7280; font-weight:500;">터치 시 즉시 반영</span>
+          </div>
+          <div class="tier-grid" id="modalTierGrid"></div>
         </div>
-        <div class="tier-grid" id="modalTierGrid"></div>
       </div>
 
       <div class="chip-wrap" id="memoChips">
@@ -534,12 +618,64 @@
   </div>
 
   <script>
-    const LOCATION_REGEX = /^[0-9A-Z]+(-[0-9A-Z]+){2,3}$/i;
-    const MAX_TIERS = 7;
-    const MAX_G_ZONE = 33; // G01 ~ G33 기본 구역
+    // =========================================================================
+    // ★ 층별 독립 설정 (1층: A01~A14+평치 / 2층: 자동 확장 / 3층: G01~G33) ★
+    // =========================================================================
+    const FLOOR_CONFIG = {
+      '1F': {
+        name: '1층',
+        label: '1F',
+        accent: '#0284c7',
+        sample: 'A01-01-01',
+        defaultZones: [
+          'A01','A02','A03','A04','A05','A06','A07',
+          'A08','A09','A10','A11','A12','A13','A14',
+          'EVENT','TEMP'
+        ],
+        ranges: [
+          { key: 'ALL', label: '전체', test: () => true },
+          { key: 'A1-7', label: 'A01~07', test: z => /^A0?[1-7]$/.test(z) },
+          { key: 'A8-14', label: 'A08~14', test: z => /^A(0?[89]|1[0-4])$/.test(z) },
+          { key: 'FLAT', label: '평치/기타', test: z => !/^A\d+$/.test(z) }
+        ],
+        tiers: ['00','01','02','03','04','05']
+      },
+      '2F': {
+        name: '2층',
+        label: '2F',
+        accent: '#7c3aed',
+        sample: 'B01-01-01',
+        defaultZones: [],
+        ranges: [
+          { key: 'ALL', label: '전체', test: () => true }
+        ],
+        tiers: ['01','02','03','04','05','06','07']
+      },
+      '3F': {
+        name: '3층',
+        label: '3F',
+        accent: '#2563eb',
+        sample: 'G01-12-04',
+        defaultZones: Array.from({ length: 33 }, (_, i) => 'G' + String(i + 1).padStart(2, '0')),
+        ranges: [
+          { key: 'ALL', label: '전체', test: () => true },
+          { key: '1-11', label: 'G01~11', test: z => { const m = z.match(/^G(\d+)$/); return !!(m && +m[1] >= 1 && +m[1] <= 11); } },
+          { key: '12-22', label: 'G12~22', test: z => { const m = z.match(/^G(\d+)$/); return !!(m && +m[1] >= 12 && +m[1] <= 22); } },
+          { key: '23-33', label: 'G23~33', test: z => { const m = z.match(/^G(\d+)$/); return !!(m && +m[1] >= 23 && +m[1] <= 33); } }
+        ],
+        tiers: ['01','02','03','04','05','06','07']
+      }
+    };
+
+    // 층 표시가 있는 바코드(1F-A01-01-01, 3F-G01-12-04)와
+    // 층 표시가 없는 현장 렉 바코드(A02-00-09, G01-12-04, EVENT-01, TEMP001) 모두 인식 (박스 바코드 차단)
+    const LOCATION_REGEX = /^(?:(B?\d+F)-([A-Z0-9]+)(?:-[A-Z0-9]+){0,2}|[A-Z]{1,3}\d*-[A-Z0-9]{1,4}-[A-Z0-9]{1,4}|(?:EVENT|RHA|RHB|RHC|DK|LOCK|WIGGLE)-[A-Z0-9]+|TEMP\d{1,4})$/i;
+    const FLOOR_PREFIX_REGEX = /^(B?\d+F)-/i;
+
     const QUEUE_STORAGE_KEY = 'wms_bg_sync_queue_v1';
     const CAM_ID_KEY = 'wms_preferred_cam_id_v1';
     const CAM_LABEL_KEY = 'wms_preferred_cam_label_v1';
+    const FLOOR_STORAGE_KEY = 'wms_selected_floor_v2';
 
     let activeEngine = null; // 'native' | 'html5'
     let nativeStream = null;
@@ -565,25 +701,90 @@
 
     let recentItems = [];
     let serverData = [];
+    let serverFloorCounts = null;
     let allData = [];
 
-    // G01~G33 구역 필터 및 목록 필터 상태
-    let selectedZones = new Set(); // 비어 있으면 전체 구역
+    // 현재 선택된 층 (항상 1F / 2F / 3F 중 하나)
+    let selectedFloor = '3F';
+    let selectedZones = new Set();
     let multiZoneMode = false;
     let onlyNonEmptyZones = false;
-    let zoneRange = 'ALL'; // 'ALL' | '1-11' | '12-22' | '23-33'
+    let zoneRange = 'ALL';
     let zonePanelOpen = true;
-    let statusFilter = 'ALL'; // 'ALL' | '빈자리' | '선점중'
+    let statusFilter = 'ALL';
     let searchQuery = '';
+    let lastRawScanCode = '';
+    let lastAutoPrefixed = false;
 
-    // G1 -> G01 통일 정규화 (G01~G33 매칭 일관성 확보)
-    function normalizeGLine(gRaw) {
-      const s = String(gRaw || '').trim().toUpperCase();
-      const m = s.match(/^([A-Z]+)(\d+)$/);
+    // 층 구분이 없는 코드에 현재 선택된 층(1F-/2F-/3F-)을 자동 부착
+    function attachFloorIfMissing(rawCode, fallbackFloor) {
+      const clean = String(rawCode || '').trim().toUpperCase();
+      if (!clean) return { code: '', autoAdded: false };
+      if (FLOOR_PREFIX_REGEX.test(clean)) {
+        return { code: clean, autoAdded: false };
+      }
+      const fl = (fallbackFloor && FLOOR_CONFIG[fallbackFloor]) ? fallbackFloor : selectedFloor;
+      return { code: `${fl}-${clean}`, autoAdded: true };
+    }
+
+    // 코드 파싱 (층 있는 4/3/2마디 코드 + 층 없는 레거시 3/2/1마디 코드 모두 안전 분해)
+    function parseCodeParts(code, fallbackFloor) {
+      const clean = String(code || '').trim().toUpperCase();
+      const parts = clean.split('-');
+      const hasFloorToken = /^(B?\d+F)$/i.test(parts[0] || '');
+
+      let floor = '';
+      let rest = [];
+      if (hasFloorToken) {
+        floor = parts[0];
+        rest = parts.slice(1);
+      } else {
+        floor = fallbackFloor || '';
+        rest = parts;
+      }
+
+      let zone = '';
+      let bay = '';
+      let level = '';
+
+      if (rest.length >= 3) {
+        zone = rest[0] || '';
+        bay = rest[1] || '';
+        level = rest[2] || '';
+      } else if (rest.length === 2) {
+        zone = rest[0] || '';
+        bay = rest[1] || '';
+      } else if (rest.length === 1) {
+        const m = (rest[0] || '').match(/^([A-Z]+)(\d+)$/);
+        if (m) {
+          zone = m[1];
+          bay = m[2];
+        } else {
+          zone = rest[0] || '';
+        }
+      }
+      return { floor, zone, bay, level };
+    }
+
+    function normalizeZone(zRaw) {
+      const s = String(zRaw || '').trim().toUpperCase();
+      const m = s.match(/^([A-Z]{1,2})(\d+)$/);
       if (m) {
         return m[1] + String(parseInt(m[2], 10)).padStart(2, '0');
       }
       return s;
+    }
+
+    function compareZoneCodes(a, b) {
+      const ma = String(a).match(/^([A-Z]{1,2})(\d+)$/);
+      const mb = String(b).match(/^([A-Z]{1,2})(\d+)$/);
+      if (ma && mb) {
+        if (ma[1] !== mb[1]) return ma[1].localeCompare(mb[1]);
+        return parseInt(ma[2], 10) - parseInt(mb[2], 10);
+      }
+      if (ma) return -1;
+      if (mb) return 1;
+      return String(a).localeCompare(String(b));
     }
 
     function showError(msg) {
@@ -605,7 +806,13 @@
     window.addEventListener('DOMContentLoaded', function() {
       const savedWorker = localStorage.getItem('wms_worker_name');
       if (savedWorker) document.getElementById('workerName').value = savedWorker;
-      initTierButtons();
+
+      const savedFloor = localStorage.getItem(FLOOR_STORAGE_KEY);
+      if (savedFloor && FLOOR_CONFIG[savedFloor]) {
+        selectedFloor = savedFloor;
+      }
+
+      syncFloorUI();
       restoreQueueFromStorage();
       renderZonePanel();
       loadList();
@@ -614,14 +821,45 @@
       }
     });
 
-    function initTierButtons() {
-      const grid = document.getElementById('modalTierGrid');
-      let html = '';
-      for (let i = 1; i <= MAX_TIERS; i++) {
-        const t = String(i).padStart(2, '0');
-        html += `<button type="button" class="tier-btn" data-tier="${t}" onclick="changeTier('${t}')">${t}</button>`;
-      }
-      grid.innerHTML = html;
+    function selectFloor(floor) {
+      if (!FLOOR_CONFIG[floor]) return;
+      if (selectedFloor === floor) return;
+
+      selectedFloor = floor;
+      try { localStorage.setItem(FLOOR_STORAGE_KEY, floor); } catch (e) {}
+
+      selectedZones.clear();
+      zoneRange = 'ALL';
+      searchQuery = '';
+      document.getElementById('listSearchInput').value = '';
+      document.getElementById('chkAll').checked = false;
+
+      syncFloorUI();
+      serverData = [];
+      rebuildMergedData();
+      loadList();
+      showToast(`${FLOOR_CONFIG[floor].name} (${floor}) 화면으로 전환되었습니다.`);
+    }
+
+    function syncFloorUI() {
+      const cfg = FLOOR_CONFIG[selectedFloor] || FLOOR_CONFIG['3F'];
+      document.documentElement.style.setProperty('--floor-accent', cfg.accent);
+
+      document.querySelectorAll('#floorTopTabs .floor-top-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.floor === selectedFloor);
+      });
+
+      document.getElementById('tabScanFloorLbl').textContent = cfg.name;
+      document.getElementById('tabListFloorLbl').textContent = cfg.name;
+      document.getElementById('pillFloorText').textContent = `${cfg.name} (${cfg.label})`;
+      document.getElementById('pillPrefixHint').innerHTML = `층 없는 바코드 → <strong>${cfg.label}-</strong> 자동 부착`;
+      document.getElementById('manualPrefixNote').textContent = `${cfg.label}- 생략 시 자동 부착`;
+
+      const manualInput = document.getElementById('manualCode');
+      if (manualInput) manualInput.placeholder = `예: ${cfg.sample}`;
+
+      const titleEl = document.getElementById('zoneTitleLabel');
+      if (titleEl) titleEl.textContent = `📍 ${cfg.label} 구역:`;
     }
 
     function saveWorker() {
@@ -813,42 +1051,61 @@
       const map = new Map();
       serverData.forEach(item => {
         const cloned = Object.assign({}, item);
-        cloned.gLineNorm = normalizeGLine(cloned.gLine || (String(cloned.code || '').split('-')[1] || ''));
-        map.set(cloned.code.toUpperCase(), cloned);
+        const parsed = parseCodeParts(cloned.code);
+        const itemFloor = String(parsed.floor || (/^(B?\d+F)$/i.test(String(cloned.floor || '')) ? cloned.floor : '')).toUpperCase();
+        cloned.floor = itemFloor;
+        cloned.gLine = String(parsed.zone || cloned.gLine || '').toUpperCase();
+        cloned.gLineNorm = normalizeZone(cloned.gLine);
+        cloned.bay = String(parsed.bay || cloned.bay || '');
+        cloned.level = String(parsed.level || cloned.level || '');
+
+        if (itemFloor === selectedFloor) {
+          map.set(cloned.code.toUpperCase(), cloned);
+        }
       });
+
+      const queueDeltaByFloor = { '1F': 0, '2F': 0, '3F': 0 };
 
       syncQueue.forEach(task => {
         const p = task.payload;
         if (p.action === 'add') {
           const code = String(p.code || '').toUpperCase();
-          if (!map.has(code)) {
-            const parts = code.split('-');
-            const gRaw = parts[1] || '';
-            map.set(code, {
-              code: code,
-              floor: parts[0] || '',
-              gLine: gRaw,
-              gLineNorm: normalizeGLine(gRaw),
-              bay: parts[2] || '',
-              level: parts[3] || '',
-              status: '빈자리',
-              worker: p.worker || '현장작업자',
-              memo: p.memo || '',
-              timestamp: task.createdAt || Date.now(),
-              isPending: true
-            });
+          const parsed = parseCodeParts(code, p.floor || selectedFloor);
+          const fl = parsed.floor;
+          if (queueDeltaByFloor[fl] !== undefined) queueDeltaByFloor[fl] += 1;
+
+          if (fl === selectedFloor) {
+            if (!map.has(code)) {
+              map.set(code, {
+                code: code,
+                floor: fl,
+                gLine: parsed.zone,
+                gLineNorm: normalizeZone(parsed.zone),
+                bay: parsed.bay,
+                level: parsed.level,
+                status: '빈자리',
+                worker: p.worker || '현장작업자',
+                memo: p.memo || '',
+                timestamp: task.createdAt || Date.now(),
+                isPending: true
+              });
+            }
           }
         } else if (p.action === 'updateStatus') {
           const codes = p.codes || [];
           codes.forEach(c => {
             const key = String(c).toUpperCase();
+            const fl = parseCodeParts(key, p.floor || selectedFloor).floor;
             if (p.newStatus === '빈자리' || p.newStatus === '선점중') {
               if (map.has(key)) {
                 map.get(key).status = p.newStatus;
                 map.get(key).isPending = true;
               }
             } else {
-              map.delete(key);
+              if (map.has(key)) {
+                map.delete(key);
+                if (queueDeltaByFloor[fl] !== undefined) queueDeltaByFloor[fl] -= 1;
+              }
             }
           });
         }
@@ -856,18 +1113,46 @@
 
       const merged = Array.from(map.values());
       merged.sort((a, b) => {
-        if (a.floor !== b.floor) return String(a.floor).localeCompare(String(b.floor));
-        const gA = parseInt(String(a.gLineNorm || a.gLine).replace(/\D/g, ''), 10) || 0;
-        const gB = parseInt(String(b.gLineNorm || b.gLine).replace(/\D/g, ''), 10) || 0;
-        if (gA !== gB) return gA - gB;
-        const bayA = parseInt(a.bay, 10) || 0;
-        const bayB = parseInt(b.bay, 10) || 0;
-        if (bayA !== bayB) return bayA - bayB;
-        return (parseInt(a.level, 10) || 0) - (parseInt(b.level, 10) || 0);
+        const zCmp = compareZoneCodes(a.gLineNorm || a.gLine, b.gLineNorm || b.gLine);
+        if (zCmp !== 0) return zCmp;
+        const bayA = parseInt(a.bay, 10);
+        const bayB = parseInt(b.bay, 10);
+        if (!isNaN(bayA) && !isNaN(bayB) && bayA !== bayB) return bayA - bayB;
+        if (String(a.bay) !== String(b.bay)) return String(a.bay).localeCompare(String(b.bay));
+        const lvA = parseInt(a.level, 10);
+        const lvB = parseInt(b.level, 10);
+        if (!isNaN(lvA) && !isNaN(lvB) && lvA !== lvB) return lvA - lvB;
+        return String(a.code).localeCompare(String(b.code));
       });
 
       allData = merged;
+
+      // 상단 1층 / 2층 / 3층 카운트 갱신
+      const displayCounts = { '1F': 0, '2F': 0, '3F': 0 };
+      if (serverFloorCounts) {
+        ['1F', '2F', '3F'].forEach(fl => {
+          const base = Number(serverFloorCounts[fl]) || 0;
+          displayCounts[fl] = Math.max(0, base + (queueDeltaByFloor[fl] || 0));
+        });
+      } else {
+        serverData.forEach(item => {
+          const fl = String(parseCodeParts(item.code).floor || '').toUpperCase();
+          if (displayCounts[fl] !== undefined) displayCounts[fl] += 1;
+        });
+        ['1F', '2F', '3F'].forEach(fl => {
+          displayCounts[fl] = Math.max(0, displayCounts[fl] + (queueDeltaByFloor[fl] || 0));
+        });
+      }
+
+      if (displayCounts[selectedFloor] !== undefined) {
+        displayCounts[selectedFloor] = allData.length;
+      }
+
+      document.getElementById('cnt-1F').textContent = displayCounts['1F'];
+      document.getElementById('cnt-2F').textContent = displayCounts['2F'];
+      document.getElementById('cnt-3F').textContent = displayCounts['3F'];
       document.getElementById('totalBadge').textContent = allData.length;
+
       renderZonePanel();
       renderList();
     }
@@ -1248,7 +1533,7 @@
       const vw = video.videoWidth;
       const vh = video.videoHeight;
       const cw = video.clientWidth || 360;
-      const ch = video.clientHeight || 280;
+      const ch = video.clientHeight || 270;
 
       const scale = Math.max(cw / vw, ch / vh);
       const visibleSrcH = ch / scale;
@@ -1528,33 +1813,88 @@
       openConfirmModal(code);
     }
 
-    // ================= 확인 및 수정 모달 =================
+    // ================= 확인 및 층 자동 부착 모달 =================
     function openManualConfirm() {
       const code = document.getElementById('manualCode').value.trim().toUpperCase();
       if (!code) { showToast('로케이션 코드를 입력해 주세요.'); return; }
       openConfirmModal(code);
     }
 
-    function openConfirmModal(code) {
+    function openConfirmModal(rawCode) {
       isModalOpen = true;
-      document.getElementById('modalCodeInput').value = code;
+      lastRawScanCode = String(rawCode || '').trim().toUpperCase();
+      const attached = attachFloorIfMissing(lastRawScanCode, selectedFloor);
+      lastAutoPrefixed = attached.autoAdded;
+
+      document.getElementById('modalCodeInput').value = attached.code;
       document.getElementById('modalMemo').value = '';
       document.querySelectorAll('#memoChips .chip').forEach(c => c.classList.remove('active'));
       syncQuickButtonsFromInput();
       document.getElementById('confirmModal').classList.add('open');
     }
 
+    function changeModalFloor(newFloor) {
+      const input = document.getElementById('modalCodeInput');
+      const val = input.value.trim().toUpperCase();
+      if (!val) return;
+      if (FLOOR_PREFIX_REGEX.test(val)) {
+        input.value = val.replace(FLOOR_PREFIX_REGEX, `${newFloor}-`);
+      } else {
+        input.value = `${newFloor}-${val}`;
+      }
+      lastAutoPrefixed = false;
+      syncQuickButtonsFromInput();
+    }
+
     function syncQuickButtonsFromInput() {
       const val = document.getElementById('modalCodeInput').value.trim().toUpperCase();
       const parts = val.split('-');
-      const wrap = document.getElementById('quickFixWrap');
+      const hasFloor = /^(B?\d+F)$/i.test(parts[0] || '');
+      const floor = hasFloor ? parts[0] : '';
+      const cfg = FLOOR_CONFIG[floor];
 
-      if (parts.length === 4) {
+      // 모달 상단 배지 (자동 층 부착 / 다른 층 감지 안내)
+      const badge = document.getElementById('modalFloorBadge');
+      if (lastAutoPrefixed && floor === selectedFloor) {
+        badge.textContent = `${floor} 자동 부착 (원본: ${lastRawScanCode})`;
+        badge.className = 'modal-badge';
+      } else if (floor && floor !== selectedFloor) {
+        badge.textContent = `⚠️ ${floor} 코드 감지 (현재 ${selectedFloor} 탭)`;
+        badge.className = 'modal-badge warn';
+      } else if (floor) {
+        badge.textContent = `${floor} 스캔 인식 완료`;
+        badge.className = 'modal-badge';
+      } else {
+        badge.textContent = '스캔 인식 완료';
+        badge.className = 'modal-badge';
+      }
+
+      // 모달 내 층 선택 버튼 하이라이트
+      document.querySelectorAll('#modalFloorRow .modal-floor-btn').forEach(b => {
+        b.classList.toggle('selected', b.dataset.fl === floor);
+      });
+
+      const wrap = document.getElementById('quickFixWrap');
+      const bayRow = document.getElementById('bayNudgeRow');
+      const tierWrap = document.getElementById('tierSectionWrap');
+      const tierGrid = document.getElementById('modalTierGrid');
+
+      if (hasFloor && parts.length === 4) {
         wrap.style.display = 'block';
+        bayRow.style.display = 'flex';
+        tierWrap.style.display = 'block';
+
+        const tiers = (cfg && cfg.tiers) ? cfg.tiers : ['01','02','03','04','05','06','07'];
         const curTier = parts[3].padStart(2, '0');
-        document.querySelectorAll('#modalTierGrid .tier-btn').forEach(b => {
-          b.classList.toggle('selected', b.dataset.tier === curTier);
-        });
+        document.getElementById('tierRangeLabel').textContent = `단 보정 (${tiers[0]}~${tiers[tiers.length - 1]}단)`;
+        tierGrid.style.gridTemplateColumns = `repeat(${tiers.length}, 1fr)`;
+        tierGrid.innerHTML = tiers.map(t =>
+          `<button type="button" class="tier-btn ${t === curTier ? 'selected' : ''}" data-tier="${t}" onclick="changeTier('${t}')">${t}</button>`
+        ).join('');
+      } else if (hasFloor && parts.length === 3 && /^\d+$/.test(parts[2])) {
+        wrap.style.display = 'block';
+        bayRow.style.display = 'flex';
+        tierWrap.style.display = 'none';
       } else {
         wrap.style.display = 'none';
       }
@@ -1572,11 +1912,11 @@
     function nudgeBay(delta) {
       const input = document.getElementById('modalCodeInput');
       const parts = input.value.trim().toUpperCase().split('-');
-      if (parts.length !== 4) return;
+      if (parts.length !== 4 && parts.length !== 3) return;
       const num = parseInt(parts[2], 10);
       if (isNaN(num)) return;
-      const next = Math.max(1, Math.min(99, num + delta));
-      parts[2] = String(next).padStart(2, '0');
+      const next = Math.max(0, Math.min(999, num + delta));
+      parts[2] = next < 100 ? String(next).padStart(2, '0') : String(next);
       input.value = parts.join('-');
       syncQuickButtonsFromInput();
     }
@@ -1610,14 +1950,21 @@
     }
 
     function submitConfirmedCode() {
-      const finalCode = document.getElementById('modalCodeInput').value.trim().toUpperCase();
-      if (!finalCode) { showToast('로케이션 코드를 입력해 주세요.'); return; }
+      const rawInput = document.getElementById('modalCodeInput').value.trim().toUpperCase();
+      if (!rawInput) { showToast('로케이션 코드를 입력해 주세요.'); return; }
 
-      const existsLocal = allData.some(item => item.code.toUpperCase() === finalCode);
-      if (existsLocal) {
-        showToast(`이미 등록된 자리입니다 (${finalCode})`);
-        closeModal();
-        return;
+      // 최종 저장 시에도 층 구분이 빠져 있다면 현재 선택된 층을 안전하게 부착
+      const finalCode = attachFloorIfMissing(rawInput, selectedFloor).code;
+      const parsed = parseCodeParts(finalCode, selectedFloor);
+      const targetFloor = parsed.floor || selectedFloor;
+
+      if (targetFloor === selectedFloor) {
+        const existsLocal = allData.some(item => item.code.toUpperCase() === finalCode);
+        if (existsLocal) {
+          showToast(`이미 등록된 자리입니다 (${finalCode})`);
+          closeModal();
+          return;
+        }
       }
 
       const worker = document.getElementById('workerName').value.trim() || '현장작업자';
@@ -1632,7 +1979,7 @@
 
       document.getElementById('manualCode').value = '';
       playBeep(1600, 0.06);
-      showToast(`⚡ ${finalCode} 등록! 바로 다음 스캔 가능`);
+      showToast(`⚡ ${finalCode} (${targetFloor} 시트) 등록!`);
       closeModal();
 
       enqueueTask({
@@ -1642,6 +1989,7 @@
         payload: {
           action: 'add',
           code: finalCode,
+          floor: targetFloor,
           worker: worker,
           memo: memo
         }
@@ -1694,11 +2042,11 @@
         id: 'cancel_' + Date.now(),
         status: 'pending',
         createdAt: Date.now(),
-        payload: { action: 'updateStatus', codes: [code], newStatus: '취소삭제' }
+        payload: { action: 'updateStatus', codes: [code], floor: selectedFloor, newStatus: '취소삭제' }
       });
     }
 
-    // ================= 탭 2: 입고 현황 및 G01~G33 구역 필터 =================
+    // ================= 탭 2: 선택된 층의 입고 현황 및 구역 필터 =================
     function switchTab(tab) {
       document.getElementById('tabScanBtn').classList.toggle('active', tab === 'scan');
       document.getElementById('tabListBtn').classList.toggle('active', tab === 'list');
@@ -1712,13 +2060,17 @@
 
     async function loadList() {
       if (!GAS_API_URL) return;
+      const reqFloor = selectedFloor;
       try {
-        const res = await fetch(`${GAS_API_URL}?action=list&t=${Date.now()}`);
+        const res = await fetch(`${GAS_API_URL}?action=list&floor=${encodeURIComponent(reqFloor)}&t=${Date.now()}`);
         const json = await res.json();
+        // 사용자가 응답 대기 중 다른 층을 눌렀다면 이전 층 응답 무시
+        if (reqFloor !== selectedFloor) return;
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
+        serverFloorCounts = (json.success && json.counts) ? json.counts : null;
         rebuildMergedData();
       } catch (err) {
-        if (allData.length === 0) {
+        if (reqFloor === selectedFloor && allData.length === 0) {
           document.getElementById('locListContainer').innerHTML =
             `<div class="card" style="text-align:center; color:#dc2626;">목록을 불러오지 못했습니다.</div>`;
         }
@@ -1751,9 +2103,6 @@
 
     function setZoneRange(rangeKey) {
       zoneRange = rangeKey;
-      document.querySelectorAll('#zoneRangeTabs .range-tab').forEach(b => {
-        b.classList.toggle('active', b.dataset.range === rangeKey);
-      });
       renderZonePanel();
     }
 
@@ -1773,7 +2122,6 @@
         }
       } else {
         if (selectedZones.size === 1 && selectedZones.has(zoneCode)) {
-          // 같은 구역을 다시 누르면 전체 보기로 복귀
           selectedZones.clear();
         } else {
           selectedZones = new Set([zoneCode]);
@@ -1801,29 +2149,20 @@
 
     function buildZoneCounts() {
       const counts = new Map();
-      for (let i = 1; i <= MAX_G_ZONE; i++) {
-        counts.set('G' + String(i).padStart(2, '0'), 0);
+      const cfg = FLOOR_CONFIG[selectedFloor];
+      if (cfg && Array.isArray(cfg.defaultZones)) {
+        cfg.defaultZones.forEach(z => counts.set(z, 0));
       }
       allData.forEach(item => {
-        const g = item.gLineNorm || normalizeGLine(item.gLine);
-        if (!g) return;
-        counts.set(g, (counts.get(g) || 0) + 1);
+        const z = item.gLineNorm || normalizeZone(item.gLine);
+        if (!z) return;
+        counts.set(z, (counts.get(z) || 0) + 1);
       });
       return counts;
     }
 
-    function inSelectedRange(zoneCode) {
-      if (zoneRange === 'ALL') return true;
-      const m = zoneCode.match(/^G(\d+)$/);
-      if (!m) return true; // G 이외의 특수 구역은 항상 표시
-      const n = parseInt(m[1], 10);
-      if (zoneRange === '1-11') return n >= 1 && n <= 11;
-      if (zoneRange === '12-22') return n >= 12 && n <= 22;
-      if (zoneRange === '23-33') return n >= 23 && n <= 33;
-      return true;
-    }
-
     function renderZonePanel() {
+      const cfg = FLOOR_CONFIG[selectedFloor];
       const counts = buildZoneCounts();
       const summaryEl = document.getElementById('zoneSummaryBadge');
       const resetBtn = document.getElementById('btnResetZone');
@@ -1832,11 +2171,7 @@
         summaryEl.textContent = `전체 (${allData.length}건)`;
         resetBtn.style.display = 'none';
       } else {
-        const sortedSel = Array.from(selectedZones).sort((a, b) => {
-          const nA = parseInt(a.replace(/\D/g, ''), 10) || 0;
-          const nB = parseInt(b.replace(/\D/g, ''), 10) || 0;
-          return nA - nB;
-        });
+        const sortedSel = Array.from(selectedZones).sort(compareZoneCodes);
         const label = sortedSel.length <= 3
           ? sortedSel.join(', ')
           : `${sortedSel.slice(0, 2).join(', ')} 외 ${sortedSel.length - 2}개`;
@@ -1846,25 +2181,39 @@
         resetBtn.style.display = 'inline-block';
       }
 
-      // 기본 G01~G33 + 추가로 존재하는 기타 구역 정렬
-      const zoneKeys = Array.from(counts.keys()).sort((a, b) => {
-        const isGa = /^G\d+$/.test(a);
-        const isGb = /^G\d+$/.test(b);
-        if (isGa && isGb) return parseInt(a.slice(1), 10) - parseInt(b.slice(1), 10);
-        if (isGa) return -1;
-        if (isGb) return 1;
-        return a.localeCompare(b);
-      });
+      const rangeBar = document.getElementById('zoneRangeTabs');
+      const ranges = (cfg && cfg.ranges && cfg.ranges.length > 1) ? cfg.ranges : [];
+      if (ranges.length > 1) {
+        rangeBar.style.display = 'grid';
+        rangeBar.style.gridTemplateColumns = `repeat(${ranges.length}, 1fr)`;
+        if (!ranges.some(r => r.key === zoneRange)) zoneRange = 'ALL';
+        rangeBar.innerHTML = ranges.map(r =>
+          `<button type="button" class="range-tab ${r.key === zoneRange ? 'active' : ''}" onclick="setZoneRange('${r.key}')">${r.label}</button>`
+        ).join('');
+      } else {
+        rangeBar.style.display = 'none';
+        zoneRange = 'ALL';
+      }
+
+      const activeRangeObj = ranges.find(r => r.key === zoneRange);
+      const zoneKeys = Array.from(counts.keys()).sort(compareZoneCodes);
 
       const visibleZones = zoneKeys.filter(z => {
-        if (!inSelectedRange(z)) return false;
-        if (onlyNonEmptyZones && (counts.get(z) || 0) === 0 && !selectedZones.has(z)) return false;
+        if (activeRangeObj && typeof activeRangeObj.test === 'function' && !activeRangeObj.test(z)) {
+          return false;
+        }
+        if (onlyNonEmptyZones && (counts.get(z) || 0) === 0 && !selectedZones.has(z)) {
+          return false;
+        }
         return true;
       });
 
       const grid = document.getElementById('zoneGrid');
       if (visibleZones.length === 0) {
-        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:12px; font-size:12px; color:#6b7280;">해당 구간에 등록된 빈 자리가 없습니다.</div>`;
+        const emptyMsg = (selectedFloor === '2F' && allData.length === 0)
+          ? '2층 빈 로케이션을 스캔하면 구역 버튼이 자동으로 생성됩니다.'
+          : '해당 구간에 등록된 빈 자리가 없습니다.';
+        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:12px; font-size:12px; color:#6b7280;">${emptyMsg}</div>`;
         return;
       }
 
@@ -1873,8 +2222,9 @@
         const isSel = selectedZones.has(z);
         const zeroCls = (cnt === 0 && !isSel) ? ' zero' : '';
         const selCls = isSel ? ' selected' : '';
+        const safeZ = z.replace(/'/g, "\\'");
         return `
-          <button type="button" class="zone-btn${zeroCls}${selCls}" onclick="onZoneClick('${z}')">
+          <button type="button" class="zone-btn${zeroCls}${selCls}" onclick="onZoneClick('${safeZ}')">
             <span class="z-name">${z}</span>
             <span class="z-cnt">${cnt}</span>
           </button>
@@ -1885,8 +2235,8 @@
     function getFilteredData() {
       return allData.filter(item => {
         if (selectedZones.size > 0) {
-          const g = item.gLineNorm || normalizeGLine(item.gLine);
-          if (!selectedZones.has(g)) return false;
+          const z = item.gLineNorm || normalizeZone(item.gLine);
+          if (!selectedZones.has(z)) return false;
         }
         if (statusFilter !== 'ALL' && item.status !== statusFilter) {
           return false;
@@ -1902,11 +2252,11 @@
     function renderList() {
       const container = document.getElementById('locListContainer');
       const filtered = getFilteredData();
-      document.getElementById('listCountText').textContent = `표시 ${filtered.length}건 / 전체 ${allData.length}건`;
+      document.getElementById('listCountText').textContent = `표시 ${filtered.length}건 / ${selectedFloor} ${allData.length}건`;
 
       if (filtered.length === 0) {
         const msg = allData.length === 0
-          ? '현재 등록된 빈 로케이션이 없습니다.'
+          ? `${FLOOR_CONFIG[selectedFloor].name}(${selectedFloor})에 등록된 빈 로케이션이 없습니다.`
           : '선택한 구역·조건에 해당하는 빈 로케이션이 없습니다.';
         container.innerHTML = `<div class="card" style="text-align:center; padding:30px; color:#6b7280;">${msg}</div>`;
         return;
@@ -1945,7 +2295,6 @@
     function copySelected() {
       let codes = getCheckedCodes();
       if (codes.length === 0) {
-        // 체크한 게 없으면 현재 필터링된 구역·조건의 '빈자리' 전체 복사
         const filtered = getFilteredData();
         codes = filtered.filter(d => d.status === '빈자리').map(d => d.code);
       }
@@ -1980,7 +2329,7 @@
         id: 'batch_' + Date.now(),
         status: 'pending',
         createdAt: Date.now(),
-        payload: { action: 'updateStatus', codes: codes, newStatus: newStatus }
+        payload: { action: 'updateStatus', codes: codes, floor: selectedFloor, newStatus: newStatus }
       });
     }
 
