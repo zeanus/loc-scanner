@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-04-v13-ios-native-video-fix -->
+  <!-- Build: 2026-12-04-v14-ios-hd-controls -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -2510,18 +2510,30 @@
         try {
           if (explicitDeviceId) {
             stream = await navigator.mediaDevices.getUserMedia({
-              video: { deviceId: { exact: explicitDeviceId } },
+              video: {
+                deviceId: { exact: explicitDeviceId },
+                width: { ideal: 1920 },
+                height: { ideal: 1080 }
+              },
               audio: false
             });
           } else {
             try {
               stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: { exact: 'environment' } },
+                video: {
+                  facingMode: { exact: 'environment' },
+                  width: { ideal: 1920 },
+                  height: { ideal: 1080 }
+                },
                 audio: false
               });
             } catch (eExact) {
               stream = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'environment' },
+                video: {
+                  facingMode: 'environment',
+                  width: { ideal: 1920 },
+                  height: { ideal: 1080 }
+                },
                 audio: false
               });
             }
@@ -2547,7 +2559,11 @@
             if (altRear) {
               nativeStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
               nativeStream = await navigator.mediaDevices.getUserMedia({
-                video: { deviceId: { exact: altRear.deviceId } },
+                video: {
+                  deviceId: { exact: altRear.deviceId },
+                  width: { ideal: 1920 },
+                  height: { ideal: 1080 }
+                },
                 audio: false
               });
               nativeTrack = nativeStream.getVideoTracks()[0];
@@ -2567,10 +2583,18 @@
           if (idx >= 0) currentCamIdx = idx;
         } catch (e) {}
 
+        await applyContinuousFocus(nativeTrack);
+        await setupNativeControls(nativeTrack);
+
         document.getElementById('btnSwitchCam').style.display = rearCameras.length >= 2 ? 'block' : 'none';
         const badge = document.getElementById('engineBadge');
+        let resText = 'FHD';
+        try {
+          const stNow = nativeTrack && nativeTrack.getSettings ? nativeTrack.getSettings() : {};
+          if (stNow.width && stNow.height) resText = `${stNow.width}×${stNow.height}`;
+        } catch (e) {}
         const lensText = rearCameras.length >= 2 ? ` · 렌즈 ${currentCamIdx + 1}/${rearCameras.length}` : '';
-        badge.textContent = `📱 iOS 후면 카메라${lensText}`;
+        badge.textContent = `📱 iOS ${resText}${lensText}`;
         badge.style.display = 'block';
 
         if (!window._iosFileScanner) {
@@ -2668,7 +2692,7 @@
 
     function scheduleIosFrameScan() {
       if (nativeLoopTimer) clearTimeout(nativeLoopTimer);
-      nativeLoopTimer = setTimeout(runIosFrameScanTick, 450);
+      nativeLoopTimer = setTimeout(runIosFrameScanTick, 250);
     }
 
     async function runIosFrameScanTick() {
@@ -2777,7 +2801,7 @@ function onFallbackScanSuccess(decodedText) {
       currentZoomIdx = (currentZoomIdx + 1) % zoomSteps.length;
       const target = zoomSteps[currentZoomIdx];
       try {
-        if (activeEngine === 'native' && nativeTrack) {
+        if ((activeEngine === 'native' || activeEngine === 'ios-stream') && nativeTrack) {
           await nativeTrack.applyConstraints({ advanced: [{ zoom: target }] });
         } else if (activeEngine === 'html5' && html5QrCode) {
           const caps = html5QrCode.getRunningTrackCameraCapabilities();
@@ -2793,7 +2817,7 @@ function onFallbackScanSuccess(decodedText) {
       if (!isScanning) return;
       isTorchOn = !isTorchOn;
       try {
-        if (activeEngine === 'native' && nativeTrack) {
+        if ((activeEngine === 'native' || activeEngine === 'ios-stream') && nativeTrack) {
           await nativeTrack.applyConstraints({ advanced: [{ torch: isTorchOn }] });
         } else if (activeEngine === 'html5' && html5QrCode) {
           const caps = html5QrCode.getRunningTrackCameraCapabilities();
@@ -2834,7 +2858,7 @@ function onFallbackScanSuccess(decodedText) {
     }
 
     async function triggerRefocus() {
-      if (!isScanning || activeEngine !== 'native' || !nativeTrack) return;
+      if (!isScanning || (activeEngine !== 'native' && activeEngine !== 'ios-stream') || !nativeTrack) return;
       try {
         const caps = nativeTrack.getCapabilities ? nativeTrack.getCapabilities() : {};
         if (caps.focusMode && caps.focusMode.includes('single-shot')) {
@@ -4643,7 +4667,7 @@ function onFallbackScanSuccess(decodedText) {
       if (idx >= 0) currentZoomIdx = idx;
       const val = zoomSteps[currentZoomIdx];
       try {
-        if (activeEngine === 'native' && nativeTrack) {
+        if ((activeEngine === 'native' || activeEngine === 'ios-stream') && nativeTrack) {
           await nativeTrack.applyConstraints({ advanced: [{ zoom: val }] });
         } else if (activeEngine === 'html5' && html5QrCode) {
           const caps = html5QrCode.getRunningTrackCameraCapabilities();
