@@ -596,6 +596,89 @@
     .diff-plus { background: #dbeafe; color: #1d4ed8; }
     .diff-minus { background: #fee2e2; color: #b91c1c; }
 
+    /* 불일치/실물 스캔 & 자동완성 개선 UI */
+    .swap-action-bar {
+      display: flex; gap: 6px; margin-bottom: 10px;
+    }
+    .btn-swap {
+      flex: 1; padding: 10px 8px; border: 1.5px solid #f59e0b; border-radius: 10px;
+      background: #fffbeb; color: #b45309; font-size: 13px; font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-swap:active { background: #fef3c7; }
+    .btn-add-found {
+      flex: 1; padding: 10px 8px; border: 1.5px solid #8b5cf6; border-radius: 10px;
+      background: #f5f3ff; color: #6d28d9; font-size: 13px; font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-add-found:active { background: #ede9fe; }
+
+    .box-step-row {
+      display: flex; gap: 4px; margin-top: 4px;
+    }
+    .btn-box-step {
+      flex: 1; padding: 5px 2px; border: 1px solid #cbd5e1; border-radius: 6px;
+      background: #fff; font-size: 11px; font-weight: 800; color: #334155; cursor: pointer;
+    }
+    .btn-box-step:active { background: #e2e8f0; }
+
+    .found-panel {
+      border: 1.5px solid #8b5cf6; border-radius: 12px; padding: 11px;
+      margin-bottom: 10px; background: #faf5ff;
+    }
+    .found-panel-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 8px; gap: 6px;
+    }
+    .found-panel-title {
+      font-size: 13px; font-weight: 900; color: #5b21b6;
+    }
+    .btn-scan-physical {
+      width: 100%; padding: 11px 10px; border: none; border-radius: 9px;
+      background: linear-gradient(135deg, #7c3aed 0%, #4f46e5 100%);
+      color: #fff; font-size: 14px; font-weight: 800; cursor: pointer;
+      margin-bottom: 8px; box-shadow: 0 2px 6px rgba(124, 58, 237, 0.28);
+    }
+    .btn-scan-physical.scanning {
+      background: var(--danger);
+    }
+    #inlineAuditScannerSlot .scanner-wrap {
+      height: 210px; margin-bottom: 8px; border: 2px solid #8b5cf6;
+    }
+    #inlineAuditScannerSlot #reader video {
+      height: 210px !important;
+    }
+    .ac-wrap { position: relative; margin-bottom: 8px; }
+    .ac-dropdown {
+      position: relative; max-height: 195px; overflow-y: auto;
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 9px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+      margin-top: 4px; display: none;
+    }
+    .ac-dropdown.open { display: block; }
+    .ac-item {
+      padding: 9px 10px; border-bottom: 1px solid #f1f5f9;
+      cursor: pointer; text-align: left;
+    }
+    .ac-item:last-child { border-bottom: none; }
+    .ac-item:active, .ac-item:hover { background: #ede9fe; }
+    .ac-item-title { font-size: 13px; font-weight: 800; color: #0f172a; }
+    .ac-item-meta { font-size: 11px; color: #475569; margin-top: 2px; }
+
+    .found-item-card {
+      background: #fff; border: 1.5px solid #c4b5fd; border-radius: 10px;
+      padding: 10px; margin-bottom: 8px;
+    }
+    .found-item-head {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+      margin-bottom: 4px;
+    }
+    .origin-alert {
+      display: inline-block; background: #fef3c7; color: #92400e;
+      border: 1px solid #fcd34d; border-radius: 6px;
+      padding: 2px 7px; font-size: 11px; font-weight: 800; margin-top: 4px;
+    }
+
     #toast {
       position: fixed; top: 106px; left: 50%; transform: translateX(-50%);
       background: rgba(17,24,39,0.94); color: #fff; padding: 10px 18px;
@@ -646,7 +729,7 @@
       <span id="pillPrefixHint">층 없는 바코드 → <strong>3F-</strong> 자동 부착</span>
     </div>
 
-    <div class="scanner-wrap" onclick="triggerRefocus()">
+    <div class="scanner-wrap" id="scannerWrap" onclick="triggerRefocus()">
       <video id="nativeVideo" autoplay playsinline muted></video>
       <div id="reader"></div>
       <div id="aimOverlay" class="aim-overlay">
@@ -920,32 +1003,63 @@
     <div class="modal-sheet">
       <div class="modal-header">
         <span class="modal-badge audit" id="auditModalBadge">🔍 재고조사 실사</span>
-        <span class="edit-hint" id="auditModalSubHint">박스×입수+낱개 자동계산</span>
+        <span class="edit-hint" id="auditModalSubHint">파렛트·상품 라벨 겸용</span>
       </div>
 
-      <div class="modal-code-input" id="auditModalLocDisplay" style="font-size:22px; padding:10px; margin-bottom:10px; color:#5eead4; border-color:#2dd4bf;">
+      <div class="modal-code-input" id="auditModalLocDisplay" style="font-size:22px; padding:10px; margin-bottom:8px; color:#5eead4; border-color:#2dd4bf;">
         3F-G05-19-03
+      </div>
+
+      <!-- 물건이 다를 때 원터치 교체 / 추가 액션 버튼 -->
+      <div class="swap-action-bar" id="auditSwapActionBar">
+        <button type="button" id="btnSwapToOther" class="btn-swap" onclick="triggerSwapItemMode()">
+          🔄 다른 품목으로 교체
+        </button>
+        <button type="button" id="btnAddFoundItem" class="btn-add-found" onclick="openFoundItemPanel(false)">
+          ➕ 실물 추가 (혼적·미전산)
+        </button>
       </div>
 
       <div id="auditModalItemsContainer"></div>
 
-      <!-- 전산 외 추가 발견 품목 입력 영역 -->
-      <div id="auditExtraWrap" style="display:none; border:1px dashed #7c3aed; border-radius:10px; padding:10px; margin-bottom:10px; background:#faf5ff;">
-        <div style="font-size:12px; font-weight:800; color:#6b21a8; margin-bottom:6px;">➕ 전산 외 실물 추가 등록</div>
-        <div class="row-flex" style="margin-bottom:6px;">
-          <input type="text" id="extraSkuInput" placeholder="SKU 코드 또는 상품명 입력" style="flex:1.4; padding:8px; font-size:13px;">
-          <input type="number" id="extraQtyInput" placeholder="수량(EA)" min="0" style="flex:0.7; padding:8px; font-size:13px;">
+      <!-- 등록된 실물(교체/추가) 품목 카드 목록 -->
+      <div id="auditFoundListContainer"></div>
+
+      <!-- 실물 라벨(파렛트ID / 상품바코드 겸용) 스캔 & 자동완성 검색 패널 -->
+      <div id="auditExtraWrap" class="found-panel" style="display:none;">
+        <div class="found-panel-head">
+          <span class="found-panel-title" id="foundPanelTitle">📷 실물 라벨 스캔 / 품목 검색</span>
+          <button type="button" class="btn-xs" onclick="closeFoundItemPanel()">닫기 ✕</button>
         </div>
-        <input type="text" id="extraLotInput" placeholder="LOT / 유통기한 / 파렛트ID 메모 (선택)" style="padding:8px; font-size:12px;">
-      </div>
 
-      <div style="margin-bottom:10px;">
-        <button type="button" id="btnToggleExtra" class="btn btn-outline" style="width:100%; padding:8px; font-size:12px; color:#6b21a8; border-color:#d8b4fe;" onclick="toggleExtraItemBox()">
-          ➕ 전산에 없는 물건(추가 품목)이 이 자리에 있음
+        <button type="button" id="btnPhysicalScanToggle" class="btn-scan-physical" onclick="togglePhysicalScan()">
+          📷 파렛트ID · 상품 바코드 아무거나 스캔
         </button>
+
+        <!-- 인라인 카메라 뷰파인더 이동 슬롯 -->
+        <div id="inlineAuditScannerSlot"></div>
+
+        <!-- 스캔 결과 다중 후보 선택 영역 (동일 바코드/파렛트 복수 품목 시) -->
+        <div id="physicalMatchChoices" style="display:none; margin-bottom:8px;"></div>
+
+        <div class="ac-wrap">
+          <input type="text" id="foundSearchInput"
+                 placeholder="라벨 없을 때: 상품명·SKU·바코드·파렛트ID 2글자 입력"
+                 oninput="onFoundSearchInput(this.value)"
+                 autocomplete="off">
+          <div id="foundAcDropdown" class="ac-dropdown"></div>
+        </div>
       </div>
 
-      <input type="text" id="auditModalMemo" placeholder="특이사항 메모 (파손, 라벨불량, 혼적 등)" style="margin-bottom:12px;">
+      <!-- 불일치 사유 원터치 칩 -->
+      <div class="chip-wrap" id="auditMemoChips">
+        <span class="chip" onclick="toggleAuditMemoChip(this, '오적치(자리이동)')">오적치(자리이동)</span>
+        <span class="chip" onclick="toggleAuditMemoChip(this, '전산미반영')">전산미반영</span>
+        <span class="chip" onclick="toggleAuditMemoChip(this, '출고미차감')">출고미차감</span>
+        <span class="chip" onclick="toggleAuditMemoChip(this, '파손/보류')">파손/보류</span>
+        <span class="chip" onclick="toggleAuditMemoChip(this, '혼적')">혼적</span>
+      </div>
+      <input type="text" id="auditModalMemo" placeholder="특이사항 메모 (선택)" style="margin-bottom:12px;">
 
       <div class="row-flex">
         <button type="button" class="btn btn-outline" style="flex:0.42;" onclick="closeAuditModal()">닫기</button>
@@ -1023,6 +1137,11 @@
     let html5QrCode = null;
     let isScanning = false;
     let isModalOpen = false;
+    let scanTargetMode = 'location'; // 'location' | 'physical'
+    let auditPalletIndex = new Map();
+    let auditBarcodeIndex = new Map();
+    let auditSkuCatalog = [];
+    let currentFoundItems = [];
     let isTorchOn = false;
     let zoomSteps = [1.0, 1.5, 2.0, 3.0];
     let currentZoomIdx = 0;
@@ -1828,9 +1947,10 @@
       updateEngineBadgeWithTrack(nativeTrack);
 
       const supported = await window.BarcodeDetector.getSupportedFormats();
-      const target1D = ['code_128', 'code_39', 'code_93', 'codabar', 'itf'].filter(f => supported.includes(f));
+      const wantFormats = ['code_128', 'code_39', 'code_93', 'codabar', 'itf', 'ean_13', 'ean_8', 'upc_a', 'upc_e', 'qr_code'];
+      const targetFormats = wantFormats.filter(f => supported.includes(f));
       nativeDetector = new window.BarcodeDetector({
-        formats: target1D.length > 0 ? target1D : supported
+        formats: targetFormats.length > 0 ? targetFormats : supported
       });
 
       isDetecting = false;
@@ -1895,7 +2015,8 @@
       if (!isScanning || activeEngine !== 'native') return;
 
       const video = document.getElementById('nativeVideo');
-      if (!isModalOpen && !isDetecting && video.readyState >= 2 && video.videoWidth > 0) {
+      const canScanNow = (!isModalOpen || scanTargetMode === 'physical');
+      if (canScanNow && !isDetecting && video.readyState >= 2 && video.videoWidth > 0) {
         isDetecting = true;
         try {
           const barcodes = await nativeDetector.detect(video);
@@ -1921,7 +2042,7 @@
       const visibleSrcH = ch / scale;
       const centerY = vh / 2;
       const maxDist = (86 / scale) * 0.55;
-      const strict = document.getElementById('chkStrictFormat').checked;
+      const strict = (scanTargetMode === 'location') && document.getElementById('chkStrictFormat').checked;
 
       let bestCode = null;
       let bestDist = Infinity;
@@ -1981,7 +2102,12 @@
             Html5QrcodeSupportedFormats.CODE_39,
             Html5QrcodeSupportedFormats.CODE_93,
             Html5QrcodeSupportedFormats.ITF,
-            Html5QrcodeSupportedFormats.CODABAR
+            Html5QrcodeSupportedFormats.CODABAR,
+            Html5QrcodeSupportedFormats.EAN_13,
+            Html5QrcodeSupportedFormats.EAN_8,
+            Html5QrcodeSupportedFormats.UPC_A,
+            Html5QrcodeSupportedFormats.UPC_E,
+            Html5QrcodeSupportedFormats.QR_CODE
           ],
           experimentalFeatures: { useBarCodeDetectorIfSupported: true },
           verbose: false
@@ -2045,9 +2171,9 @@
     }
 
     function onFallbackScanSuccess(decodedText) {
-      if (isModalOpen) return;
+      if (isModalOpen && scanTargetMode !== 'physical') return;
       const code = decodedText.trim().toUpperCase();
-      const strict = document.getElementById('chkStrictFormat').checked;
+      const strict = (scanTargetMode === 'location') && document.getElementById('chkStrictFormat').checked;
       if (strict && !LOCATION_REGEX.test(code)) {
         updateHud(`형식 다름(무시됨): ${code}`);
         return;
@@ -2188,6 +2314,12 @@
     }
 
     function handleValidScan(code) {
+      if (scanTargetMode === 'physical') {
+        if (navigator.vibrate) navigator.vibrate(60);
+        playBeep(1480, 0.08);
+        handlePhysicalBarcodeScanned(code);
+        return;
+      }
       if (isModalOpen) return;
       if (navigator.vibrate) navigator.vibrate(60);
       playBeep(1350, 0.08);
@@ -2873,6 +3005,7 @@
           }
         });
 
+        buildAuditLookupIndexes();
         auditLoadedFloor = reqFloor;
         document.getElementById('auditSyncInfo').textContent = `전산 ${auditSysRows.length.toLocaleString()}건 연동됨`;
         renderAuditDashboard();
@@ -3338,6 +3471,56 @@
       container.innerHTML = html;
     }
 
+    function buildAuditLookupIndexes() {
+      auditPalletIndex = new Map();
+      auditBarcodeIndex = new Map();
+      const skuMap = new Map();
+
+      auditSysRows.forEach(row => {
+        const pal = String(row.palletId || '').trim().toUpperCase();
+        if (pal && pal !== '-' && pal !== 'NAN') {
+          if (!auditPalletIndex.has(pal)) auditPalletIndex.set(pal, []);
+          auditPalletIndex.get(pal).push(row);
+        }
+
+        const bc = String(row.barcode || '').trim().toUpperCase();
+        if (bc && bc !== '-' && bc !== 'NAN') {
+          if (!auditBarcodeIndex.has(bc)) auditBarcodeIndex.set(bc, []);
+          auditBarcodeIndex.get(bc).push(row);
+          const stripped = bc.replace(/^0+/, '');
+          if (stripped && stripped !== bc) {
+            if (!auditBarcodeIndex.has(stripped)) auditBarcodeIndex.set(stripped, []);
+            auditBarcodeIndex.get(stripped).push(row);
+          }
+        }
+
+        const skuKey = `${row.skuId}|${row.packQty}`;
+        if (!skuMap.has(skuKey)) {
+          skuMap.set(skuKey, {
+            skuId: row.skuId,
+            skuName: row.skuName,
+            barcode: row.barcode,
+            packQty: row.packQty > 0 ? row.packQty : 1,
+            lots: []
+          });
+        }
+        const entry = skuMap.get(skuKey);
+        if (row.lot && !entry.lots.some(l => l.lot === row.lot)) {
+          entry.lots.push({
+            lot: row.lot,
+            expDate: row.expDate,
+            palletId: row.palletId,
+            loc: row.loc,
+            sysQty: row.sysQty
+          });
+        }
+      });
+
+      auditSkuCatalog = Array.from(skuMap.values()).sort((a, b) =>
+        String(a.skuName || a.skuId).localeCompare(String(b.skuName || b.skuId))
+      );
+    }
+
     function openAuditManual() {
       const raw = document.getElementById('auditManualLoc').value.trim().toUpperCase();
       if (!raw) { showToast('조회할 로케이션 코드를 입력해 주세요.'); return; }
@@ -3345,6 +3528,7 @@
     }
 
     function openAuditModalForCode(rawCode) {
+      stopPhysicalScan(false);
       isModalOpen = true;
       const attached = attachFloorIfMissing(rawCode, selectedFloor);
       const loc = attached.code;
@@ -3352,47 +3536,71 @@
 
       document.getElementById('auditModalLocDisplay').textContent = loc;
       document.getElementById('auditModalMemo').value = '';
-      document.getElementById('extraSkuInput').value = '';
-      document.getElementById('extraQtyInput').value = '';
-      document.getElementById('extraLotInput').value = '';
+      document.querySelectorAll('#auditMemoChips .chip').forEach(c => c.classList.remove('active'));
+      document.getElementById('foundSearchInput').value = '';
+      document.getElementById('foundAcDropdown').classList.remove('open');
+      document.getElementById('physicalMatchChoices').style.display = 'none';
       document.getElementById('auditExtraWrap').style.display = 'none';
 
       const mergedResults = getMergedAuditMap();
       const matchedSys = auditSysRows.filter(r => r.loc === loc);
       currentAuditModalRows = matchedSys;
 
+      // 이 로케이션에 이미 저장된 전산외/교체 실물 품목 복원
+      currentFoundItems = [];
+      let savedMemo = '';
+      mergedResults.forEach(res => {
+        if (res.loc === loc) {
+          if (res.memo && !savedMemo) savedMemo = res.memo;
+          if (res.isExtra) {
+            currentFoundItems.push({
+              rowKey: res.rowKey,
+              skuId: res.skuId,
+              skuName: res.skuName,
+              lot: res.lot || '',
+              expDate: res.expDate || '',
+              palletId: res.palletId || '',
+              originLoc: res.originLoc || '',
+              packQty: Number(res.packQty) || 1,
+              actualQty: Number(res.actualQty) || 0,
+              sourceLabel: res.sourceLabel || ''
+            });
+          }
+        }
+      });
+
       const badge = document.getElementById('auditModalBadge');
+      const swapBtn = document.getElementById('btnSwapToOther');
       const container = document.getElementById('auditModalItemsContainer');
 
       if (matchedSys.length === 0) {
         badge.textContent = '⚠️ 전산재고 없음 (빈 로케이션)';
-        // 전산상 빈 로케이션용 가상 1행 생성 (일치=0 또는 전산외 실물 추가)
+        swapBtn.style.display = 'none';
+
         const emptyKey = `${loc}|EMPTY|0|0`;
         const prevEmpty = mergedResults.get(emptyKey);
         const initQty = prevEmpty ? Number(prevEmpty.actualQty) : 0;
-        if (prevEmpty && prevEmpty.memo) {
-          document.getElementById('auditModalMemo').value = prevEmpty.memo;
-        }
 
         container.innerHTML = `
-          <div class="audit-item-box ${initQty === 0 ? 'matched' : 'has-diff'}" id="auditBox_0">
+          <div class="audit-item-box ${initQty === 0 && currentFoundItems.length === 0 ? 'matched' : 'has-diff'}" id="auditBox_0">
             <div class="audit-item-sku">전산상 등록된 재고가 없는 빈 자리입니다.</div>
-            <div class="audit-item-sub">실제로도 비어 있다면 그대로 <b>[실사 저장]</b>을 누르시고, 물건이 놓여 있다면 아래 <b>[전산에 없는 물건 추가]</b>를 눌러 등록해 주세요.</div>
+            <div class="audit-item-sub">실제로도 비어 있다면 그대로 <b>[실사 저장]</b>을 누르시고, 물건이 놓여 있다면 위 <b>[➕ 실물 추가]</b>를 눌러 파렛트ID 또는 상품 바코드를 찍어주세요.</div>
             <div class="audit-sys-bar">
               <span>전산재고: 0 EA</span>
-              <span class="diff-pill ${initQty === 0 ? 'diff-ok' : 'diff-plus'}" id="auditDiff_0">${initQty === 0 ? '빈자리 일치 (0)' : '+' + initQty}</span>
+              <span class="diff-pill ${initQty === 0 && currentFoundItems.length === 0 ? 'diff-ok' : 'diff-plus'}" id="auditDiff_0">
+                ${currentFoundItems.length > 0 ? `실물 ${currentFoundItems.length}건 발견` : (initQty === 0 ? '빈자리 일치 (0)' : '+' + initQty)}
+              </span>
             </div>
             <input type="hidden" id="auditAct_0" value="${initQty}">
           </div>
         `;
       } else {
         badge.textContent = `🔍 전산 품목 ${matchedSys.length}건 대조`;
-        let savedMemo = '';
+        swapBtn.style.display = 'block';
 
         container.innerHTML = matchedSys.map((item, idx) => {
           const prev = mergedResults.get(item.rowKey);
           const initAct = prev ? Number(prev.actualQty) : item.sysQty;
-          if (prev && prev.memo && !savedMemo) savedMemo = prev.memo;
 
           const pack = item.packQty > 0 ? item.packQty : 1;
           const fullBoxes = Math.floor(initAct / pack);
@@ -3428,6 +3636,10 @@
                 <div class="calc-field">
                   <label>박스 수 (×${pack})</label>
                   <input type="number" id="auditBoxCnt_${idx}" value="${fullBoxes}" min="0" oninput="recalcFromBox(${idx}, ${pack}, ${item.sysQty})">
+                  <div class="box-step-row">
+                    <button type="button" class="btn-box-step" onclick="stepSysBox(${idx}, -1, ${pack}, ${item.sysQty})">-1박스</button>
+                    <button type="button" class="btn-box-step" onclick="stepSysBox(${idx}, 1, ${pack}, ${item.sysQty})">+1박스</button>
+                  </div>
                 </div>
                 <div class="calc-op">+</div>
                 <div class="calc-field">
@@ -3443,11 +3655,25 @@
             </div>
           `;
         }).join('');
-
-        if (savedMemo) document.getElementById('auditModalMemo').value = savedMemo;
       }
 
+      if (savedMemo) {
+        document.getElementById('auditModalMemo').value = savedMemo;
+        document.querySelectorAll('#auditMemoChips .chip').forEach(c => {
+          if (savedMemo.includes(c.textContent.trim())) c.classList.add('active');
+        });
+      }
+
+      renderFoundItemsList();
       document.getElementById('auditModal').classList.add('open');
+    }
+
+    function stepSysBox(idx, delta, pack, sysQty) {
+      const boxEl = document.getElementById(`auditBoxCnt_${idx}`);
+      if (!boxEl) return;
+      const nextBox = Math.max(0, (Number(boxEl.value) || 0) + delta);
+      boxEl.value = nextBox;
+      recalcFromBox(idx, pack, sysQty);
     }
 
     function setAuditExact(idx, qty, pack) {
@@ -3498,16 +3724,493 @@
       }
     }
 
-    function toggleExtraItemBox() {
-      const wrap = document.getElementById('auditExtraWrap');
-      const isHidden = wrap.style.display === 'none';
-      wrap.style.display = isHidden ? 'block' : 'none';
-      if (isHidden) {
-        document.getElementById('extraSkuInput').focus();
+    function toggleAuditMemoChip(el, text) {
+      const input = document.getElementById('auditModalMemo');
+      const active = el.classList.toggle('active');
+      if (active) {
+        input.value = input.value ? `${input.value}, ${text}` : text;
+      } else {
+        input.value = input.value.split(',').map(s => s.trim()).filter(s => s !== text).join(', ');
       }
     }
 
+    // 원터치 [다른 품목으로 교체]: 기존 전산 품목 전부 0 처리 + 실물 라벨 스캔창 즉시 열기
+    function triggerSwapItemMode() {
+      currentAuditModalRows.forEach((row, idx) => {
+        const pack = row.packQty > 0 ? row.packQty : 1;
+        setAuditExact(idx, 0, pack);
+      });
+
+      const memoEl = document.getElementById('auditModalMemo');
+      if (!memoEl.value.includes('오적치')) {
+        memoEl.value = memoEl.value ? `${memoEl.value}, 오적치(품목교체)` : '오적치(품목교체)';
+      }
+
+      openFoundItemPanel(true);
+      showToast('기존 전산 품목 0 처리됨 · 실물 라벨을 스캔하세요');
+    }
+
+    function openFoundItemPanel(isSwap) {
+      const wrap = document.getElementById('auditExtraWrap');
+      wrap.style.display = 'block';
+      document.getElementById('foundPanelTitle').textContent = isSwap
+        ? '🔄 교체된 실물 라벨 스캔 / 검색'
+        : '➕ 추가 실물 라벨 스캔 / 검색';
+      document.getElementById('physicalMatchChoices').style.display = 'none';
+      document.getElementById('foundAcDropdown').classList.remove('open');
+      wrap.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function closeFoundItemPanel() {
+      stopPhysicalScan(false);
+      document.getElementById('auditExtraWrap').style.display = 'none';
+      document.getElementById('foundAcDropdown').classList.remove('open');
+      document.getElementById('physicalMatchChoices').style.display = 'none';
+    }
+
+    // ================= 인라인 파렛트ID · 상품 바코드 겸용 스캐너 =================
+    async function togglePhysicalScan() {
+      if (scanTargetMode === 'physical') {
+        stopPhysicalScan(true);
+      } else {
+        await startPhysicalScan();
+      }
+    }
+
+    async function startPhysicalScan() {
+      const slot = document.getElementById('inlineAuditScannerSlot');
+      const wrap = document.getElementById('scannerWrap');
+      const btn = document.getElementById('btnPhysicalScanToggle');
+      if (!slot || !wrap) return;
+
+      scanTargetMode = 'physical';
+      slot.appendChild(wrap);
+      btn.textContent = '⏹ 실물 바코드 스캔 중지';
+      btn.classList.add('scanning');
+
+      if (!isScanning) {
+        await startCamera();
+      }
+      updateHud('파렛트 라벨 또는 상품 바코드를 비추세요');
+    }
+
+    function stopPhysicalScan(keepOpen) {
+      scanTargetMode = 'location';
+      const host = document.getElementById('sharedScannerHost');
+      const wrap = document.getElementById('scannerWrap');
+      const controls = host ? host.querySelector('.cam-controls') : null;
+      if (host && wrap && wrap.parentElement !== host) {
+        if (controls) host.insertBefore(wrap, controls);
+        else host.appendChild(wrap);
+      }
+      const btn = document.getElementById('btnPhysicalScanToggle');
+      if (btn) {
+        btn.textContent = '📷 파렛트ID · 상품 바코드 아무거나 스캔';
+        btn.classList.remove('scanning');
+      }
+      if (isScanning && !isModalOpen) {
+        updateHud('빨간 가로선에 바코드 1개를 맞추세요 (15~25cm 거리 권장)');
+      }
+    }
+
+    function handlePhysicalBarcodeScanned(rawCode) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      stopPhysicalScan(true);
+
+      // 로케이션 바코드를 실수로 다시 찍은 경우 안내
+      if (/^(B?\d+F)-[A-Z0-9]+-[A-Z0-9]+/i.test(code)) {
+        showToast(`로케이션 코드(${code})가 찍혔습니다. 박스/파렛트 라벨을 찍어주세요.`);
+        return;
+      }
+
+      const choicesBox = document.getElementById('physicalMatchChoices');
+      choicesBox.style.display = 'none';
+      choicesBox.innerHTML = '';
+
+      // 1순위: 파렛트 ID 매칭 (예: BB2026110900281, ABW1030421, 2F033E 등)
+      const palMatches = auditPalletIndex.get(code) || [];
+      if (palMatches.length > 0) {
+        // 같은 SKU+LOT 중복 제거
+        const uniqMap = new Map();
+        palMatches.forEach(r => {
+          const k = `${r.skuId}|${r.lot}|${r.loc}`;
+          if (!uniqMap.has(k)) uniqMap.set(k, r);
+        });
+        const uniqList = Array.from(uniqMap.values());
+
+        if (uniqList.length === 1) {
+          const m = uniqList[0];
+          const originInfo = (m.loc && m.loc !== currentAuditLoc) ? m.loc : '';
+          addFoundItemEntry({
+            skuId: m.skuId,
+            skuName: m.skuName,
+            lot: m.lot,
+            expDate: m.expDate,
+            palletId: code,
+            originLoc: originInfo,
+            packQty: m.packQty > 0 ? m.packQty : 1,
+            actualQty: m.sysQty > 0 ? m.sysQty : (m.packQty || 1),
+            sourceLabel: `🏷️ 파렛트ID (${code})`
+          });
+          showToast(`🏷️ 파렛트 인식: ${m.skuName}`);
+          return;
+        } else {
+          // 동일 파렛트 ID에 여러 품목/위치가 연결된 경우 원터치 선택 카드 표시
+          choicesBox.style.display = 'block';
+          choicesBox.innerHTML = `
+            <div style="font-size:12px; font-weight:800; color:#5b21b6; margin-bottom:5px;">
+              🏷️ 파렛트ID [${escapeHtml(code)}] 일치 항목 ${uniqList.length}건 — 해당하는 품목을 터치하세요:
+            </div>
+            <div class="ac-dropdown open" style="margin-top:0;">
+              ${uniqList.map((m, i) => `
+                <div class="ac-item" onclick="selectScannedChoice('PAL', '${code.replace(/'/g, "\\'")}', ${i})">
+                  <div class="ac-item-title">[${escapeHtml(m.skuId)}] ${escapeHtml(m.skuName)}</div>
+                  <div class="ac-item-meta">원위치: ${escapeHtml(m.loc)} · LOT: ${escapeHtml(m.lot || '-')} · 입수 ${m.packQty} · 전산 ${m.sysQty.toLocaleString()}EA</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+          window._pendingScanChoices = uniqList;
+          return;
+        }
+      }
+
+      // 2순위: SKU 상품 바코드 매칭 (예: 8809886483141)
+      const stripped = code.replace(/^0+/, '');
+      const bcMatches = auditBarcodeIndex.get(code) || auditBarcodeIndex.get(stripped) || [];
+      if (bcMatches.length > 0) {
+        const skuVariants = new Map();
+        bcMatches.forEach(r => {
+          const k = `${r.skuId}|${r.packQty}`;
+          if (!skuVariants.has(k)) {
+            skuVariants.set(k, {
+              skuId: r.skuId,
+              skuName: r.skuName,
+              barcode: r.barcode,
+              packQty: r.packQty > 0 ? r.packQty : 1,
+              lot: r.lot,
+              expDate: r.expDate
+            });
+          }
+        });
+        const variantList = Array.from(skuVariants.values());
+
+        if (variantList.length === 1) {
+          const v = variantList[0];
+          const pack = v.packQty;
+          addFoundItemEntry({
+            skuId: v.skuId,
+            skuName: v.skuName,
+            lot: v.lot || '',
+            expDate: v.expDate || '',
+            palletId: '',
+            originLoc: '',
+            packQty: pack,
+            actualQty: pack, // 기본 1박스 세팅 후 작업자가 박스 수만 조정
+            sourceLabel: `📦 상품바코드 (${code})`
+          });
+          showToast(`📦 상품 인식: ${v.skuName} (입수 ${pack})`);
+          return;
+        } else {
+          // 같은 바코드에 유럽용/글로벌 등 복수 SKU가 연결된 경우 원터치 선택 카드 표시
+          choicesBox.style.display = 'block';
+          choicesBox.innerHTML = `
+            <div style="font-size:12px; font-weight:800; color:#5b21b6; margin-bottom:5px;">
+              📦 상품 바코드 [${escapeHtml(code)}] 동일 바코드 품목 ${variantList.length}건 — 라벨 품목을 터치하세요:
+            </div>
+            <div class="ac-dropdown open" style="margin-top:0;">
+              ${variantList.map((v, i) => `
+                <div class="ac-item" onclick="selectScannedChoice('BC', '${code.replace(/'/g, "\\'")}', ${i})">
+                  <div class="ac-item-title">[${escapeHtml(v.skuId)}] ${escapeHtml(v.skuName)}</div>
+                  <div class="ac-item-meta">입수: ${v.packQty} EA · 대표 LOT: ${escapeHtml(v.lot || '-')}</div>
+                </div>
+              `).join('')}
+            </div>
+          `;
+          window._pendingScanChoices = variantList;
+          return;
+        }
+      }
+
+      // 3순위: 업로드된 전산재고에 없는 신규 바코드 -> 바코드 번호 자동 입력 상태로 추가
+      addFoundItemEntry({
+        skuId: code,
+        skuName: `미등록 바코드 (${code})`,
+        lot: '',
+        expDate: '',
+        palletId: '',
+        originLoc: '',
+        packQty: 1,
+        actualQty: 1,
+        sourceLabel: `🆕 미등록 스캔 (${code})`
+      });
+      showToast(`전산에 없는 바코드(${code})입니다. 수량을 입력해 주세요.`);
+    }
+
+    function selectScannedChoice(kind, code, idx) {
+      const list = window._pendingScanChoices || [];
+      const picked = list[idx];
+      if (!picked) return;
+
+      document.getElementById('physicalMatchChoices').style.display = 'none';
+      const pack = picked.packQty > 0 ? picked.packQty : 1;
+
+      if (kind === 'PAL') {
+        const originInfo = (picked.loc && picked.loc !== currentAuditLoc) ? picked.loc : '';
+        addFoundItemEntry({
+          skuId: picked.skuId,
+          skuName: picked.skuName,
+          lot: picked.lot || '',
+          expDate: picked.expDate || '',
+          palletId: code,
+          originLoc: originInfo,
+          packQty: pack,
+          actualQty: picked.sysQty > 0 ? picked.sysQty : pack,
+          sourceLabel: `🏷️ 파렛트ID (${code})`
+        });
+      } else {
+        addFoundItemEntry({
+          skuId: picked.skuId,
+          skuName: picked.skuName,
+          lot: picked.lot || '',
+          expDate: picked.expDate || '',
+          palletId: '',
+          originLoc: '',
+          packQty: pack,
+          actualQty: pack,
+          sourceLabel: `📦 상품바코드 (${code})`
+        });
+      }
+      showToast(`✅ [${picked.skuId}] 선택 완료`);
+    }
+
+    // ================= 2글자 자동완성 검색 (라벨 훼손·미부착 시) =================
+    function onFoundSearchInput(rawVal) {
+      const q = String(rawVal || '').trim().toUpperCase();
+      const dd = document.getElementById('foundAcDropdown');
+      if (q.length < 2) {
+        dd.classList.remove('open');
+        dd.innerHTML = '';
+        return;
+      }
+
+      const results = [];
+
+      // 1) 파렛트 ID 정확/부분 일치 먼저 확인
+      if (q.length >= 4) {
+        auditPalletIndex.forEach((rows, pal) => {
+          if (results.length >= 15) return;
+          if (pal.includes(q)) {
+            const first = rows[0];
+            results.push({
+              kind: 'PAL',
+              palletId: pal,
+              originLoc: first.loc !== currentAuditLoc ? first.loc : '',
+              skuId: first.skuId,
+              skuName: first.skuName,
+              lot: first.lot,
+              expDate: first.expDate,
+              packQty: first.packQty > 0 ? first.packQty : 1,
+              defaultQty: first.sysQty > 0 ? first.sysQty : (first.packQty || 1)
+            });
+          }
+        });
+      }
+
+      // 2) 상품명 / SKU ID / 바코드 검색
+      for (let i = 0; i < auditSkuCatalog.length && results.length < 20; i++) {
+        const item = auditSkuCatalog[i];
+        const hay = `${item.skuId} ${item.skuName} ${item.barcode}`.toUpperCase();
+        if (hay.includes(q)) {
+          const firstLot = item.lots[0] || {};
+          results.push({
+            kind: 'SKU',
+            palletId: '',
+            originLoc: '',
+            skuId: item.skuId,
+            skuName: item.skuName,
+            lot: firstLot.lot || '',
+            expDate: firstLot.expDate || '',
+            packQty: item.packQty,
+            defaultQty: item.packQty
+          });
+        }
+      }
+
+      window._acSearchResults = results;
+
+      if (results.length === 0) {
+        dd.innerHTML = `
+          <div class="ac-item" onclick="addManualFallbackItem()">
+            <div class="ac-item-title">➕ "${escapeHtml(rawVal.trim())}" 직접 수동 추가</div>
+            <div class="ac-item-meta">전산재고에 없는 품목으로 바로 등록합니다.</div>
+          </div>
+        `;
+        dd.classList.add('open');
+        return;
+      }
+
+      dd.innerHTML = results.map((r, i) => {
+        const badge = r.kind === 'PAL'
+          ? `🏷️ 파렛트 ${escapeHtml(r.palletId)}${r.originLoc ? ' (원위치 ' + escapeHtml(r.originLoc) + ')' : ''}`
+          : `입수 ${r.packQty} EA`;
+        return `
+          <div class="ac-item" onclick="selectAcSearchItem(${i})">
+            <div class="ac-item-title">[${escapeHtml(r.skuId)}] ${escapeHtml(r.skuName)}</div>
+            <div class="ac-item-meta">${badge} · LOT ${escapeHtml(r.lot || '-')}</div>
+          </div>
+        `;
+      }).join('');
+      dd.classList.add('open');
+    }
+
+    function selectAcSearchItem(idx) {
+      const list = window._acSearchResults || [];
+      const r = list[idx];
+      if (!r) return;
+
+      document.getElementById('foundSearchInput').value = '';
+      document.getElementById('foundAcDropdown').classList.remove('open');
+
+      addFoundItemEntry({
+        skuId: r.skuId,
+        skuName: r.skuName,
+        lot: r.lot || '',
+        expDate: r.expDate || '',
+        palletId: r.palletId || '',
+        originLoc: r.originLoc || '',
+        packQty: r.packQty,
+        actualQty: r.defaultQty,
+        sourceLabel: r.kind === 'PAL' ? `🏷️ 파렛트 검색 (${r.palletId})` : '🔎 품목 검색 선택'
+      });
+      showToast(`✅ [${r.skuId}] 추가됨 (박스 수 확인)`);
+    }
+
+    function addManualFallbackItem() {
+      const raw = document.getElementById('foundSearchInput').value.trim().toUpperCase();
+      if (!raw) return;
+      document.getElementById('foundSearchInput').value = '';
+      document.getElementById('foundAcDropdown').classList.remove('open');
+
+      addFoundItemEntry({
+        skuId: raw,
+        skuName: raw,
+        lot: '',
+        expDate: '',
+        palletId: '',
+        originLoc: '',
+        packQty: 1,
+        actualQty: 1,
+        sourceLabel: '✏️ 직접 입력'
+      });
+    }
+
+    function addFoundItemEntry(entry) {
+      const nowTs = Date.now();
+      currentFoundItems.push(Object.assign({
+        rowKey: `${currentAuditLoc}|EXTRA|${entry.skuId}|${nowTs}_${Math.random().toString(36).slice(2, 5)}`
+      }, entry));
+
+      if (entry.originLoc) {
+        const memoEl = document.getElementById('auditModalMemo');
+        const tag = `원위치:${entry.originLoc}`;
+        if (!memoEl.value.includes(tag)) {
+          memoEl.value = memoEl.value ? `${memoEl.value}, ${tag}` : tag;
+        }
+      }
+
+      renderFoundItemsList();
+    }
+
+    function removeFoundItem(fIdx) {
+      currentFoundItems.splice(fIdx, 1);
+      renderFoundItemsList();
+    }
+
+    function renderFoundItemsList() {
+      const box = document.getElementById('auditFoundListContainer');
+      if (!box) return;
+      if (currentFoundItems.length === 0) {
+        box.innerHTML = '';
+        return;
+      }
+
+      box.innerHTML = currentFoundItems.map((it, fIdx) => {
+        const pack = it.packQty > 0 ? it.packQty : 1;
+        const boxes = Math.floor(it.actualQty / pack);
+        const rem = it.actualQty % pack;
+        const originBadge = it.originLoc
+          ? `<div class="origin-alert">📍 전산 원위치: ${escapeHtml(it.originLoc)} (오적치 이동)</div>`
+          : '';
+
+        return `
+          <div class="found-item-card">
+            <div class="found-item-head">
+              <div>
+                <span class="badge badge-extra" style="margin-left:0; margin-bottom:3px;">${escapeHtml(it.sourceLabel || '실물 발견')}</span>
+                <div class="audit-item-sku">[${escapeHtml(it.skuId)}] ${escapeHtml(it.skuName)}</div>
+                <div class="audit-item-sub">LOT: <strong>${escapeHtml(it.lot || '-')}</strong> · 입수: ${pack} EA</div>
+                ${originBadge}
+              </div>
+              <button type="button" class="btn-mini" onclick="removeFoundItem(${fIdx})">삭제</button>
+            </div>
+            <div class="calc-grid" style="margin-top:8px;">
+              <div class="calc-field">
+                <label>박스 수 (×${pack})</label>
+                <input type="number" id="foundBox_${fIdx}" value="${boxes}" min="0" oninput="recalcFoundFromBox(${fIdx})">
+                <div class="box-step-row">
+                  <button type="button" class="btn-box-step" onclick="stepFoundBox(${fIdx}, -1)">-1박스</button>
+                  <button type="button" class="btn-box-step" onclick="stepFoundBox(${fIdx}, 1)">+1박스</button>
+                </div>
+              </div>
+              <div class="calc-op">+</div>
+              <div class="calc-field">
+                <label>낱개 (EA)</label>
+                <input type="number" id="foundRem_${fIdx}" value="${rem}" min="0" oninput="recalcFoundFromBox(${fIdx})">
+              </div>
+              <div class="calc-op">=</div>
+              <div class="calc-field">
+                <label>실사합계(EA)</label>
+                <input type="number" id="foundAct_${fIdx}" value="${it.actualQty}" min="0" oninput="recalcFoundFromTotal(${fIdx})">
+              </div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function stepFoundBox(fIdx, delta) {
+      const it = currentFoundItems[fIdx];
+      if (!it) return;
+      const boxEl = document.getElementById(`foundBox_${fIdx}`);
+      const nextBox = Math.max(0, (Number(boxEl.value) || 0) + delta);
+      boxEl.value = nextBox;
+      recalcFoundFromBox(fIdx);
+    }
+
+    function recalcFoundFromBox(fIdx) {
+      const it = currentFoundItems[fIdx];
+      if (!it) return;
+      const pack = it.packQty > 0 ? it.packQty : 1;
+      const boxes = Number(document.getElementById(`foundBox_${fIdx}`).value) || 0;
+      const rem = Number(document.getElementById(`foundRem_${fIdx}`).value) || 0;
+      const total = (boxes * pack) + rem;
+      it.actualQty = total;
+      document.getElementById(`foundAct_${fIdx}`).value = total;
+    }
+
+    function recalcFoundFromTotal(fIdx) {
+      const it = currentFoundItems[fIdx];
+      if (!it) return;
+      const pack = it.packQty > 0 ? it.packQty : 1;
+      const total = Number(document.getElementById(`foundAct_${fIdx}`).value) || 0;
+      it.actualQty = total;
+      document.getElementById(`foundBox_${fIdx}`).value = Math.floor(total / pack);
+      document.getElementById(`foundRem_${fIdx}`).value = total % pack;
+    }
+
     function closeAuditModal() {
+      stopPhysicalScan(false);
       document.getElementById('auditModal').classList.remove('open');
       setTimeout(() => {
         isModalOpen = false;
@@ -3532,26 +4235,29 @@
       if (currentAuditModalRows.length === 0) {
         const act = Number(document.getElementById('auditAct_0').value) || 0;
         const emptyKey = `${loc}|EMPTY|0|0`;
-        itemsToSave.push({
-          rowKey: emptyKey,
-          floor: fl,
-          zone: zone,
-          loc: loc,
-          type: '전산빈자리',
-          skuId: 'EMPTY',
-          skuName: '전산상 빈 로케이션',
-          lot: '',
-          expDate: '',
-          packQty: 1,
-          sysQty: 0,
-          actualQty: act,
-          diffQty: act,
-          judge: act === 0 ? '일치' : '과잉',
-          worker: worker,
-          memo: memo,
-          isExtra: false,
-          ts: nowTs
-        });
+        // 전산 빈자리인데 실물 품목이 추가되었다면 전산빈자리 행은 기록하지 않거나(혼선 방지) 실제 발견 품목만 저장
+        if (currentFoundItems.length === 0) {
+          itemsToSave.push({
+            rowKey: emptyKey,
+            floor: fl,
+            zone: zone,
+            loc: loc,
+            type: '전산빈자리',
+            skuId: 'EMPTY',
+            skuName: '전산상 빈 로케이션',
+            lot: '',
+            expDate: '',
+            packQty: 1,
+            sysQty: 0,
+            actualQty: act,
+            diffQty: act,
+            judge: act === 0 ? '일치' : '과잉',
+            worker: worker,
+            memo: memo,
+            isExtra: false,
+            ts: nowTs
+          });
+        }
       } else {
         currentAuditModalRows.forEach((row, idx) => {
           const act = Number(document.getElementById(`auditAct_${idx}`).value) || 0;
@@ -3580,35 +4286,47 @@
         });
       }
 
-      // 전산 외 추가 발견 품목 처리
-      const extraSku = document.getElementById('extraSkuInput').value.trim().toUpperCase();
-      const extraQty = Number(document.getElementById('extraQtyInput').value) || 0;
-      const extraLot = document.getElementById('extraLotInput').value.trim();
-      if (extraSku && extraQty > 0) {
-        const extraKey = `${loc}|EXTRA|${extraSku}|${nowTs}`;
-        itemsToSave.push({
-          rowKey: extraKey,
-          floor: fl,
-          zone: zone,
-          loc: loc,
-          type: '전산외발견',
-          skuId: extraSku,
-          skuName: extraSku,
-          lot: extraLot,
-          expDate: '',
-          packQty: 1,
-          sysQty: 0,
-          actualQty: extraQty,
-          diffQty: extraQty,
-          judge: '전산외',
-          worker: worker,
-          memo: memo,
-          isExtra: true,
-          ts: nowTs
-        });
-      }
+      // 스캔/검색으로 추가된 실물 품목(교체 또는 혼적 발견) 저장
+      currentFoundItems.forEach((it, fIdx) => {
+        const actEl = document.getElementById(`foundAct_${fIdx}`);
+        const qty = actEl ? (Number(actEl.value) || 0) : (Number(it.actualQty) || 0);
+        if (qty > 0) {
+          const lotMemo = [it.lot, it.palletId ? `PLT:${it.palletId}` : '', it.originLoc ? `원위치:${it.originLoc}` : '']
+            .filter(Boolean).join(' / ');
+          itemsToSave.push({
+            rowKey: it.rowKey,
+            floor: fl,
+            zone: zone,
+            loc: loc,
+            type: '전산외발견',
+            skuId: it.skuId,
+            skuName: it.skuName,
+            lot: lotMemo,
+            expDate: it.expDate || '',
+            packQty: it.packQty || 1,
+            sysQty: 0,
+            actualQty: qty,
+            diffQty: qty,
+            judge: '전산외',
+            worker: worker,
+            memo: memo,
+            isExtra: true,
+            palletId: it.palletId || '',
+            originLoc: it.originLoc || '',
+            sourceLabel: it.sourceLabel || '',
+            ts: nowTs
+          });
+        }
+      });
 
-      // 로컬 맵에 즉시 반영
+      // 기존에 이 로케이션에 있던 이전 전산외발견 항목 중 삭제된 항목 정리
+      const keptKeys = new Set(itemsToSave.map(x => x.rowKey));
+      auditResultsMap.forEach((val, k) => {
+        if (val.loc === loc && val.isExtra && !keptKeys.has(k)) {
+          auditResultsMap.delete(k);
+        }
+      });
+
       itemsToSave.forEach(it => auditResultsMap.set(it.rowKey, it));
       document.getElementById('auditManualLoc').value = '';
       playBeep(1600, 0.06);
