@@ -3922,7 +3922,7 @@
 
       // 입수량 추출 (예: 50EA, 20 EA, 50EA / BOX)
       let packFromLabel = 0;
-      const eaMatch = upper.match(/(?:^|[^\d])(\d{1,4})\s*EA/);
+      const eaMatch = upper.match(/(?:^|[^\d])(\d{1,4})\s*EA\b/);
       if (eaMatch) {
         packFromLabel = parseInt(eaMatch[1], 10) || 0;
       }
@@ -3936,8 +3936,7 @@
 
       // 제조 LOT 번호 추출 (예: LOT 번호 CGG011, LOT 254DM)
       let mfgLot = '';
-      const lines = upper.split(/?
-/).map(l => l.trim()).filter(Boolean);
+      const lines = upper.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       for (let i = 0; i < lines.length; i++) {
         if (lines[i].includes('LOT')) {
           const after = lines[i].replace(/.*LOT(?:\s*NUMBER|\s*번호)?[\s:.-]*/i, '').trim();
@@ -3957,7 +3956,7 @@
 
       // 라벨 내 바코드 숫자(13자리)가 적혀 있는 경우 보조 확인
       let barcodeNum = '';
-      const bcMatch = upper.match(/(880\d{10}|\d{13})/);
+      const bcMatch = upper.match(/\b(880\d{10}|\d{13})\b/);
       if (bcMatch) barcodeNum = bcMatch[1];
 
       return {
