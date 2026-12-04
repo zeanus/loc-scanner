@@ -5,6 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
+  <!-- Build: 2026-12-04-v8-wide-ocr -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -667,10 +668,23 @@
       margin-bottom: 8px; display: none; line-height: 1.45;
     }
     #inlineAuditScannerSlot .scanner-wrap {
-      height: 210px; margin-bottom: 8px; border: 2px solid #8b5cf6;
+      height: 230px; margin-bottom: 8px; border: 2px solid #8b5cf6;
+      transition: height 0.16s ease;
     }
     #inlineAuditScannerSlot #reader video {
-      height: 210px !important;
+      height: 230px !important;
+    }
+    #inlineAuditScannerSlot .scanner-wrap.ocr-wide {
+      height: 340px; border-color: #0d9488;
+    }
+    #inlineAuditScannerSlot .scanner-wrap.ocr-wide #reader video {
+      height: 340px !important;
+    }
+    .inline-cam-tools {
+      display: flex; gap: 6px; margin-bottom: 8px;
+    }
+    .inline-cam-tools .btn {
+      padding: 8px 6px; font-size: 12px;
     }
     .ac-wrap { position: relative; margin-bottom: 8px; }
     .ac-dropdown {
@@ -1068,12 +1082,18 @@
         <!-- 인라인 카메라 뷰파인더 이동 슬롯 -->
         <div id="inlineAuditScannerSlot"></div>
 
+        <!-- 인라인 카메라 보조 도구 (1.0x 배율 전환 · 라이트) -->
+        <div id="inlineCamTools" class="inline-cam-tools" style="display:none;">
+          <button type="button" id="btnInlineZoom" class="btn btn-dark" onclick="cycleInlineZoom()">🔍 1.0x (넓게)</button>
+          <button type="button" id="btnInlineTorch" class="btn btn-dark" onclick="toggleTorch()">🔦 라이트</button>
+        </div>
+
         <!-- 글자 라벨(OCR) 촬영 실행 버튼 바 -->
         <div id="ocrCaptureBar" class="ocr-capture-bar" style="display:none;">
-          <button type="button" id="btnRunOcrSnap" class="btn btn-audit" style="padding:11px; font-size:14px;" onclick="captureAndReadLabelOcr()">
-            📸 지금 라벨 글자 판독 (품목코드·입수·LOT)
+          <button type="button" id="btnRunOcrSnap" class="btn btn-audit" style="padding:11px 8px; font-size:14px;" onclick="captureAndReadLabelOcr()">
+            📸 지금 라벨 글자 판독
           </button>
-          <button type="button" class="btn btn-outline" style="flex:0.32; padding:11px;" onclick="stopPhysicalScan(true)">취소</button>
+          <button type="button" class="btn btn-outline" style="flex:0.30; padding:11px 6px;" onclick="stopPhysicalScan(true)">취소</button>
         </div>
 
         <div id="ocrStatusBox" class="ocr-status-box"></div>
@@ -2354,6 +2374,7 @@
 
     function handleValidScan(code) {
       if (scanTargetMode === 'physical') {
+        if (isOcrWideMode) return;
         if (navigator.vibrate) navigator.vibrate(60);
         playBeep(1480, 0.08);
         handlePhysicalBarcodeScanned(code);
@@ -3810,6 +3831,7 @@
     // ================= 인라인 바코드 + 라벨 글자(OCR) 겸용 판독기 =================
     let ocrWorkerInstance = null;
     let isOcrRunning = false;
+    let isOcrWideMode = false;
 
     async function togglePhysicalScan() {
       if (scanTargetMode === 'physical') {
@@ -3823,36 +3845,84 @@
       await startPhysicalScan(true);
     }
 
+    async function setZoomLevel(targetZoom) {
+      if (!isScanning || zoomSteps.length === 0) return;
+      const idx = zoomSteps.indexOf(targetZoom);
+      if (idx >= 0) currentZoomIdx = idx;
+      const val = zoomSteps[currentZoomIdx];
+      try {
+        if (activeEngine === 'native' && nativeTrack) {
+          await nativeTrack.applyConstraints({ advanced: [{ zoom: val }] });
+        } else if (activeEngine === 'html5' && html5QrCode) {
+          const caps = html5QrCode.getRunningTrackCameraCapabilities();
+          await caps.zoomFeature().apply(val);
+        }
+        const zBtn = document.getElementById('btnZoom');
+        if (zBtn) zBtn.textContent = `🔍 ${val.toFixed(1)}x`;
+        const inZ = document.getElementById('btnInlineZoom');
+        if (inZ) inZ.textContent = val <= 1.05 ? '🔍 1.0x (넓게)' : `🔍 ${val.toFixed(1)}x`;
+      } catch (e) {}
+    }
+
+    async function cycleInlineZoom() {
+      await cycleZoom();
+      const val = zoomSteps[currentZoomIdx] || 1.0;
+      const inZ = document.getElementById('btnInlineZoom');
+      if (inZ) inZ.textContent = val <= 1.05 ? '🔍 1.0x (넓게)' : `🔍 ${val.toFixed(1)}x`;
+    }
+
     async function startPhysicalScan(forOcr) {
       const slot = document.getElementById('inlineAuditScannerSlot');
       const wrap = document.getElementById('scannerWrap');
       const btn = document.getElementById('btnPhysicalScanToggle');
       const ocrBar = document.getElementById('ocrCaptureBar');
       const ocrBox = document.getElementById('ocrStatusBox');
+      const inlineTools = document.getElementById('inlineCamTools');
+      const aimOverlay = document.getElementById('aimOverlay');
+      const laserLine = document.getElementById('laserLine');
       if (!slot || !wrap) return;
 
       scanTargetMode = 'physical';
+      isOcrWideMode = !!forOcr;
       slot.appendChild(wrap);
+      wrap.classList.toggle('ocr-wide', isOcrWideMode);
+
       btn.textContent = '⏹ 카메라 닫기';
       btn.classList.add('scanning');
       if (ocrBar) ocrBar.style.display = 'flex';
+      if (inlineTools) inlineTools.style.display = 'flex';
       if (ocrBox) ocrBox.style.display = 'none';
 
       if (!isScanning) {
         await startCamera();
       }
-      if (forOcr) {
-        updateHud('라벨 전체가 화면에 들어오게 맞춘 뒤 아래 [📸 지금 라벨 글자 판독]을 누르세요');
+
+      if (isOcrWideMode) {
+        // 글자 라벨 읽기 모드: 1.0x 넓은 화각으로 자동 전환 & 바코드 좁은 슬릿 가림막 해제
+        await setZoomLevel(1.0);
+        if (aimOverlay) aimOverlay.style.display = 'none';
+        if (laserLine) laserLine.style.display = 'none';
+        updateHud('라벨 표 전체가 보이게 맞춘 뒤 [📸 지금 라벨 글자 판독]을 누르세요');
       } else {
-        updateHud('바코드를 비추거나, 바코드가 없으면 아래 [📸 지금 라벨 글자 판독]을 누르세요');
+        if (activeEngine === 'native' && aimOverlay) aimOverlay.style.display = 'flex';
+        if (laserLine) laserLine.style.display = 'block';
+        updateHud('바코드를 비추거나, 바코드가 없으면 [📸 지금 라벨 글자 판독]을 누르세요');
+      }
+
+      const inZ = document.getElementById('btnInlineZoom');
+      if (inZ) {
+        const curZ = zoomSteps[currentZoomIdx] || 1.0;
+        inZ.textContent = curZ <= 1.05 ? '🔍 1.0x (넓게)' : `🔍 ${curZ.toFixed(1)}x`;
       }
     }
 
     function stopPhysicalScan(keepOpen) {
       scanTargetMode = 'location';
+      isOcrWideMode = false;
       const host = document.getElementById('sharedScannerHost');
       const wrap = document.getElementById('scannerWrap');
       const controls = host ? host.querySelector('.cam-controls') : null;
+      if (wrap) wrap.classList.remove('ocr-wide');
       if (host && wrap && wrap.parentElement !== host) {
         if (controls) host.insertBefore(wrap, controls);
         else host.appendChild(wrap);
@@ -3864,40 +3934,50 @@
       }
       const ocrBar = document.getElementById('ocrCaptureBar');
       if (ocrBar) ocrBar.style.display = 'none';
-      if (isScanning && !isModalOpen) {
-        updateHud('빨간 가로선에 바코드 1개를 맞추세요 (15~25cm 거리 권장)');
+      const inlineTools = document.getElementById('inlineCamTools');
+      if (inlineTools) inlineTools.style.display = 'none';
+
+      if (isScanning) {
+        if (activeEngine === 'native') {
+          const aimOverlay = document.getElementById('aimOverlay');
+          if (aimOverlay) aimOverlay.style.display = 'flex';
+        }
+        const laserLine = document.getElementById('laserLine');
+        if (laserLine) laserLine.style.display = 'block';
+        if (!isModalOpen) {
+          updateHud('빨간 가로선에 바코드 1개를 맞추세요 (15~25cm 거리 권장)');
+        }
       }
     }
 
-    function normalizeOcrConfusables(str) {
-      return String(str || '').toUpperCase().replace(/[^A-Z0-9_-]/g, '');
-    }
-
-    // OCR 오인식 보정(0/O, 1/I/L, 5/S, 8/B) 포함 전산 품목코드 매칭
+    // OCR 오인식 보정(0/O, 1/I/L, 5/S, 8/B 및 하이픈/언더바 통일) 포함 전산 품목코드 매칭
     function matchSkuFromOcrText(rawText) {
       const upper = String(rawText || '').toUpperCase();
-      // 품목코드 후보 토큰 추출 (예: GLMX081, GLMX120, AEMX001_V02, EUMX005_V01, BB0047, 2MX00037, CP0063-1)
+      // 품목코드 후보 토큰 추출 (예: GLMX081, GLMX120, EUMX150-V01, AEMX001_V02, BB0047, 2MX00037)
       const tokens = upper.match(/[A-Z0-9]{2,6}\d{2,5}(?:[_-][A-Z0-9]{1,4})?/g) || [];
       const cleanTokens = tokens.map(t => t.replace(/[^A-Z0-9_-]/g, ''));
+      const normSep = (s) => String(s || '').toUpperCase().replace(/[-_]/g, '');
 
-      // 1) 전산재고 카탈로그(auditSkuCatalog)에서 정확 일치 탐색
+      // 1) 전산재고 카탈로그(auditSkuCatalog)에서 정확 일치 (- / _ 구분 무시: EUMX150-V01 == EUMX150_V01)
       for (const tok of cleanTokens) {
-        const exact = auditSkuCatalog.find(s => s.skuId.toUpperCase() === tok);
+        const nTok = normSep(tok);
+        const exact = auditSkuCatalog.find(s => normSep(s.skuId) === nTok);
         if (exact) return { matchedCatalog: exact, rawSku: exact.skuId };
       }
 
       // 2) Prefix 일치 (예: 라벨엔 GLMX120, 전산엔 GLMX120_V01 또는 그 반대)
       for (const tok of cleanTokens) {
-        if (tok.length < 5) continue;
+        const nTok = normSep(tok);
+        if (nTok.length < 5) continue;
         const pref = auditSkuCatalog.find(s => {
-          const cid = s.skuId.toUpperCase();
-          return cid.startsWith(tok) || tok.startsWith(cid);
+          const cid = normSep(s.skuId);
+          return cid.startsWith(nTok) || nTok.startsWith(cid);
         });
         if (pref) return { matchedCatalog: pref, rawSku: pref.skuId };
       }
 
-      // 3) 랩 반사광으로 인한 글자 유사 오인식 보정 (O<->0, I/L<->1, S<->5, B<->8, Z<->2)
-      const skeleton = (s) => s
+      // 3) 랩 반사광으로 인한 글자 유사 오인식 보정 (O<->0, I/L<->1, S<->5, B<->8, Z<->2, C<->E)
+      const skeleton = (s) => normSep(s)
         .replace(/O/g, '0')
         .replace(/[IL]/g, '1')
         .replace(/S/g, '5')
@@ -3905,9 +3985,9 @@
         .replace(/Z/g, '2');
 
       for (const tok of cleanTokens) {
-        if (tok.length < 5) continue;
         const skTok = skeleton(tok);
-        const fuzzy = auditSkuCatalog.find(s => skeleton(s.skuId.toUpperCase()) === skTok);
+        if (skTok.length < 5) continue;
+        const fuzzy = auditSkuCatalog.find(s => skeleton(s.skuId) === skTok);
         if (fuzzy) return { matchedCatalog: fuzzy, rawSku: fuzzy.skuId };
       }
 
@@ -3920,18 +4000,23 @@
       const upper = String(rawText || '').toUpperCase();
       const skuMatch = matchSkuFromOcrText(upper);
 
-      // 입수량 추출 (예: 50EA, 20 EA, 50EA / BOX)
+      // 입수량 추출 (예: 50EA, 20 EA, 120EA/30PACK)
       let packFromLabel = 0;
       const eaMatch = upper.match(/(?:^|[^\d])(\d{1,4})\s*EA\b/);
       if (eaMatch) {
         packFromLabel = parseInt(eaMatch[1], 10) || 0;
       }
 
-      // 사용기한 추출 (예: EXP 07.09.2029, EXP 2027.11.10)
+      // 사용기한 추출 (EXP 07.09.2029 또는 EXP 없는 Expiration Date 11.05.2029)
       let expDate = '';
-      const expMatch = upper.match(/EXP[\s:.-]*(\d{2,4}[.\-/]\d{1,2}[.\-/]\d{2,4})/);
+      const expMatch = upper.match(/EXP(?:IRATION\s*DATE)?[\s:.-]*(\d{2,4}[.\-/]\d{1,2}[.\-/]\d{2,4})/);
       if (expMatch) {
         expDate = expMatch[1];
+      } else {
+        const allDates = upper.match(/\b\d{2}[.\-/]\d{2}[.\-/]20\d{2}\b|\b20\d{2}[.\-/]\d{2}[.\-/]\d{2}\b/g) || [];
+        if (allDates.length >= 2) {
+          expDate = allDates[allDates.length - 1];
+        }
       }
 
       // 제조 LOT 번호 추출 (예: LOT 번호 CGG011, LOT 254DM)
@@ -3975,7 +4060,7 @@
       const snapBtn = document.getElementById('btnRunOcrSnap');
 
       statusBox.style.display = 'block';
-      statusBox.textContent = '⏳ 라벨 이미지 선명화 및 글자 판독 중... (약 1~2초)';
+      statusBox.textContent = '⏳ 라벨 전체 글자 판독 중... (약 1~2초)';
 
       try {
         if (typeof Tesseract === 'undefined') {
@@ -3993,16 +4078,16 @@
         isOcrRunning = true;
         if (snapBtn) snapBtn.disabled = true;
 
-        // 화면 중앙 영역을 고해상도로 크롭하고 대비를 높여 랩 비닐 반사광에서도 글자가 또렷하게 보이게 전처리
+        // 화면 전체 영역(96% x 94%)을 캡처해 위아래 Product Code와 LOT 번호가 잘리지 않도록 처리
         const vw = video.videoWidth;
         const vh = video.videoHeight;
-        const cropW = Math.floor(vw * 0.88);
-        const cropH = Math.floor(vh * 0.78);
+        const cropW = Math.floor(vw * 0.96);
+        const cropH = Math.floor(vh * 0.94);
         const sx = Math.floor((vw - cropW) / 2);
         const sy = Math.floor((vh - cropH) / 2);
 
         const canvas = document.createElement('canvas');
-        const targetW = Math.min(1400, cropW);
+        const targetW = Math.min(1440, cropW);
         const scale = targetW / cropW;
         canvas.width = targetW;
         canvas.height = Math.floor(cropH * scale);
@@ -4030,7 +4115,7 @@
         const parsed = parseBoxLabelOcrFields(text);
 
         if (!parsed.matchedCatalog && !parsed.rawSku && !parsed.barcodeNum) {
-          statusBox.innerHTML = '⚠️ 라벨 글자를 또렷하게 읽지 못했습니다. <b>라벨에 조금 더 가까이 대고</b> 다시 눌러주시거나 아래 검색창에 숫자 3자리(예: 081)를 입력해 주세요.';
+          statusBox.innerHTML = '⚠️ 라벨 글자를 또렷하게 읽지 못했습니다. <b>라벨 표 전체가 보이게 맞춘 뒤</b> 다시 눌러주시거나 아래 검색창에 숫자 3자리(예: 150)를 입력해 주세요.';
           return;
         }
 
