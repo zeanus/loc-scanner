@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-04-v10-rear-camera-lock -->
+  <!-- Build: 2026-12-04-v11-ios-rear-camera-fix -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -2190,7 +2190,9 @@
       let targetDeviceId = explicitDeviceId || null;
       let pickedSource = explicitDeviceId ? 'manual' : 'none';
 
-      if (!targetDeviceId) {
+      const isIOSNative = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+      if (!targetDeviceId && !isIOSNative) {
         try {
           const preRears = await enumerateRearCameras();
           const hasIds = preRears.some(c => c.deviceId && c.label);
@@ -2256,7 +2258,7 @@
         }
       }
 
-      if (!explicitDeviceId && rearCameras.length >= 2) {
+      if (!explicitDeviceId && !isIOSNative && rearCameras.length >= 2) {
         const picked = findSavedOrBestCamera(rearCameras);
         if (picked && picked.device && picked.device.deviceId && picked.device.deviceId !== activeId &&
             (picked.source === 'saved' || picked.source === 'auto-best')) {
@@ -2522,17 +2524,24 @@
       };
 
       let targetId = explicitDeviceId || null;
-      try {
-        const cams = await Html5Qrcode.getCameras();
-        if (cams && cams.length > 0) {
-          const rears = cams.filter(c => !/front|user|전면|selfie/i.test(c.label || ''));
-          rearCameras = (rears.length > 0 ? rears : cams).map(c => ({ deviceId: c.id, label: c.label || '' }));
-          if (!targetId) {
-            const picked = findSavedOrBestCamera(rearCameras);
-            if (picked && picked.device) targetId = picked.device.deviceId;
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+      // iOS 사파리에서는 cameraId를 먼저 고르면 라벨 미노출/순서 차이로 전면(0번) 카메라가 잡히므로,
+      // 명시적으로 렌즈 버튼을 누른 경우가 아니면 반드시 { facingMode: { exact: 'environment' } }로 먼저 시작
+      if (!isIOS && !targetId) {
+        try {
+          const cams = await Html5Qrcode.getCameras();
+          if (cams && cams.length > 0) {
+            const knownRears = cams.filter(c => c.label && !/front|user|전면|selfie|내부/i.test(c.label));
+            if (knownRears.length > 0) {
+              rearCameras = knownRears.map(c => ({ deviceId: c.id, label: c.label }));
+              const picked = findSavedOrBestCamera(rearCameras);
+              if (picked && picked.device) targetId = picked.device.deviceId;
+            }
           }
-        }
-      } catch (e) {}
+        } catch (e) {}
+      }
 
       let started = false;
       if (targetId) {
@@ -2552,13 +2561,28 @@
 
       if (!started) {
         try {
-          config.videoConstraints.facingMode = { exact: 'environment' };
           await html5QrCode.start({ facingMode: { exact: 'environment' } }, config, onFallbackScanSuccess, () => {});
+          started = true;
         } catch (exactErr) {
-          config.videoConstraints.facingMode = 'environment';
           await html5QrCode.start({ facingMode: 'environment' }, config, onFallbackScanSuccess, () => {});
+          started = true;
         }
       }
+
+      // 카메라가 켜져 권한이 활성화된 뒤 후면 렌즈 목록을 갱신 (전면 카메라 제외)
+      try {
+        const postCams = await Html5Qrcode.getCameras();
+        if (postCams && postCams.length > 0) {
+          const filteredRears = postCams.filter(c => !/front|user|전면|selfie|내부/i.test(c.label || ''));
+          rearCameras = (filteredRears.length > 0 ? filteredRears : postCams).map(c => ({ deviceId: c.id, label: c.label || '' }));
+          const runningVideo = document.querySelector('#reader video');
+          const runningTrack = (runningVideo && runningVideo.srcObject && runningVideo.srcObject.getVideoTracks)
+            ? runningVideo.srcObject.getVideoTracks()[0] : null;
+          const runningId = (runningTrack && runningTrack.getSettings) ? runningTrack.getSettings().deviceId : '';
+          const foundIdx = rearCameras.findIndex(c => c.deviceId === runningId);
+          if (foundIdx >= 0) currentCamIdx = foundIdx;
+        }
+      } catch (e) {}
 
       document.getElementById('btnSwitchCam').style.display = rearCameras.length >= 2 ? 'block' : 'none';
       const badge = document.getElementById('engineBadge');
