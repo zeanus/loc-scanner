@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-04-v9-all-5-upgrades -->
+  <!-- Build: 2026-12-04-v10-rear-camera-lock -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1941,15 +1941,39 @@
       renderList();
     }
 
-    // ================= 고화질 메인 카메라 자동 선택 및 기억 =================
+    // ================= 후면 카메라 강제 고정 & 고화질 메인 렌즈 선택 =================
+    function isFrontCameraInfo(label, caps, settings) {
+      const lbl = String(label || '').toLowerCase();
+      if (/front|user|전면|selfie|내부/.test(lbl)) return true;
+      if (settings && settings.facingMode === 'user') return true;
+      if (caps && Array.isArray(caps.facingMode) && caps.facingMode.length === 1 && caps.facingMode[0] === 'user') return true;
+      return false;
+    }
+
+    function isRearTrackConfirmed(track) {
+      if (!track) return false;
+      try {
+        const st = track.getSettings ? track.getSettings() : {};
+        const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (isFrontCameraInfo(track.label, caps, st)) return false;
+        if (st.facingMode === 'environment') return true;
+        if (Array.isArray(caps.facingMode) && caps.facingMode.includes('environment')) return true;
+        if (/back|rear|후면|environment/i.test(track.label || '')) return true;
+      } catch (e) {}
+      return false;
+    }
+
     async function enumerateRearCameras() {
       const devices = await navigator.mediaDevices.enumerateDevices();
       const videos = devices.filter(d => d.kind === 'videoinput');
-      const rears = videos.filter(d => !/front|user|전면|selfie/i.test(d.label || ''));
-      const filtered = rears.filter(d => !/depth|tof|infrared|\bir\b/i.test(d.label || ''));
+      const nonFronts = videos.filter(d => {
+        let caps = null;
+        try { if (typeof d.getCapabilities === 'function') caps = d.getCapabilities(); } catch (e) {}
+        return !isFrontCameraInfo(d.label, caps, null);
+      });
+      const filtered = nonFronts.filter(d => !/depth|tof|infrared|\bir\b/i.test(d.label || ''));
       if (filtered.length > 0) return filtered;
-      if (rears.length > 0) return rears;
-      return videos;
+      return nonFronts;
     }
 
     function scoreCameraDevice(dev) {
@@ -1961,8 +1985,8 @@
           const caps = dev.getCapabilities();
           if (caps) {
             if (Array.isArray(caps.facingMode)) {
-              if (caps.facingMode.includes('environment')) score += 100;
-              if (caps.facingMode.includes('user')) score -= 500;
+              if (caps.facingMode.includes('environment')) score += 200;
+              if (caps.facingMode.includes('user')) score -= 1000;
             }
             const maxW = (caps.width && caps.width.max) ? caps.width.max : 0;
             const maxH = (caps.height && caps.height.max) ? caps.height.max : 0;
@@ -1975,8 +1999,8 @@
         }
       } catch (e) {}
 
-      if (/back|rear|후면|environment/.test(label)) score += 30;
-      if (/front|user|전면/.test(label)) score -= 500;
+      if (/back|rear|후면|environment/.test(label)) score += 60;
+      if (/front|user|전면|selfie/.test(label)) score -= 1000;
       if (/ultra|0\.5|0\.6|macro|depth|tof|접사|초광각/.test(label)) score -= 70;
       if (/tele|periscope|망원/.test(label)) score -= 35;
       if (/main|primary|standard|기본/.test(label)) score += 35;
@@ -2014,27 +2038,59 @@
       return { device: best, source: (bestScore > minScore ? 'auto-best' : 'default') };
     }
 
+    // 전면(user) 카메라 원천 차단: deviceId 지정 시에도 facingMode: 'environment' 강제 병행
     async function openHighResStream(deviceId) {
-      const hiRes = deviceId
-        ? { deviceId: { exact: deviceId }, width: { ideal: 1920 }, height: { ideal: 1080 } }
-        : { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } };
+      if (deviceId) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            video: {
+              deviceId: { exact: deviceId },
+              facingMode: { ideal: 'environment' },
+              width: { ideal: 1920 },
+              height: { ideal: 1080 }
+            },
+            audio: false
+          });
+        } catch (e1) {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { deviceId: { exact: deviceId } },
+            audio: false
+          });
+        }
+      }
 
       try {
-        return await navigator.mediaDevices.getUserMedia({ video: hiRes, audio: false });
-      } catch (e) {
-        const fallback = deviceId
-          ? { deviceId: { exact: deviceId } }
-          : { facingMode: 'environment' };
-        return await navigator.mediaDevices.getUserMedia({ video: fallback, audio: false });
+        return await navigator.mediaDevices.getUserMedia({
+          video: {
+            facingMode: { exact: 'environment' },
+            width: { ideal: 1920 },
+            height: { ideal: 1080 }
+          },
+          audio: false
+        });
+      } catch (e2) {
+        try {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { exact: 'environment' } },
+            audio: false
+          });
+        } catch (e3) {
+          return await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+            audio: false
+          });
+        }
       }
     }
 
     function scoreOpenedTrack(track) {
-      if (!track) return 0;
+      if (!track) return -9999;
       let score = 0;
       try {
         const st = track.getSettings ? track.getSettings() : {};
         const caps = track.getCapabilities ? track.getCapabilities() : {};
+        if (isFrontCameraInfo(track.label, caps, st)) return -9999;
+        if (st.facingMode === 'environment') score += 200;
         const w = st.width || (caps.width && caps.width.max) || 0;
         const h = st.height || (caps.height && caps.height.max) || 0;
         const maxW = (caps.width && caps.width.max) || w;
@@ -2090,8 +2146,8 @@
       clearError();
       const btn = document.getElementById('btnCamToggle');
       btn.disabled = true;
-      btn.textContent = '카메라 여는 중...';
-      updateHud('고화질 카메라 준비 중...');
+      btn.textContent = '후면 카메라 여는 중...';
+      updateHud('후면 카메라 준비 중...');
 
       try {
         if (!window.isSecureContext) {
@@ -2115,7 +2171,7 @@
         btn.className = 'btn btn-danger';
       } catch (err) {
         const msg = (err && err.message) ? err.message : String(err);
-        showError('카메라 실행 실패: ' + msg);
+        showError('후면 카메라 실행 실패: ' + msg);
         updateHud('카메라 시작 실패 (위 안내 확인)');
         btn.textContent = '📷 카메라 켜기';
         btn.className = activeTab === 'audit' ? 'btn btn-audit' : 'btn btn-primary';
@@ -2137,7 +2193,7 @@
       if (!targetDeviceId) {
         try {
           const preRears = await enumerateRearCameras();
-          const hasIds = preRears.some(c => c.deviceId);
+          const hasIds = preRears.some(c => c.deviceId && c.label);
           if (hasIds) {
             rearCameras = preRears;
             const picked = findSavedOrBestCamera(preRears);
@@ -2159,8 +2215,46 @@
 
       nativeTrack = nativeStream.getVideoTracks()[0];
 
+      // 만약 처음 열린 카메라가 전면(user) 카메라이면 즉시 정지하고 후면 카메라로 강제 교체
+      const initSettings = nativeTrack && nativeTrack.getSettings ? nativeTrack.getSettings() : {};
+      const initCaps = nativeTrack && nativeTrack.getCapabilities ? nativeTrack.getCapabilities() : {};
+      if (isFrontCameraInfo(nativeTrack && nativeTrack.label, initCaps, initSettings)) {
+        clearPreferredCamera();
+        nativeStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+        nativeStream = await openHighResStream(null);
+        nativeTrack = nativeStream.getVideoTracks()[0];
+      }
+
       rearCameras = await enumerateRearCameras();
       let activeId = (nativeTrack && nativeTrack.getSettings) ? nativeTrack.getSettings().deviceId : '';
+
+      // 열려 있는 트랙이 여전히 전면이거나 목록상 후면이 아니면 후면 후보를 순회하여 강제 전환
+      const stillFront = isFrontCameraInfo(
+        nativeTrack && nativeTrack.label,
+        nativeTrack && nativeTrack.getCapabilities ? nativeTrack.getCapabilities() : {},
+        nativeTrack && nativeTrack.getSettings ? nativeTrack.getSettings() : {}
+      );
+      if (stillFront && rearCameras.length > 0) {
+        for (let i = 0; i < rearCameras.length; i++) {
+          if (!rearCameras[i].deviceId || rearCameras[i].deviceId === activeId) continue;
+          try {
+            const tryStream = await openHighResStream(rearCameras[i].deviceId);
+            const tryTrack = tryStream.getVideoTracks()[0];
+            const trySt = tryTrack.getSettings ? tryTrack.getSettings() : {};
+            const tryCaps = tryTrack.getCapabilities ? tryTrack.getCapabilities() : {};
+            if (!isFrontCameraInfo(tryTrack.label, tryCaps, trySt)) {
+              nativeStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+              nativeStream = tryStream;
+              nativeTrack = tryTrack;
+              activeId = trySt.deviceId || rearCameras[i].deviceId;
+              savePreferredCamera(activeId, rearCameras[i].label || tryTrack.label || '');
+              break;
+            } else {
+              tryStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+            }
+          } catch (e) {}
+        }
+      }
 
       if (!explicitDeviceId && rearCameras.length >= 2) {
         const picked = findSavedOrBestCamera(rearCameras);
@@ -2168,10 +2262,17 @@
             (picked.source === 'saved' || picked.source === 'auto-best')) {
           try {
             const betterStream = await openHighResStream(picked.device.deviceId);
-            nativeStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
-            nativeStream = betterStream;
-            nativeTrack = nativeStream.getVideoTracks()[0];
-            activeId = (nativeTrack && nativeTrack.getSettings) ? nativeTrack.getSettings().deviceId : '';
+            const betterTrack = betterStream.getVideoTracks()[0];
+            const bSt = betterTrack.getSettings ? betterTrack.getSettings() : {};
+            const bCaps = betterTrack.getCapabilities ? betterTrack.getCapabilities() : {};
+            if (!isFrontCameraInfo(betterTrack.label, bCaps, bSt)) {
+              nativeStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+              nativeStream = betterStream;
+              nativeTrack = betterTrack;
+              activeId = bSt.deviceId || picked.device.deviceId;
+            } else {
+              betterStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+            }
           } catch (e) {}
         } else if (!localStorage.getItem(CAM_ID_KEY)) {
           const curSettings = nativeTrack.getSettings ? nativeTrack.getSettings() : {};
@@ -2213,6 +2314,16 @@
         }
       }
 
+      // 최종 검증: 후면 카메라가 아닌 경우(전면 카메라만 잡힌 경우) 에러 안내 후 정지
+      const finalSt = nativeTrack && nativeTrack.getSettings ? nativeTrack.getSettings() : {};
+      const finalCaps = nativeTrack && nativeTrack.getCapabilities ? nativeTrack.getCapabilities() : {};
+      if (isFrontCameraInfo(nativeTrack && nativeTrack.label, finalCaps, finalSt)) {
+        nativeStream.getTracks().forEach(t => { try { t.stop(); } catch (e) {} });
+        nativeStream = null;
+        nativeTrack = null;
+        throw new Error('후면 카메라를 찾지 못했습니다. 크롬 브라우저로 열었는지 확인 후 다시 시도해 주세요.');
+      }
+
       video.srcObject = nativeStream;
       await video.play();
 
@@ -2220,7 +2331,7 @@
       if (foundIdx >= 0) currentCamIdx = foundIdx;
       document.getElementById('btnSwitchCam').style.display = rearCameras.length >= 2 ? 'block' : 'none';
 
-      if (explicitDeviceId && activeId) {
+      if (activeId) {
         const matched = rearCameras.find(c => c.deviceId === activeId);
         savePreferredCamera(activeId, (matched && matched.label) || nativeTrack.label || '');
       }
@@ -2440,8 +2551,13 @@
       }
 
       if (!started) {
-        config.videoConstraints.facingMode = 'environment';
-        await html5QrCode.start({ facingMode: 'environment' }, config, onFallbackScanSuccess, () => {});
+        try {
+          config.videoConstraints.facingMode = { exact: 'environment' };
+          await html5QrCode.start({ facingMode: { exact: 'environment' } }, config, onFallbackScanSuccess, () => {});
+        } catch (exactErr) {
+          config.videoConstraints.facingMode = 'environment';
+          await html5QrCode.start({ facingMode: 'environment' }, config, onFallbackScanSuccess, () => {});
+        }
       }
 
       document.getElementById('btnSwitchCam').style.display = rearCameras.length >= 2 ? 'block' : 'none';
