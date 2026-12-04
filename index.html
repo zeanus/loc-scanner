@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-04-v11-ios-rear-camera-fix -->
+  <!-- Build: 2026-12-04-v12-ios-track-check -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -2491,44 +2491,45 @@
       document.getElementById('aimOverlay').style.display = 'none';
       document.getElementById('reader').style.display = 'block';
 
-      if (!html5QrCode) {
-        html5QrCode = new Html5Qrcode('reader', {
-          formatsToSupport: [
-            Html5QrcodeSupportedFormats.CODE_128,
-            Html5QrcodeSupportedFormats.CODE_39,
-            Html5QrcodeSupportedFormats.CODE_93,
-            Html5QrcodeSupportedFormats.ITF,
-            Html5QrcodeSupportedFormats.CODABAR,
-            Html5QrcodeSupportedFormats.EAN_13,
-            Html5QrcodeSupportedFormats.EAN_8,
-            Html5QrcodeSupportedFormats.UPC_A,
-            Html5QrcodeSupportedFormats.UPC_E,
-            Html5QrcodeSupportedFormats.QR_CODE
-          ],
-          experimentalFeatures: { useBarCodeDetectorIfSupported: true },
-          verbose: false
-        });
+      if (html5QrCode) {
+        try { await html5QrCode.stop(); } catch (e) {}
+        try { html5QrCode.clear(); } catch (e) {}
+        html5QrCode = null;
       }
 
+      html5QrCode = new Html5Qrcode('reader', {
+        formatsToSupport: [
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.CODE_93,
+          Html5QrcodeSupportedFormats.ITF,
+          Html5QrcodeSupportedFormats.CODABAR,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.UPC_A,
+          Html5QrcodeSupportedFormats.UPC_E,
+          Html5QrcodeSupportedFormats.QR_CODE
+        ],
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+        verbose: false
+      });
+
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
       const config = {
-        fps: 20,
+        fps: isIOS ? 15 : 20,
         qrbox: function(vw, vh) {
           const w = Math.min(vw - 12, Math.max(60, Math.floor(vw * 0.90)));
           const h = Math.min(vh - 12, Math.max(92, Math.min(115, Math.floor(vh * 0.36))));
           return { width: w, height: h };
         },
-        videoConstraints: {
-          width: { ideal: 1920 },
-          height: { ideal: 1080 }
-        }
+        videoConstraints: isIOS
+          ? { facingMode: 'environment' }
+          : { facingMode: 'environment', width: { ideal: 1920 }, height: { ideal: 1080 } }
       };
 
       let targetId = explicitDeviceId || null;
-      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
-        (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-
-      // iOS 사파리에서는 cameraId를 먼저 고르면 라벨 미노출/순서 차이로 전면(0번) 카메라가 잡히므로,
-      // 명시적으로 렌즈 버튼을 누른 경우가 아니면 반드시 { facingMode: { exact: 'environment' } }로 먼저 시작
       if (!isIOS && !targetId) {
         try {
           const cams = await Html5Qrcode.getCameras();
@@ -2543,11 +2544,9 @@
         } catch (e) {}
       }
 
-      let started = false;
       if (targetId) {
         try {
           await html5QrCode.start(targetId, config, onFallbackScanSuccess, () => {});
-          started = true;
           const idx = rearCameras.findIndex(c => c.deviceId === targetId);
           if (idx >= 0) currentCamIdx = idx;
           if (explicitDeviceId) {
@@ -2556,29 +2555,57 @@
           }
         } catch (e) {
           if (!explicitDeviceId) clearPreferredCamera();
-        }
-      }
-
-      if (!started) {
-        try {
-          await html5QrCode.start({ facingMode: { exact: 'environment' } }, config, onFallbackScanSuccess, () => {});
-          started = true;
-        } catch (exactErr) {
           await html5QrCode.start({ facingMode: 'environment' }, config, onFallbackScanSuccess, () => {});
-          started = true;
         }
+      } else {
+        await html5QrCode.start({ facingMode: 'environment' }, config, onFallbackScanSuccess, () => {});
       }
 
-      // 카메라가 켜져 권한이 활성화된 뒤 후면 렌즈 목록을 갱신 (전면 카메라 제외)
+      // 켜진 카메라 트랙 확인 및 후면 카메라 목록 갱신
       try {
         const postCams = await Html5Qrcode.getCameras();
         if (postCams && postCams.length > 0) {
           const filteredRears = postCams.filter(c => !/front|user|전면|selfie|내부/i.test(c.label || ''));
           rearCameras = (filteredRears.length > 0 ? filteredRears : postCams).map(c => ({ deviceId: c.id, label: c.label || '' }));
-          const runningVideo = document.querySelector('#reader video');
-          const runningTrack = (runningVideo && runningVideo.srcObject && runningVideo.srcObject.getVideoTracks)
-            ? runningVideo.srcObject.getVideoTracks()[0] : null;
-          const runningId = (runningTrack && runningTrack.getSettings) ? runningTrack.getSettings().deviceId : '';
+        }
+
+        const runningVideo = document.querySelector('#reader video');
+        const runningTrack = (runningVideo && runningVideo.srcObject && runningVideo.srcObject.getVideoTracks)
+          ? runningVideo.srcObject.getVideoTracks()[0] : null;
+        const rSettings = (runningTrack && runningTrack.getSettings) ? runningTrack.getSettings() : {};
+        const rCaps = (runningTrack && runningTrack.getCapabilities) ? runningTrack.getCapabilities() : {};
+        const runningId = rSettings.deviceId || '';
+
+        // 만약 아이폰에서 전면 카메라가 열린 상태라면 후면 카메라 deviceId로 즉시 재시작
+        if (runningTrack && isFrontCameraInfo(runningTrack.label, rCaps, rSettings) && rearCameras.length > 0) {
+          const rearCandidate = rearCameras.find(c => c.deviceId && c.deviceId !== runningId) || rearCameras[rearCameras.length - 1];
+          if (rearCandidate && rearCandidate.deviceId) {
+            try { await html5QrCode.stop(); } catch (e) {}
+            try { html5QrCode.clear(); } catch (e) {}
+            html5QrCode = new Html5Qrcode('reader', {
+              formatsToSupport: [
+                Html5QrcodeSupportedFormats.CODE_128,
+                Html5QrcodeSupportedFormats.CODE_39,
+                Html5QrcodeSupportedFormats.CODE_93,
+                Html5QrcodeSupportedFormats.ITF,
+                Html5QrcodeSupportedFormats.CODABAR,
+                Html5QrcodeSupportedFormats.EAN_13,
+                Html5QrcodeSupportedFormats.EAN_8,
+                Html5QrcodeSupportedFormats.UPC_A,
+                Html5QrcodeSupportedFormats.UPC_E,
+                Html5QrcodeSupportedFormats.QR_CODE
+              ],
+              experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+              verbose: false
+            });
+            await html5QrCode.start(rearCandidate.deviceId, config, onFallbackScanSuccess, () => {});
+            const v2 = document.querySelector('#reader video');
+            const t2 = (v2 && v2.srcObject && v2.srcObject.getVideoTracks) ? v2.srcObject.getVideoTracks()[0] : null;
+            const id2 = (t2 && t2.getSettings) ? t2.getSettings().deviceId : rearCandidate.deviceId;
+            const fIdx = rearCameras.findIndex(c => c.deviceId === id2);
+            if (fIdx >= 0) currentCamIdx = fIdx;
+          }
+        } else {
           const foundIdx = rearCameras.findIndex(c => c.deviceId === runningId);
           if (foundIdx >= 0) currentCamIdx = foundIdx;
         }
@@ -2593,7 +2620,7 @@
       setupFallbackControls();
     }
 
-    function onFallbackScanSuccess(decodedText) {
+function onFallbackScanSuccess(decodedText) {
       if (isModalOpen && scanTargetMode !== 'physical') return;
       const code = decodedText.trim().toUpperCase();
       const strict = (scanTargetMode === 'location') && document.getElementById('chkStrictFormat').checked;
