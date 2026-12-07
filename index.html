@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-04-v14-ios-hd-controls -->
+  <!-- Build: 2026-12-07-v15-wms-alloc-realtime -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -492,6 +492,13 @@
     .badge-ok { background: #dcfce7; color: #15803d; }
     .badge-diff { background: #fee2e2; color: #b91c1c; }
     .badge-extra { background: #f3e8ff; color: #6b21a8; }
+    .badge-alloc { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+    .audit-alloc-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      background: #fff7ed; border: 1px solid #fdba74; color: #9a3412;
+      padding: 5px 10px; border-radius: 8px;
+      margin: -4px 0 8px 0; font-size: 12px; font-weight: 800;
+    }
 
     /* ================= 탭 3: 재고조사 전용 스타일 ================= */
     .audit-summary-card {
@@ -970,6 +977,7 @@
       <div class="status-seg" id="auditFilterSeg">
         <button type="button" class="seg-btn active" data-af="ALL" onclick="setAuditFilter('ALL')">전체</button>
         <button type="button" class="seg-btn" data-af="TODO" onclick="setAuditFilter('TODO')">미조사</button>
+        <button type="button" class="seg-btn" data-af="ALLOC" onclick="setAuditFilter('ALLOC')">할당</button>
         <button type="button" class="seg-btn" data-af="DIFF" onclick="setAuditFilter('DIFF')">오차</button>
         <button type="button" class="seg-btn" data-af="MATCH" onclick="setAuditFilter('MATCH')">일치</button>
       </div>
@@ -1480,7 +1488,7 @@
       }
     };
 
-    let auditSysByLocMap = new Map(); // loc -> { totalQty, skuCount, firstSkuName }
+    let auditSysByLocMap = new Map(); // loc -> { totalQty, availQty, unavailQty, allocQty, holdQty, skuCount, firstSkuName }
 
     function hydrateAuditSysRows(rawRows, reqFloor) {
       auditSysByLocMap = new Map();
@@ -1491,13 +1499,30 @@
         const skuName = String(r[2] || '').trim();
         const lot = String(r[4] || '').trim();
         const sysQty = Number(r[9]) || 0;
+        const availQty = (r[10] !== undefined && r[10] !== '') ? (Number(r[10]) || 0) : sysQty;
+        const unavailQty = Number(r[11]) || 0;
+        const allocQty = (r[13] !== undefined && r[13] !== '') ? (Number(r[13]) || 0) : Math.max(0, sysQty - availQty);
+        const holdQty = Math.max(unavailQty, allocQty);
+        const isAllocated = (typeof r[14] === 'boolean') ? r[14] : (holdQty > 0);
 
         if (loc) {
           if (!auditSysByLocMap.has(loc)) {
-            auditSysByLocMap.set(loc, { totalQty: 0, skuCount: 0, firstSkuName: skuName || skuId });
+            auditSysByLocMap.set(loc, {
+              totalQty: 0,
+              availQty: 0,
+              unavailQty: 0,
+              allocQty: 0,
+              holdQty: 0,
+              skuCount: 0,
+              firstSkuName: skuName || skuId
+            });
           }
           const info = auditSysByLocMap.get(loc);
           info.totalQty += sysQty;
+          info.availQty += availQty;
+          info.unavailQty += unavailQty;
+          info.allocQty += allocQty;
+          info.holdQty += holdQty;
           info.skuCount += 1;
         }
 
@@ -1516,8 +1541,11 @@
           status: String(r[7] || '정상').trim(),
           packQty: Number(r[8]) || 1,
           sysQty: sysQty,
-          availQty: Number(r[10]) || 0,
-          unavailQty: Number(r[11]) || 0,
+          availQty: availQty,
+          unavailQty: unavailQty,
+          allocQty: allocQty,
+          holdQty: holdQty,
+          isAllocated: isAllocated,
           seller: String(r[12] || '').trim()
         };
       });
@@ -3386,8 +3414,12 @@ function onFallbackScanSuccess(decodedText) {
         const pendingBadge = item.isPending ? '<span class="badge badge-sync">저장중</span>' : '';
         const sysInfo = auditSysByLocMap.get(String(item.code || '').toUpperCase());
         const hasSysStock = !!(sysInfo && sysInfo.totalQty > 0);
+        const sysHoldQty = sysInfo ? (Number(sysInfo.holdQty) || 0) : 0;
         const sysWarnBadge = hasSysStock
           ? `<span class="badge badge-diff">⚠️ 전산재고 ${sysInfo.totalQty.toLocaleString()}EA 잔존</span>`
+          : '';
+        const sysAllocBadge = sysHoldQty > 0
+          ? `<span class="badge badge-alloc">🔒 할당/비가용 ${sysHoldQty.toLocaleString()}EA</span>`
           : '';
         const safeCode = String(item.code || '').replace(/'/g, "\\'");
         const jumpBtn = hasSysStock
@@ -3402,6 +3434,7 @@ function onFallbackScanSuccess(decodedText) {
                 <span class="badge ${isRes ? 'badge-res' : 'badge-empty'}">${item.status}</span>
                 ${pendingBadge}
                 ${sysWarnBadge}
+                ${sysAllocBadge}
               </div>
               <div class="loc-meta">
                 ${timeAgo(item.timestamp)} · ${item.worker} ${item.memo ? `· <strong>${item.memo}</strong>` : ''}
@@ -3532,10 +3565,13 @@ function onFallbackScanSuccess(decodedText) {
     function startMultiWorkerAutoSync() {
       if (multiWorkerSyncTimer) clearInterval(multiWorkerSyncTimer);
       multiWorkerSyncTimer = setInterval(() => {
-        if (activeTab !== 'audit') return;
         if (isModalOpen || isQueueProcessing || syncQueue.length > 0) return;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-        silentSyncAuditProgress();
+        if (activeTab === 'audit') {
+          silentSyncAuditProgress();
+        } else if (activeTab === 'list' && getCheckedCodes().length === 0) {
+          loadList();
+        }
       }, 25000);
     }
 
@@ -4023,6 +4059,10 @@ function onFallbackScanSuccess(decodedText) {
       const filtered = groups.filter(g => {
         if (auditSelectedZones.size > 0 && !auditSelectedZones.has(g.zone)) return false;
         if (auditFilter === 'TODO' && g.state !== 'TODO') return false;
+        if (auditFilter === 'ALLOC') {
+          const grpHold = g.sysItems.reduce((acc, i) => acc + Math.max(Number(i.holdQty) || 0, Number(i.unavailQty) || 0, Math.max(0, (Number(i.sysQty) || 0) - (Number(i.availQty) || 0))), 0);
+          if (grpHold <= 0) return false;
+        }
         if (auditFilter === 'DIFF' && g.state !== 'DIFF' && g.state !== 'EXTRA') return false;
         if (auditFilter === 'MATCH' && g.state !== 'MATCH') return false;
         if (auditSearchQuery) {
@@ -4073,6 +4113,13 @@ function onFallbackScanSuccess(decodedText) {
 
         const first = g.sysItems[0];
         const totalSysQty = g.sysItems.reduce((acc, i) => acc + i.sysQty, 0);
+        const totalAvailQty = g.sysItems.reduce((acc, i) => acc + (Number(i.availQty) || 0), 0);
+        const totalUnavailQty = g.sysItems.reduce((acc, i) => acc + (Number(i.unavailQty) || 0), 0);
+        const allocGapQty = Math.max(0, totalSysQty - totalAvailQty);
+        const holdQty = Math.max(totalUnavailQty, allocGapQty);
+        const allocBadge = holdQty > 0
+          ? `<span class="badge badge-alloc">🔒 할당/비가용 ${holdQty.toLocaleString()}EA</span>`
+          : '';
         const totalActQty = g.sysItems.reduce((acc, i) => acc + (i.auditResult ? i.auditResult.actualQty : 0), 0)
                           + g.extraItems.reduce((acc, i) => acc + (Number(i.actualQty) || 0), 0);
 
@@ -4105,7 +4152,7 @@ function onFallbackScanSuccess(decodedText) {
         return `
           <div class="${cardCls}" onclick="openAuditModalForCode('${safeLoc}')">
             <div class="audit-loc-head">
-              <strong style="font-size:15px;">${escapeHtml(g.loc)} ${badgeHtml}${emptyCrossBadge}</strong>
+              <strong style="font-size:15px;">${escapeHtml(g.loc)} ${badgeHtml}${allocBadge}${emptyCrossBadge}</strong>
               <span style="font-size:11px; color:#64748b;">${escapeHtml(lotExp)}</span>
             </div>
             <div class="audit-sku-line">${titleLine}</div>
@@ -4359,6 +4406,14 @@ function onFallbackScanSuccess(decodedText) {
           const statusWarn = item.status !== '정상'
             ? `<span class="audit-warn-tag">⚠️ ${escapeHtml(item.status)}</span> `
             : '';
+          const itemAvail = Number(item.availQty) || 0;
+          const itemHold = Math.max(Number(item.holdQty) || 0, Number(item.unavailQty) || 0, Math.max(0, item.sysQty - itemAvail));
+          const allocBarHtml = itemHold > 0
+            ? `<div class="audit-alloc-bar">
+                <span>🔒 할당·비가용: <strong>${itemHold.toLocaleString()}</strong> EA</span>
+                <span>가용: <strong>${itemAvail.toLocaleString()}</strong> EA</span>
+              </div>`
+            : '';
 
           return `
             <div class="audit-item-box ${boxCls}" id="auditBox_${idx}">
@@ -4370,6 +4425,7 @@ function onFallbackScanSuccess(decodedText) {
                 <span>전산: <strong>${item.sysQty.toLocaleString()}</strong> EA${sysBoxText}</span>
                 <span class="diff-pill ${diffCls}" id="auditDiff_${idx}">${diffText}</span>
               </div>
+              ${allocBarHtml}
               <div class="audit-quick-btns">
                 <button type="button" class="btn-q-match" onclick="setAuditExact(${idx}, ${item.sysQty}, ${pack})">✓ 전산일치 (${item.sysQty.toLocaleString()})</button>
                 <button type="button" class="btn-q-zero" onclick="setAuditExact(${idx}, 0, ${pack})">0 (없음)</button>
