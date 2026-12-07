@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-07-v15-wms-alloc-realtime -->
+  <!-- Build: 2026-12-07-v16-unified-audit-empty-alloc -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -493,6 +493,7 @@
     .badge-diff { background: #fee2e2; color: #b91c1c; }
     .badge-extra { background: #f3e8ff; color: #6b21a8; }
     .badge-alloc { background: #ffedd5; color: #c2410c; border: 1px solid #fdba74; }
+    .badge-stock { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
     .audit-alloc-bar {
       display: flex; justify-content: space-between; align-items: center;
       background: #fff7ed; border: 1px solid #fdba74; color: #9a3412;
@@ -1924,6 +1925,49 @@
         }
       });
 
+      // 재고조사 전산재고 데이터(auditSysByLocMap)와 통합:
+      // - 전산재고에 현재고 > 0으로 잡힌 로케이션은 '재고있음'으로 표시
+      // - 전산재고에 없는 로케이션은 '빈자리'로 표시 (기존 '선점중' 및 수동 메모 보존)
+      if (auditSysByLocMap && auditSysByLocMap.size > 0) {
+        const prefix = selectedFloor + '-';
+        auditSysByLocMap.forEach((info, locKey) => {
+          const upperLoc = String(locKey || '').trim().toUpperCase();
+          if (!upperLoc || !upperLoc.startsWith(prefix)) return;
+          const totalQty = Number(info.totalQty) || 0;
+          const holdQty = Number(info.holdQty) || 0;
+          const parsed = parseCodeParts(upperLoc, selectedFloor);
+
+          if (map.has(upperLoc)) {
+            const existing = map.get(upperLoc);
+            if (totalQty > 0 && existing.status !== '선점중') {
+              existing.status = '재고있음';
+            }
+            existing.sysQty = totalQty;
+            existing.holdQty = holdQty;
+            if (!existing.memo && info.firstSkuName) {
+              existing.skuSummary = `${info.firstSkuName}${info.skuCount > 1 ? ' 외 ' + (info.skuCount - 1) : ''} (${totalQty.toLocaleString()}EA)`;
+            }
+          } else if (totalQty > 0) {
+            map.set(upperLoc, {
+              code: upperLoc,
+              floor: selectedFloor,
+              gLine: parsed.zone,
+              gLineNorm: normalizeZone(parsed.zone),
+              bay: parsed.bay,
+              level: parsed.level,
+              status: '재고있음',
+              worker: 'WMS전산',
+              memo: '',
+              skuSummary: `${info.firstSkuName}${info.skuCount > 1 ? ' 외 ' + (info.skuCount - 1) : ''} (${totalQty.toLocaleString()}EA)`,
+              sysQty: totalQty,
+              holdQty: holdQty,
+              timestamp: 0,
+              isPending: false
+            });
+          }
+        });
+      }
+
       const merged = Array.from(map.values());
       merged.sort((a, b) => {
         const zCmp = compareZoneCodes(a.gLineNorm || a.gLine, b.gLineNorm || b.gLine);
@@ -3204,6 +3248,9 @@ function onFallbackScanSuccess(decodedText) {
     async function loadList() {
       if (!GAS_API_URL) return;
       const reqFloor = selectedFloor;
+      if (auditSysRows.length === 0) {
+        loadAuditData(false);
+      }
       try {
         const res = await fetch(`${GAS_API_URL}?action=list&floor=${encodeURIComponent(reqFloor)}&t=${Date.now()}`);
         const json = await res.json();
@@ -3408,36 +3455,45 @@ function onFallbackScanSuccess(decodedText) {
 
       container.innerHTML = filtered.map(item => {
         const isRes = item.status === '선점중';
+        const sysInfo = auditSysByLocMap.get(String(item.code || '').toUpperCase());
+        const sysQty = sysInfo ? (Number(sysInfo.totalQty) || 0) : (Number(item.sysQty) || 0);
+        const hasSysStock = sysQty > 0;
+        const effectiveStatus = isRes ? '선점중' : (hasSysStock ? '재고있음' : '빈자리');
+        const isEmptyLoc = !hasSysStock && !isRes;
         const isChk = prevChecked.has(item.code);
         const pendingClass = item.isPending ? ' pending-item' : '';
         const checkedClass = isChk ? ' checked' : '';
+        const borderStyle = isEmptyLoc ? '' : 'border-left-color:#0284c7;';
         const pendingBadge = item.isPending ? '<span class="badge badge-sync">저장중</span>' : '';
-        const sysInfo = auditSysByLocMap.get(String(item.code || '').toUpperCase());
-        const hasSysStock = !!(sysInfo && sysInfo.totalQty > 0);
-        const sysHoldQty = sysInfo ? (Number(sysInfo.holdQty) || 0) : 0;
-        const sysWarnBadge = hasSysStock
-          ? `<span class="badge badge-diff">⚠️ 전산재고 ${sysInfo.totalQty.toLocaleString()}EA 잔존</span>`
+        const sysHoldQty = sysInfo ? (Number(sysInfo.holdQty) || 0) : (Number(item.holdQty) || 0);
+        const sysStockBadge = hasSysStock
+          ? `<span class="badge badge-stock">📦 재고 ${sysQty.toLocaleString()}EA</span>`
           : '';
         const sysAllocBadge = sysHoldQty > 0
           ? `<span class="badge badge-alloc">🔒 할당/비가용 ${sysHoldQty.toLocaleString()}EA</span>`
           : '';
+        const statusBadgeCls = isRes ? 'badge-res' : (hasSysStock ? 'badge-stock' : 'badge-empty');
         const safeCode = String(item.code || '').replace(/'/g, "\\'");
         const jumpBtn = hasSysStock
           ? `<button type="button" class="btn-xs" style="border-color:#0d9488; color:#0f766e; flex-shrink:0;" onclick="event.stopPropagation(); jumpToAuditLoc('${safeCode}')">🔍 대조</button>`
           : '';
+        const skuDesc = (sysInfo && sysInfo.firstSkuName)
+          ? `${escapeHtml(sysInfo.firstSkuName)}${sysInfo.skuCount > 1 ? ' 외 ' + (sysInfo.skuCount - 1) : ''}`
+          : (item.skuSummary ? escapeHtml(item.skuSummary) : '재고 없음 (빈 로케이션)');
+        const metaExtra = item.memo ? ` · <strong>${escapeHtml(item.memo)}</strong>` : (item.timestamp ? ` · ${timeAgo(item.timestamp)}` : '');
         return `
-          <div class="loc-item ${isRes ? 'reserved' : ''}${pendingClass}${checkedClass}" onclick="toggleCardSelect(this, event)">
+          <div class="loc-item ${isRes ? 'reserved' : ''}${pendingClass}${checkedClass}" style="${borderStyle}" onclick="toggleCardSelect(this, event)">
             <input type="checkbox" class="loc-chk item-chk" value="${item.code}" ${isChk ? 'checked' : ''} onchange="onItemChkChange(this)">
             <div class="loc-info">
               <div class="loc-code">
-                ${item.code}
-                <span class="badge ${isRes ? 'badge-res' : 'badge-empty'}">${item.status}</span>
-                ${pendingBadge}
-                ${sysWarnBadge}
+                ${escapeHtml(item.code)}
+                <span class="badge ${statusBadgeCls}">${effectiveStatus}</span>
+                ${sysStockBadge}
                 ${sysAllocBadge}
+                ${pendingBadge}
               </div>
               <div class="loc-meta">
-                ${timeAgo(item.timestamp)} · ${item.worker} ${item.memo ? `· <strong>${item.memo}</strong>` : ''}
+                ${skuDesc}${metaExtra}
               </div>
             </div>
             ${jumpBtn}
@@ -3518,7 +3574,7 @@ function onFallbackScanSuccess(decodedText) {
       let codes = getCheckedCodes();
       if (codes.length === 0) {
         const filtered = getFilteredData();
-        codes = filtered.filter(d => d.status === '빈자리').map(d => d.code);
+        codes = filtered.filter(d => d.status === '빈자리' || !d.sysQty).map(d => d.code);
       }
       if (codes.length === 0) { showToast('복사할 로케이션이 없습니다.'); return; }
 
