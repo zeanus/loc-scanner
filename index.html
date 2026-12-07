@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-07-v16-unified-audit-empty-alloc -->
+  <!-- Build: 2026-12-07-v17-master-empty-from-wms -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1266,6 +1266,7 @@
     let serverData = [];
     let serverFloorCounts = null;
     let allData = [];
+    let wmsMasterEmptyByFloor = { '1F': [], '2F': [], '3F': [] };
 
     // 재고조사 데이터 (전산재고 + 실사결과)
     let auditSysRows = []; // [{ rowKey, loc, zone, skuId, skuName, barcode, lot, palletId, expDate, status, packQty, sysQty, availQty, unavailQty, seller }]
@@ -1925,9 +1926,45 @@
         }
       });
 
-      // 재고조사 전산재고 데이터(auditSysByLocMap)와 통합:
+      // 1) WMS 로케이션 마스터(selList.do)에서 내려온 빈자리 목록 반영
+      const masterEmptyList = wmsMasterEmptyByFloor[selectedFloor] || [];
+      if (masterEmptyList.length > 0) {
+        masterEmptyList.forEach(rawLoc => {
+          const upperLoc = String(rawLoc || '').trim().toUpperCase();
+          if (!upperLoc) return;
+          const sysInfo = auditSysByLocMap.get(upperLoc);
+          const sysQty = sysInfo ? (Number(sysInfo.totalQty) || 0) : 0;
+          if (sysQty > 0) return;
+
+          if (!map.has(upperLoc)) {
+            const parsed = parseCodeParts(upperLoc, selectedFloor);
+            map.set(upperLoc, {
+              code: upperLoc,
+              floor: selectedFloor,
+              gLine: parsed.zone,
+              gLineNorm: normalizeZone(parsed.zone),
+              bay: parsed.bay,
+              level: parsed.level,
+              status: '빈자리',
+              worker: 'WMS마스터',
+              memo: '',
+              skuSummary: '재고 없음 (빈 로케이션)',
+              sysQty: 0,
+              holdQty: 0,
+              timestamp: 0,
+              isPending: false
+            });
+          } else {
+            const ex = map.get(upperLoc);
+            if (ex.status !== '선점중') ex.status = '빈자리';
+            ex.sysQty = 0;
+          }
+        });
+      }
+
+      // 2) 재고조사 전산재고 데이터(auditSysByLocMap)와 통합:
       // - 전산재고에 현재고 > 0으로 잡힌 로케이션은 '재고있음'으로 표시
-      // - 전산재고에 없는 로케이션은 '빈자리'로 표시 (기존 '선점중' 및 수동 메모 보존)
+      // - 기존에 빈자리로 있었는데 현재고 > 0이 된 로케이션은 '재고있음'으로 전환('선점중' 제외)
       if (auditSysByLocMap && auditSysByLocMap.size > 0) {
         const prefix = selectedFloor + '-';
         auditSysByLocMap.forEach((info, locKey) => {
@@ -1939,12 +1976,14 @@
 
           if (map.has(upperLoc)) {
             const existing = map.get(upperLoc);
-            if (totalQty > 0 && existing.status !== '선점중') {
-              existing.status = '재고있음';
+            if (totalQty > 0) {
+              if (existing.status !== '선점중') existing.status = '재고있음';
+            } else if (existing.status === '재고있음') {
+              existing.status = '빈자리';
             }
             existing.sysQty = totalQty;
             existing.holdQty = holdQty;
-            if (!existing.memo && info.firstSkuName) {
+            if (!existing.memo && info.firstSkuName && totalQty > 0) {
               existing.skuSummary = `${info.firstSkuName}${info.skuCount > 1 ? ' 외 ' + (info.skuCount - 1) : ''} (${totalQty.toLocaleString()}EA)`;
             }
           } else if (totalQty > 0) {
@@ -3427,8 +3466,12 @@ function onFallbackScanSuccess(decodedText) {
           const z = item.gLineNorm || normalizeZone(item.gLine);
           if (!selectedZones.has(z)) return false;
         }
-        if (statusFilter !== 'ALL' && item.status !== statusFilter) {
-          return false;
+        if (statusFilter !== 'ALL') {
+          const isRes = item.status === '선점중';
+          const sysInfo = auditSysByLocMap.get(String(item.code || '').toUpperCase());
+          const sysQty = sysInfo ? (Number(sysInfo.totalQty) || 0) : (Number(item.sysQty) || 0);
+          const effSt = isRes ? '선점중' : (sysQty > 0 ? '재고있음' : '빈자리');
+          if (effSt !== statusFilter) return false;
         }
         if (searchQuery) {
           const hay = `${item.code} ${item.worker} ${item.memo}`.toUpperCase();
@@ -3705,6 +3748,9 @@ function onFallbackScanSuccess(decodedText) {
 
         const rawRows = Array.isArray(json.sysRows) ? json.sysRows : [];
         const resRows = Array.isArray(json.results) ? json.results : [];
+        if (Array.isArray(json.masterEmpty)) {
+          wmsMasterEmptyByFloor[reqFloor] = json.masterEmpty;
+        }
 
         auditSysRows = hydrateAuditSysRows(rawRows, reqFloor);
         auditResultsMap = new Map();
