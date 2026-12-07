@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-07-v18-parallel-audit-list-sync -->
+  <!-- Build: 2026-12-07-v19-outbound-alloc-integration -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -474,6 +474,7 @@
       cursor: pointer; user-select: none; transition: background 0.1s, border-color 0.1s;
     }
     .loc-item.reserved { border-left-color: var(--warn); background: #fffbeb; }
+    .loc-item.allocated { border-left-color: #ea580c; background: #fff7ed; }
     .loc-item.pending-item { border-left-color: var(--primary); background: #f8fafc; }
     .loc-item.checked {
       background: #eff6ff; border-color: #93c5fd; border-left-color: var(--floor-accent);
@@ -890,6 +891,7 @@
       <div class="status-seg">
         <button type="button" class="seg-btn active" data-st="ALL" onclick="setStatusFilter('ALL')">전체</button>
         <button type="button" class="seg-btn" data-st="빈자리" onclick="setStatusFilter('빈자리')">빈자리</button>
+        <button type="button" class="seg-btn" data-st="할당" onclick="setStatusFilter('할당')">할당</button>
         <button type="button" class="seg-btn" data-st="선점중" onclick="setStatusFilter('선점중')">선점중</button>
       </div>
       <input type="text" id="listSearchInput" class="search-input" placeholder="번호·이름 검색 (예: 09)" oninput="setSearchQuery(this.value)">
@@ -1267,6 +1269,54 @@
     let serverFloorCounts = null;
     let allData = [];
     let wmsMasterEmptyByFloor = { '1F': [], '2F': [], '3F': [] };
+    let wmsAllocByLocMap = new Map(); // FR_LOC -> { loc, toLoc, skuId, skuName, qty, reason, palletId, workDt, count }
+
+    function hydrateAllocRows(allocRows) {
+      wmsAllocByLocMap = new Map();
+      if (!Array.isArray(allocRows)) return;
+      allocRows.forEach(r => {
+        // r: [frLoc, toLoc, skuId, skuName, moveQty, confQty, rmk, palletNo, workDt, stat]
+        const loc = String(r[0] || '').trim().toUpperCase();
+        if (!loc) return;
+        const toLoc = String(r[1] || '').trim();
+        const skuId = String(r[2] || '').trim();
+        const skuName = String(r[3] || '').trim();
+        const moveQty = Number(r[4]) || 0;
+        const confQty = Number(r[5]) || 0;
+        const qty = moveQty > 0 ? moveQty : confQty;
+        const reason = String(r[6] || '').trim();
+        const palletId = String(r[7] || '').trim();
+        const workDt = String(r[8] || '').trim();
+
+        if (!wmsAllocByLocMap.has(loc)) {
+          wmsAllocByLocMap.set(loc, {
+            loc: loc,
+            toLoc: toLoc,
+            skuId: skuId,
+            skuName: skuName,
+            qty: qty,
+            reason: reason,
+            palletId: palletId,
+            workDt: workDt,
+            count: 1,
+            reasons: reason ? [reason] : [],
+            skus: skuId ? [`[${skuId}] ${skuName}`] : []
+          });
+        } else {
+          const cur = wmsAllocByLocMap.get(loc);
+          cur.qty += qty;
+          cur.count += 1;
+          if (reason && !cur.reasons.includes(reason)) {
+            cur.reasons.push(reason);
+            cur.reason = cur.reasons.join(', ');
+          }
+          const skuLabel = skuId ? `[${skuId}] ${skuName}` : skuName;
+          if (skuLabel && !cur.skus.includes(skuLabel)) {
+            cur.skus.push(skuLabel);
+          }
+        }
+      });
+    }
 
     // 재고조사 데이터 (전산재고 + 실사결과)
     let auditSysRows = []; // [{ rowKey, loc, zone, skuId, skuName, barcode, lot, palletId, expDate, status, packQty, sysQty, availQty, unavailQty, seller }]
@@ -1964,7 +2014,7 @@
 
       // 2) 재고조사 전산재고 데이터(auditSysByLocMap)와 통합:
       // - 전산재고에 현재고 > 0으로 잡힌 로케이션은 '재고있음'으로 표시
-      // - 기존에 빈자리로 있었는데 현재고 > 0이 된 로케이션은 '재고있음'으로 전환('선점중' 제외)
+      // - 기존에 빈자리로 있었는데 현재고 > 0이 된 로케이션은 '재고있음'으로 전환('선점중'/'할당' 제외)
       if (auditSysByLocMap && auditSysByLocMap.size > 0) {
         const prefix = selectedFloor + '-';
         auditSysByLocMap.forEach((info, locKey) => {
@@ -1977,7 +2027,7 @@
           if (map.has(upperLoc)) {
             const existing = map.get(upperLoc);
             if (totalQty > 0) {
-              if (existing.status !== '선점중') existing.status = '재고있음';
+              if (existing.status !== '선점중' && existing.status !== '할당') existing.status = '재고있음';
             } else if (existing.status === '재고있음') {
               existing.status = '빈자리';
             }
@@ -2000,6 +2050,42 @@
               skuSummary: `${info.firstSkuName}${info.skuCount > 1 ? ' 외 ' + (info.skuCount - 1) : ''} (${totalQty.toLocaleString()}EA)`,
               sysQty: totalQty,
               holdQty: holdQty,
+              timestamp: 0,
+              isPending: false
+            });
+          }
+        });
+      }
+
+      // 3) WMS 재고이동 내역(1_alloc.ps1 / 할당내역 시트) 할당 로케이션 통합:
+      // - 출발로케이션(FR_LOC)을 '할당' 상태로 표시하고 상세사유·수량·도착로케이션을 연결
+      if (wmsAllocByLocMap && wmsAllocByLocMap.size > 0) {
+        const prefix = selectedFloor + '-';
+        wmsAllocByLocMap.forEach((allocInfo, locKey) => {
+          const upperLoc = String(locKey || '').trim().toUpperCase();
+          if (!upperLoc || !upperLoc.startsWith(prefix)) return;
+          const parsed = parseCodeParts(upperLoc, selectedFloor);
+
+          if (map.has(upperLoc)) {
+            const existing = map.get(upperLoc);
+            if (existing.status !== '선점중') {
+              existing.status = '할당';
+            }
+            existing.allocInfo = allocInfo;
+          } else {
+            map.set(upperLoc, {
+              code: upperLoc,
+              floor: selectedFloor,
+              gLine: parsed.zone,
+              gLineNorm: normalizeZone(parsed.zone),
+              bay: parsed.bay,
+              level: parsed.level,
+              status: '할당',
+              worker: 'WMS할당',
+              memo: '',
+              allocInfo: allocInfo,
+              sysQty: 0,
+              holdQty: 0,
               timestamp: 0,
               isPending: false
             });
@@ -3311,6 +3397,12 @@ function onFallbackScanSuccess(decodedText) {
           }
         }
 
+        if (Array.isArray(json.allocRows)) {
+          hydrateAllocRows(json.allocRows);
+        } else if (auditJson && Array.isArray(auditJson.allocRows)) {
+          hydrateAllocRows(auditJson.allocRows);
+        }
+
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
         serverFloorCounts = (json.success && json.counts) ? json.counts : null;
         rebuildMergedData();
@@ -3392,6 +3484,18 @@ function onFallbackScanSuccess(decodedText) {
       renderList();
     }
 
+    function getEffectiveListStatus(item) {
+      if (item.status === '선점중') return '선점중';
+      const upperCode = String(item.code || '').toUpperCase();
+      const sysInfo = auditSysByLocMap.get(upperCode);
+      const sysQty = sysInfo ? (Number(sysInfo.totalQty) || 0) : (Number(item.sysQty) || 0);
+      const sysHoldQty = sysInfo ? (Number(sysInfo.holdQty) || 0) : (Number(item.holdQty) || 0);
+      const isAlloc = item.status === '할당' || !!item.allocInfo || wmsAllocByLocMap.has(upperCode) || sysHoldQty > 0;
+      if (isAlloc) return '할당';
+      if (sysQty > 0) return '재고있음';
+      return '빈자리';
+    }
+
     function buildZoneCounts() {
       const counts = new Map();
       const cfg = FLOOR_CONFIG[selectedFloor];
@@ -3399,6 +3503,7 @@ function onFallbackScanSuccess(decodedText) {
         cfg.defaultZones.forEach(z => counts.set(z, 0));
       }
       allData.forEach(item => {
+        if (statusFilter !== 'ALL' && getEffectiveListStatus(item) !== statusFilter) return;
         const z = item.gLineNorm || normalizeZone(item.gLine);
         if (!z) return;
         counts.set(z, (counts.get(z) || 0) + 1);
@@ -3484,14 +3589,15 @@ function onFallbackScanSuccess(decodedText) {
           if (!selectedZones.has(z)) return false;
         }
         if (statusFilter !== 'ALL') {
-          const isRes = item.status === '선점중';
-          const sysInfo = auditSysByLocMap.get(String(item.code || '').toUpperCase());
-          const sysQty = sysInfo ? (Number(sysInfo.totalQty) || 0) : (Number(item.sysQty) || 0);
-          const effSt = isRes ? '선점중' : (sysQty > 0 ? '재고있음' : '빈자리');
-          if (effSt !== statusFilter) return false;
+          if (getEffectiveListStatus(item) !== statusFilter) return false;
         }
         if (searchQuery) {
-          const hay = `${item.code} ${item.worker} ${item.memo}`.toUpperCase();
+          const upperCode = String(item.code || '').toUpperCase();
+          const alloc = item.allocInfo || wmsAllocByLocMap.get(upperCode);
+          const allocTxt = alloc ? `${alloc.reason || ''} ${alloc.skuId || ''} ${alloc.skuName || ''} ${alloc.toLoc || ''}` : '';
+          const sysInfo = auditSysByLocMap.get(upperCode);
+          const sysTxt = sysInfo ? `${sysInfo.firstSkuName || ''}` : '';
+          const hay = `${item.code} ${item.worker} ${item.memo} ${allocTxt} ${sysTxt}`.toUpperCase();
           if (!hay.includes(searchQuery)) return false;
         }
         return true;
@@ -3502,58 +3608,88 @@ function onFallbackScanSuccess(decodedText) {
       const prevChecked = new Set(getCheckedCodes());
       const container = document.getElementById('locListContainer');
       const filtered = getFilteredData();
-      document.getElementById('listCountText').textContent = `표시 ${filtered.length}건 / ${selectedFloor} ${allData.length}건`;
+
+      let emptyCnt = 0;
+      let allocCnt = 0;
+      allData.forEach(d => {
+        const st = getEffectiveListStatus(d);
+        if (st === '빈자리') emptyCnt++;
+        else if (st === '할당') allocCnt++;
+      });
+      document.getElementById('listCountText').textContent = `표시 ${filtered.length}건 (빈자리 ${emptyCnt} · 할당 ${allocCnt})`;
 
       if (filtered.length === 0) {
         const msg = allData.length === 0
-          ? `${FLOOR_CONFIG[selectedFloor].name}(${selectedFloor})에 등록된 빈 로케이션이 없습니다.`
-          : '선택한 구역·조건에 해당하는 빈 로케이션이 없습니다.';
+          ? `${FLOOR_CONFIG[selectedFloor].name}(${selectedFloor})에 등록된 로케이션 데이터가 없습니다.`
+          : '선택한 구역·조건에 해당하는 로케이션이 없습니다.';
         container.innerHTML = `<div class="card" style="text-align:center; padding:30px; color:#6b7280;">${msg}</div>`;
         updateSelectionUI();
         return;
       }
 
       container.innerHTML = filtered.map(item => {
+        const upperCode = String(item.code || '').toUpperCase();
         const isRes = item.status === '선점중';
-        const sysInfo = auditSysByLocMap.get(String(item.code || '').toUpperCase());
+        const sysInfo = auditSysByLocMap.get(upperCode);
         const sysQty = sysInfo ? (Number(sysInfo.totalQty) || 0) : (Number(item.sysQty) || 0);
         const hasSysStock = sysQty > 0;
-        const effectiveStatus = isRes ? '선점중' : (hasSysStock ? '재고있음' : '빈자리');
-        const isEmptyLoc = !hasSysStock && !isRes;
+        const sysHoldQty = sysInfo ? (Number(sysInfo.holdQty) || 0) : (Number(item.holdQty) || 0);
+        const alloc = item.allocInfo || wmsAllocByLocMap.get(upperCode) || null;
+        const isAlloc = !isRes && (item.status === '할당' || !!alloc || sysHoldQty > 0);
+        const effectiveStatus = isRes ? '선점중' : (isAlloc ? '할당' : (hasSysStock ? '재고있음' : '빈자리'));
+        const isEmptyLoc = effectiveStatus === '빈자리';
         const isChk = prevChecked.has(item.code);
         const pendingClass = item.isPending ? ' pending-item' : '';
         const checkedClass = isChk ? ' checked' : '';
-        const borderStyle = isEmptyLoc ? '' : 'border-left-color:#0284c7;';
+        const cardStateCls = isRes ? 'reserved' : (isAlloc ? 'allocated' : '');
+        const borderStyle = (!isEmptyLoc && !isRes && !isAlloc) ? 'border-left-color:#0284c7;' : '';
         const pendingBadge = item.isPending ? '<span class="badge badge-sync">저장중</span>' : '';
-        const sysHoldQty = sysInfo ? (Number(sysInfo.holdQty) || 0) : (Number(item.holdQty) || 0);
+
         const sysStockBadge = hasSysStock
           ? `<span class="badge badge-stock">📦 재고 ${sysQty.toLocaleString()}EA</span>`
           : '';
-        const sysAllocBadge = sysHoldQty > 0
-          ? `<span class="badge badge-alloc">🔒 할당/비가용 ${sysHoldQty.toLocaleString()}EA</span>`
-          : '';
-        const statusBadgeCls = isRes ? 'badge-res' : (hasSysStock ? 'badge-stock' : 'badge-empty');
+
+        let allocDetailBadge = '';
+        if (alloc) {
+          const qtyTxt = alloc.qty > 0 ? ` ${alloc.qty.toLocaleString()}EA` : '';
+          const toTxt = alloc.toLoc ? ` → ${escapeHtml(alloc.toLoc)}` : '';
+          allocDetailBadge = `<span class="badge badge-alloc">🔒 할당${qtyTxt}${toTxt}</span>`;
+        } else if (sysHoldQty > 0) {
+          allocDetailBadge = `<span class="badge badge-alloc">🔒 할당/비가용 ${sysHoldQty.toLocaleString()}EA</span>`;
+        }
+
+        const statusBadgeCls = isRes ? 'badge-res' : (isAlloc ? 'badge-alloc' : (hasSysStock ? 'badge-stock' : 'badge-empty'));
+        const statusLabel = isAlloc ? '🔒 할당' : effectiveStatus;
         const safeCode = String(item.code || '').replace(/'/g, "\\'");
         const jumpBtn = hasSysStock
           ? `<button type="button" class="btn-xs" style="border-color:#0d9488; color:#0f766e; flex-shrink:0;" onclick="event.stopPropagation(); jumpToAuditLoc('${safeCode}')">🔍 대조</button>`
           : '';
-        const skuDesc = (sysInfo && sysInfo.firstSkuName)
-          ? `${escapeHtml(sysInfo.firstSkuName)}${sysInfo.skuCount > 1 ? ' 외 ' + (sysInfo.skuCount - 1) : ''}`
-          : (item.skuSummary ? escapeHtml(item.skuSummary) : '재고 없음 (빈 로케이션)');
+
+        let descLine = '재고 없음 (빈 로케이션)';
+        if (alloc) {
+          const skuPart = alloc.skuId ? `[${escapeHtml(alloc.skuId)}] ${escapeHtml(alloc.skuName || '')}` : escapeHtml(alloc.skuName || '');
+          const rsnPart = alloc.reason ? ` · <strong>${escapeHtml(alloc.reason)}</strong>` : '';
+          descLine = `${skuPart}${rsnPart}`;
+        } else if (sysInfo && sysInfo.firstSkuName) {
+          descLine = `${escapeHtml(sysInfo.firstSkuName)}${sysInfo.skuCount > 1 ? ' 외 ' + (sysInfo.skuCount - 1) : ''}`;
+        } else if (item.skuSummary) {
+          descLine = escapeHtml(item.skuSummary);
+        }
+
         const metaExtra = item.memo ? ` · <strong>${escapeHtml(item.memo)}</strong>` : (item.timestamp ? ` · ${timeAgo(item.timestamp)}` : '');
         return `
-          <div class="loc-item ${isRes ? 'reserved' : ''}${pendingClass}${checkedClass}" style="${borderStyle}" onclick="toggleCardSelect(this, event)">
+          <div class="loc-item ${cardStateCls}${pendingClass}${checkedClass}" style="${borderStyle}" onclick="toggleCardSelect(this, event)">
             <input type="checkbox" class="loc-chk item-chk" value="${item.code}" ${isChk ? 'checked' : ''} onchange="onItemChkChange(this)">
             <div class="loc-info">
               <div class="loc-code">
                 ${escapeHtml(item.code)}
-                <span class="badge ${statusBadgeCls}">${effectiveStatus}</span>
+                <span class="badge ${statusBadgeCls}">${statusLabel}</span>
+                ${allocDetailBadge}
                 ${sysStockBadge}
-                ${sysAllocBadge}
                 ${pendingBadge}
               </div>
               <div class="loc-meta">
-                ${skuDesc}${metaExtra}
+                ${descLine}${metaExtra}
               </div>
             </div>
             ${jumpBtn}
@@ -3634,7 +3770,7 @@ function onFallbackScanSuccess(decodedText) {
       let codes = getCheckedCodes();
       if (codes.length === 0) {
         const filtered = getFilteredData();
-        codes = filtered.filter(d => d.status === '빈자리' || !d.sysQty).map(d => d.code);
+        codes = filtered.filter(d => getEffectiveListStatus(d) === '빈자리').map(d => d.code);
       }
       if (codes.length === 0) { showToast('복사할 로케이션이 없습니다.'); return; }
 
@@ -3767,6 +3903,9 @@ function onFallbackScanSuccess(decodedText) {
         const resRows = Array.isArray(json.results) ? json.results : [];
         if (Array.isArray(json.masterEmpty)) {
           wmsMasterEmptyByFloor[reqFloor] = json.masterEmpty;
+        }
+        if (Array.isArray(json.allocRows)) {
+          hydrateAllocRows(json.allocRows);
         }
 
         auditSysRows = hydrateAuditSysRows(rawRows, reqFloor);
@@ -4180,7 +4319,7 @@ function onFallbackScanSuccess(decodedText) {
         if (auditFilter === 'TODO' && g.state !== 'TODO') return false;
         if (auditFilter === 'ALLOC') {
           const grpHold = g.sysItems.reduce((acc, i) => acc + Math.max(Number(i.holdQty) || 0, Number(i.unavailQty) || 0, Math.max(0, (Number(i.sysQty) || 0) - (Number(i.availQty) || 0))), 0);
-          if (grpHold <= 0) return false;
+          if (grpHold <= 0 && !wmsAllocByLocMap.has(g.loc)) return false;
         }
         if (auditFilter === 'DIFF' && g.state !== 'DIFF' && g.state !== 'EXTRA') return false;
         if (auditFilter === 'MATCH' && g.state !== 'MATCH') return false;
@@ -4236,9 +4375,10 @@ function onFallbackScanSuccess(decodedText) {
         const totalUnavailQty = g.sysItems.reduce((acc, i) => acc + (Number(i.unavailQty) || 0), 0);
         const allocGapQty = Math.max(0, totalSysQty - totalAvailQty);
         const holdQty = Math.max(totalUnavailQty, allocGapQty);
-        const allocBadge = holdQty > 0
-          ? `<span class="badge badge-alloc">🔒 할당/비가용 ${holdQty.toLocaleString()}EA</span>`
-          : '';
+        const moveAlloc = wmsAllocByLocMap.get(g.loc);
+        const allocBadge = moveAlloc
+          ? `<span class="badge badge-alloc">🔒 할당 ${moveAlloc.qty.toLocaleString()}EA (${escapeHtml(moveAlloc.reason || moveAlloc.toLoc || '출고이동')})</span>`
+          : (holdQty > 0 ? `<span class="badge badge-alloc">🔒 할당/비가용 ${holdQty.toLocaleString()}EA</span>` : '');
         const totalActQty = g.sysItems.reduce((acc, i) => acc + (i.auditResult ? i.auditResult.actualQty : 0), 0)
                           + g.extraItems.reduce((acc, i) => acc + (Number(i.actualQty) || 0), 0);
 
