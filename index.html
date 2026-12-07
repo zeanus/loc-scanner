@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-07-v17-master-empty-from-wms -->
+  <!-- Build: 2026-12-07-v18-parallel-audit-list-sync -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -3287,13 +3287,30 @@ function onFallbackScanSuccess(decodedText) {
     async function loadList() {
       if (!GAS_API_URL) return;
       const reqFloor = selectedFloor;
-      if (auditSysRows.length === 0) {
-        loadAuditData(false);
-      }
       try {
-        const res = await fetch(`${GAS_API_URL}?action=list&floor=${encodeURIComponent(reqFloor)}&t=${Date.now()}`);
-        const json = await res.json();
+        const [listRes, auditRes] = await Promise.all([
+          fetch(`${GAS_API_URL}?action=list&floor=${encodeURIComponent(reqFloor)}&t=${Date.now()}`),
+          fetch(`${GAS_API_URL}?action=auditData&floor=${encodeURIComponent(reqFloor)}&t=${Date.now()}`)
+        ]);
+        const json = await listRes.json();
+        const auditJson = await auditRes.json().catch(() => null);
         if (reqFloor !== selectedFloor) return;
+
+        if (auditJson && auditJson.success && Array.isArray(auditJson.sysRows)) {
+          auditSysRows = hydrateAuditSysRows(auditJson.sysRows, reqFloor);
+          auditResultsMap = new Map();
+          (auditJson.results || []).forEach(item => {
+            if (item && item.rowKey) auditResultsMap.set(String(item.rowKey), item);
+          });
+          buildAuditLookupIndexes();
+          auditLoadedFloor = reqFloor;
+          AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || []);
+          if (activeTab === 'audit') {
+            document.getElementById('auditSyncInfo').textContent = `🟢 실시간 ${auditSysRows.length.toLocaleString()}건`;
+            renderAuditDashboard();
+          }
+        }
+
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
         serverFloorCounts = (json.success && json.counts) ? json.counts : null;
         rebuildMergedData();
