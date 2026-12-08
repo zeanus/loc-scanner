@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-09-v22.1-unified-fixed -->
+  <!-- Build: 2026-12-09-v23-field-pro-sku-tier-hold-scan -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -975,6 +975,56 @@
       padding: 8px 6px; font-size: 12px;
     }
 
+    /* ================= v23 실무 고도화 스타일 (단수필터 · 보류/유통임박 · 품목전체위치) ================= */
+    .f-chip-btn.f-hold.active { background: #b91c1c; border-color: #b91c1c; }
+    .f-chip-btn.f-exp.active  { background: #c2410c; border-color: #c2410c; }
+
+    .badge-hold { background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .badge-exp-soon { background: #ffedd5; color: #9a3412; border: 1px solid #fdba74; }
+    .badge-exp-over { background: #450a0a; color: #fecaca; border: 1px solid #dc2626; }
+
+    .tier-filter-bar {
+      display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px;
+      margin-bottom: 8px; align-items: center;
+      -webkit-overflow-scrolling: touch; scrollbar-width: none;
+    }
+    .tier-filter-bar::-webkit-scrollbar { display: none; }
+    .tier-chip-btn {
+      padding: 5px 9px; border-radius: 7px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: #475569; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .tier-chip-btn.active {
+      background: #334155; color: #fff; border-color: #334155;
+    }
+    .tier-chip-btn.low-btn.active {
+      background: #0284c7; color: #fff; border-color: #0284c7;
+    }
+
+    .sku-loc-card {
+      background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #0284c7;
+      border-radius: 10px; padding: 10px 11px; margin-bottom: 7px;
+      cursor: pointer; transition: background 0.1s;
+    }
+    .sku-loc-card:active { background: #f0f9ff; }
+    .sku-loc-card.slc-highlight {
+      border-color: #8b5cf6; border-left-color: #7c3aed; background: #f5f3ff;
+    }
+    .sku-loc-card.slc-hold { border-left-color: #dc2626; background: #fef2f2; }
+    .sku-loc-card.slc-alloc { border-left-color: #ea580c; background: #fff7ed; }
+    .sku-loc-top {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 6px; margin-bottom: 4px; flex-wrap: wrap;
+    }
+    .sku-loc-code { font-size: 14.5px; font-weight: 900; color: #0f172a; }
+    .sku-loc-qty { font-size: 13.5px; font-weight: 900; color: #0369a1; }
+    .sku-loc-meta { font-size: 11.5px; color: #475569; line-height: 1.45; }
+
+    .sku-sum-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      margin-bottom: 9px;
+    }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -1025,9 +1075,10 @@
     <div id="cameraDrawer" class="camera-drawer">
       <div class="scan-mode-bar">
         <div class="scan-mode-seg" id="scanModeSeg">
-          <button type="button" class="seg-btn active" data-sm="auto" onclick="setScanMode('auto')">✨ 자동판별</button>
-          <button type="button" class="seg-btn" data-sm="empty" onclick="setScanMode('empty')">📋 빈자리등록</button>
-          <button type="button" class="seg-btn" data-sm="audit" onclick="setScanMode('audit')">🔍 재고조사</button>
+          <button type="button" class="seg-btn active" data-sm="auto" onclick="setScanMode('auto')">✨ 자동</button>
+          <button type="button" class="seg-btn" data-sm="empty" onclick="setScanMode('empty')">📋 빈자리</button>
+          <button type="button" class="seg-btn" data-sm="audit" onclick="setScanMode('audit')">🔍 실사</button>
+          <button type="button" class="seg-btn" data-sm="item" onclick="setScanMode('item')">📦 품목·PLT</button>
         </div>
         <button type="button" class="btn-xs" onclick="closeCameraDrawer()">접기 ✕</button>
       </div>
@@ -1142,17 +1193,23 @@
       <button type="button" class="f-chip-btn f-empty" data-st="빈자리" onclick="setStatusFilter('빈자리')">빈자리</button>
       <button type="button" class="f-chip-btn f-stock" data-st="재고있음" onclick="setStatusFilter('재고있음')">재고</button>
       <button type="button" class="f-chip-btn f-alloc" data-st="할당" onclick="setStatusFilter('할당')">할당</button>
+      <button type="button" class="f-chip-btn f-hold" data-st="HOLD" onclick="setStatusFilter('HOLD')">⚠️ 보류·이상</button>
+      <button type="button" class="f-chip-btn f-exp" data-st="EXPIRING" onclick="setStatusFilter('EXPIRING')">⏰ 유통임박</button>
       <button type="button" class="f-chip-btn f-res" data-st="선점중" onclick="setStatusFilter('선점중')">선점중</button>
       <button type="button" class="f-chip-btn" data-st="TODO" onclick="setStatusFilter('TODO')">미조사</button>
       <button type="button" class="f-chip-btn f-diff" data-st="DIFF" onclick="setStatusFilter('DIFF')">오차·추가</button>
       <button type="button" class="f-chip-btn f-match" data-st="MATCH" onclick="setStatusFilter('MATCH')">일치</button>
     </div>
 
-    <!-- 통합 검색 + 바로 열기 / 빈자리 수동 등록 -->
+    <!-- 단수(높이) 필터 바 -->
+    <div class="tier-filter-bar" id="tierFilterBar"></div>
+
+    <!-- 통합 검색 + 품목·PLT 바로 스캔 / 열기 / 빈자리 등록 -->
     <div class="smart-search-row">
-      <input type="text" id="listSearchInput" placeholder="로케이션·SKU·상품명·사유 검색 (예: G05-19-03)"
+      <input type="text" id="listSearchInput" placeholder="로케이션·SKU·상품명·파렛트 검색 (예: G05-19-03)"
              oninput="setSearchQuery(this.value)"
              onkeydown="if(event.key==='Enter') openSmartFromSearch()">
+      <button type="button" class="btn-mini-act" style="background:#7c3aed;" title="상품바코드·파렛트ID 스캔 추적" onclick="openItemScanFromSearch()">📷</button>
       <button type="button" class="btn-mini-act" style="background:#0d9488;" onclick="openSmartFromSearch()">🔍 열기</button>
       <button type="button" class="btn-mini-act" style="background:#2563eb;" onclick="openManualEmptyFromSearch()">➕ 빈자리</button>
     </div>
@@ -1408,6 +1465,52 @@
     </div>
   </div>
 
+  <!-- ================= 모달 4: 동일 SKU 전체 보관 위치 (합적 · 보충 · 파렛트 조회) ================= -->
+  <div id="skuLocsModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:92vh;">
+      <div class="modal-header">
+        <span class="modal-badge" id="skuLocsModalBadge" style="background:#e0f2fe; color:#0369a1;">📍 동일 품목 전체 보관 위치</span>
+        <button type="button" class="btn-xs" onclick="closeSkuLocsModal()">닫기 ✕</button>
+      </div>
+
+      <div id="skuLocsTitleBox" style="background:#0f172a; color:#f8fafc; border-radius:10px; padding:10px 12px; margin-bottom:8px;">
+        <div style="font-size:14px; font-weight:900; color:#38bdf8;" id="skuLocsSkuId">SKU</div>
+        <div style="font-size:12.5px; font-weight:700; color:#e2e8f0; margin-top:2px;" id="skuLocsSkuName">상품명</div>
+        <div style="font-size:11px; color:#94a3b8; margin-top:3px;" id="skuLocsExtraMeta"></div>
+      </div>
+
+      <div class="sku-sum-grid">
+        <div class="hist-sum-box">
+          <div class="hist-sum-num" id="slSumLocs" style="color:#0284c7;">0칸</div>
+          <div class="hist-sum-lbl">보관 로케이션</div>
+        </div>
+        <div class="hist-sum-box">
+          <div class="hist-sum-num" id="slSumQty" style="color:#16a34a;">0 EA</div>
+          <div class="hist-sum-lbl">총 현재고</div>
+        </div>
+        <div class="hist-sum-box">
+          <div class="hist-sum-num" id="slSumBox" style="color:#7c3aed;">0박스</div>
+          <div class="hist-sum-lbl" id="slSumBoxLbl">환산 박스</div>
+        </div>
+      </div>
+
+      <!-- 동일 바코드에 복수 SKU 연결 시 선택 칩 -->
+      <div id="skuLocsVariantTabs" class="chip-wrap" style="display:none; margin-bottom:8px;"></div>
+
+      <div class="row-flex" style="margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+        <div class="status-seg" id="skuLocsSortSeg" style="flex:1;">
+          <button type="button" class="seg-btn active" data-ss="loc" onclick="setSkuLocsSort('loc')">위치순</button>
+          <button type="button" class="seg-btn" data-ss="exp" onclick="setSkuLocsSort('exp')">유통일순</button>
+          <button type="button" class="seg-btn" data-ss="qty" onclick="setSkuLocsSort('qty')">잔량적은순</button>
+        </div>
+        <button type="button" class="btn-xs" style="border-color:#0d9488; color:#0f766e;" onclick="jumpSkuLocsToHistory()">📜 30일 경위</button>
+        <button type="button" class="btn-xs" style="border-color:#2563eb; color:#1d4ed8;" onclick="filterMainByCurrentSku()">🔎 목록필터</button>
+      </div>
+
+      <div id="skuLocsList" style="max-height:50vh; overflow-y:auto;"></div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // ★ 층별 독립 설정 ★
@@ -1569,6 +1672,7 @@
     // 현재 선택된 층
     let selectedFloor = '3F';
     let selectedZones = new Set();
+    let selectedTiers = new Set();
     let multiZoneMode = false;
     let onlyNonEmptyZones = false;
     let zoneRange = 'ALL';
@@ -1776,16 +1880,78 @@
       }
     };
 
-    let auditSysByLocMap = new Map(); // loc -> { totalQty, availQty, unavailQty, allocQty, holdQty, skuCount, firstSkuName }
+    let auditSysByLocMap = new Map(); // loc -> { totalQty, availQty, unavailQty, allocQty, holdQty, skuCount, firstSkuName, hasHoldStatus, holdStatusLabel, minExpYmd, minDaysToExp, isExpiringSoon, isExpired }
+
+    const EXPIRING_SOON_DAYS = 180; // 유통기한 임박 기준: 6개월(180일) 이내
+
+    function normalizeTier(lvRaw) {
+      const s = String(lvRaw || '').trim().toUpperCase();
+      if (!s) return '';
+      if (/^\d+$/.test(s)) return s.padStart(2, '0');
+      return s;
+    }
+
+    function isAbnormalStockStatus(stRaw) {
+      const s = String(stRaw || '').trim();
+      if (!s || s === '정상' || s === '1' || s === '-') return false;
+      return true;
+    }
+
+    function formatHoldStatusLabel(stRaw) {
+      const s = String(stRaw || '').trim();
+      if (s === '2') return '보류(2)';
+      if (s === '3') return '불량(3)';
+      if (s === '4') return '파손(4)';
+      return s || '이상';
+    }
+
+    function parseExpiryInfo(expRaw, todayMs) {
+      const s = String(expRaw || '').trim();
+      if (!s || s === '-' || s === '0' || s.toUpperCase() === 'NAN') return null;
+      let y = 0, m = 0, d = 0;
+      let match = s.match(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})/);
+      if (match) {
+        y = parseInt(match[1], 10);
+        m = parseInt(match[2], 10);
+        d = parseInt(match[3], 10);
+      } else {
+        match = s.match(/^(\d{2})[-./](\d{2})[-./](20\d{2})$/);
+        if (match) {
+          d = parseInt(match[1], 10);
+          m = parseInt(match[2], 10);
+          y = parseInt(match[3], 10);
+        }
+      }
+      if (y < 2000 || y > 2099 || m < 1 || m > 12 || d < 1 || d > 31) return null;
+      const expDate = new Date(y, m - 1, d);
+      if (isNaN(expDate.getTime())) return null;
+      const daysLeft = Math.floor((expDate.getTime() - todayMs) / 86400000);
+      const ymd = `${y}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      return {
+        ymd: ymd,
+        daysLeft: daysLeft,
+        isExpiringSoon: (daysLeft <= EXPIRING_SOON_DAYS),
+        isExpired: (daysLeft < 0)
+      };
+    }
 
     function hydrateAuditSysRows(rawRows, reqFloor) {
       auditSysByLocMap = new Map();
+      const now = new Date();
+      const todayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+
       const rows = (Array.isArray(rawRows) ? rawRows : []).map((r, idx) => {
         const loc = String(r[0] || '').trim().toUpperCase();
         const parsed = parseCodeParts(loc, reqFloor);
         const skuId = String(r[1] || '').trim();
         const skuName = String(r[2] || '').trim();
         const lot = String(r[4] || '').trim();
+        const rawExp = String(r[6] || '').trim();
+        const expInfo = parseExpiryInfo(rawExp, todayMs);
+        const rawStatus = String(r[7] || '정상').trim();
+        const abnormal = isAbnormalStockStatus(rawStatus);
+        const displayStatus = abnormal ? formatHoldStatusLabel(rawStatus) : '정상';
+
         const sysQty = Number(r[9]) || 0;
         const availQty = (r[10] !== undefined && r[10] !== '') ? (Number(r[10]) || 0) : sysQty;
         const unavailQty = Number(r[11]) || 0;
@@ -1802,7 +1968,13 @@
               allocQty: 0,
               holdQty: 0,
               skuCount: 0,
-              firstSkuName: skuName || skuId
+              firstSkuName: skuName || skuId,
+              hasHoldStatus: false,
+              holdStatusLabel: '',
+              minExpYmd: '',
+              minDaysToExp: null,
+              isExpiringSoon: false,
+              isExpired: false
             });
           }
           const info = auditSysByLocMap.get(loc);
@@ -1812,6 +1984,18 @@
           info.allocQty += allocQty;
           info.holdQty += holdQty;
           info.skuCount += 1;
+          if (abnormal && sysQty > 0) {
+            info.hasHoldStatus = true;
+            if (!info.holdStatusLabel) info.holdStatusLabel = displayStatus;
+          }
+          if (expInfo && sysQty > 0) {
+            if (info.minDaysToExp === null || expInfo.daysLeft < info.minDaysToExp) {
+              info.minDaysToExp = expInfo.daysLeft;
+              info.minExpYmd = expInfo.ymd;
+            }
+            if (expInfo.isExpiringSoon) info.isExpiringSoon = true;
+            if (expInfo.isExpired) info.isExpired = true;
+          }
         }
 
         return {
@@ -1825,8 +2009,12 @@
           barcode: String(r[3] || '').trim(),
           lot: lot,
           palletId: String(r[5] || '').trim(),
-          expDate: String(r[6] || '').trim(),
-          status: String(r[7] || '정상').trim(),
+          expDate: expInfo ? expInfo.ymd : rawExp,
+          daysToExp: expInfo ? expInfo.daysLeft : null,
+          isExpiringSoon: expInfo ? expInfo.isExpiringSoon : false,
+          isExpired: expInfo ? expInfo.isExpired : false,
+          status: displayStatus,
+          isHoldStatus: abnormal,
           packQty: Number(r[8]) || 1,
           sysQty: sysQty,
           availQty: availQty,
@@ -1887,6 +2075,7 @@
       try { localStorage.setItem(FLOOR_STORAGE_KEY, floor); } catch (e) {}
 
       selectedZones.clear();
+      selectedTiers.clear();
       zoneRange = 'ALL';
       searchQuery = '';
       listRenderLimit = 120;
@@ -1934,6 +2123,7 @@
       const btn2fList = document.getElementById('btnConfig2FZones');
       if (btn2fList) btn2fList.style.display = is2F ? 'inline-block' : 'none';
 
+      renderTierFilterBar();
       syncCameraHeaderBtn();
     }
 
@@ -1989,8 +2179,20 @@
       if (isScanning) {
         if (mode === 'auto') updateHud('자동판별: 재고 있으면 실사, 비면 빈자리 등록');
         else if (mode === 'empty') updateHud('빈자리등록 모드: 바코드 스캔 시 빈자리 등록창');
+        else if (mode === 'item') updateHud('품목·PLT 추적: 상품바코드 · 파렛트ID · 랙 스캔');
         else updateHud('재고조사 모드: 바코드 스캔 시 전산재고 대조창');
       }
+    }
+
+    async function openItemScanFromSearch() {
+      setScanMode('item');
+      if (!isCameraDrawerOpen) {
+        await openCameraDrawer();
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+        if (!isScanning) await startCamera();
+      }
+      updateHud('품목·PLT 추적: 상품바코드 또는 파렛트ID를 비추세요');
     }
 
     function saveWorker() {
@@ -3021,7 +3223,7 @@
       const visibleSrcH = ch / scale;
       const centerY = vh / 2;
       const maxDist = (86 / scale) * 0.55;
-      const strict = (scanTargetMode === 'location') && document.getElementById('chkStrictFormat').checked;
+      const strict = (scanTargetMode === 'location') && (scanMode !== 'item') && document.getElementById('chkStrictFormat').checked;
 
       let bestCode = null;
       let bestDist = Infinity;
@@ -3315,7 +3517,7 @@
 function onFallbackScanSuccess(decodedText) {
       if (isModalOpen && scanTargetMode !== 'physical') return;
       const code = decodedText.trim().toUpperCase();
-      const strict = (scanTargetMode === 'location') && document.getElementById('chkStrictFormat').checked;
+      const strict = (scanTargetMode === 'location') && (scanMode !== 'item') && document.getElementById('chkStrictFormat').checked;
       if (strict && !LOCATION_REGEX.test(code)) {
         updateHud(`형식 다름(무시됨): ${code}`);
         return;
@@ -3478,6 +3680,10 @@ function onFallbackScanSuccess(decodedText) {
       if (scanMode === 'empty') {
         updateHud('빈자리 등록 확인 창 열기...');
         openConfirmModal(loc);
+        return;
+      }
+      if (scanMode === 'item') {
+        handleItemLookupScan(code);
         return;
       }
       if (scanMode === 'audit') {
@@ -3940,9 +4146,78 @@ function onFallbackScanSuccess(decodedText) {
       return '빈자리';
     }
 
+    function matchesTierFilter(item) {
+      if (selectedTiers.size === 0) return true;
+      const lv = normalizeTier(item.level);
+      return selectedTiers.has(lv);
+    }
+
+    function renderTierFilterBar() {
+      const bar = document.getElementById('tierFilterBar');
+      if (!bar) return;
+      const cfg = FLOOR_CONFIG[selectedFloor] || FLOOR_CONFIG['3F'];
+      const tiers = (cfg && Array.isArray(cfg.tiers)) ? cfg.tiers : ['01','02','03','04','05','06','07'];
+      const isAll = (selectedTiers.size === 0);
+      const isLow = (selectedTiers.size === 2 && selectedTiers.has('01') && selectedTiers.has('02'));
+
+      const htmlParts = [
+        `<button type="button" class="tier-chip-btn ${isAll ? 'active' : ''}" onclick="clearTierFilter()">전체 단</button>`,
+        `<button type="button" class="tier-chip-btn low-btn ${isLow ? 'active' : ''}" onclick="toggleLowTiers()">저단(1~2)</button>`
+      ];
+      tiers.forEach(t => {
+        const on = selectedTiers.has(t);
+        htmlParts.push(`<button type="button" class="tier-chip-btn ${on ? 'active' : ''}" onclick="toggleTierFilter('${t}')">${t}단</button>`);
+      });
+      bar.innerHTML = htmlParts.join('');
+    }
+
+    function clearTierFilter() {
+      selectedTiers.clear();
+      listRenderLimit = 120;
+      const chkAllEl = document.getElementById('chkAll');
+      if (chkAllEl) chkAllEl.checked = false;
+      renderTierFilterBar();
+      renderZonePanel();
+      renderList();
+    }
+
+    function toggleLowTiers() {
+      const isAlreadyLow = (selectedTiers.size === 2 && selectedTiers.has('01') && selectedTiers.has('02'));
+      selectedTiers.clear();
+      if (!isAlreadyLow) {
+        selectedTiers.add('01');
+        selectedTiers.add('02');
+      }
+      listRenderLimit = 120;
+      const chkAllEl = document.getElementById('chkAll');
+      if (chkAllEl) chkAllEl.checked = false;
+      renderTierFilterBar();
+      renderZonePanel();
+      renderList();
+    }
+
+    function toggleTierFilter(t) {
+      if (selectedTiers.has(t)) selectedTiers.delete(t);
+      else selectedTiers.add(t);
+      listRenderLimit = 120;
+      const chkAllEl = document.getElementById('chkAll');
+      if (chkAllEl) chkAllEl.checked = false;
+      renderTierFilterBar();
+      renderZonePanel();
+      renderList();
+    }
+
     function matchesUnifiedStatusFilter(item) {
       if (statusFilter === 'ALL') return true;
       const upperCode = String(item.code || '').toUpperCase();
+      if (statusFilter === 'HOLD') {
+        const sysInfo = auditSysByLocMap.get(upperCode);
+        return !!(sysInfo && sysInfo.hasHoldStatus);
+      }
+      if (statusFilter === 'EXPIRING') {
+        const sysInfo = auditSysByLocMap.get(upperCode);
+        return !!(sysInfo && sysInfo.isExpiringSoon);
+      }
       if (statusFilter === 'TODO') {
         const aInfo = auditStateByLocMap.get(upperCode);
         return !!(aInfo && aInfo.state === 'TODO');
@@ -3966,6 +4241,7 @@ function onFallbackScanSuccess(decodedText) {
       }
       allData.forEach(item => {
         if (!matchesUnifiedStatusFilter(item)) return;
+        if (!matchesTierFilter(item)) return;
         const z = item.gLineNorm || normalizeZone(item.gLine);
         if (!z) return;
         counts.set(z, (counts.get(z) || 0) + 1);
@@ -4054,15 +4330,16 @@ function onFallbackScanSuccess(decodedText) {
           if (!selectedZones.has(z)) return false;
         }
         if (!matchesUnifiedStatusFilter(item)) return false;
+        if (!matchesTierFilter(item)) return false;
         if (searchQuery) {
           const upperCode = String(item.code || '').toUpperCase();
           const alloc = item.allocInfo || wmsAllocByLocMap.get(upperCode);
-          const allocTxt = alloc ? `${alloc.reason || ''} ${alloc.skuId || ''} ${alloc.skuName || ''} ${alloc.toLoc || ''}` : '';
+          const allocTxt = alloc ? `${alloc.reason || ''} ${alloc.skuId || ''} ${alloc.skuName || ''} ${alloc.toLoc || ''} ${alloc.palletId || ''}` : '';
           const sysInfo = auditSysByLocMap.get(upperCode);
-          const sysTxt = sysInfo ? `${sysInfo.firstSkuName || ''}` : '';
+          const sysTxt = sysInfo ? `${sysInfo.firstSkuName || ''} ${sysInfo.holdStatusLabel || ''} ${sysInfo.minExpYmd || ''}` : '';
           const aInfo = auditStateByLocMap.get(upperCode);
           const auditTxt = aInfo
-            ? `${aInfo.firstSys ? aInfo.firstSys.skuId + ' ' + aInfo.firstSys.lot + ' ' + aInfo.firstSys.barcode : ''} ${aInfo.firstExtra ? aInfo.firstExtra.skuId + ' ' + aInfo.firstExtra.skuName : ''} ${aInfo.worker || ''}`
+            ? `${aInfo.firstSys ? aInfo.firstSys.skuId + ' ' + aInfo.firstSys.lot + ' ' + aInfo.firstSys.barcode + ' ' + (aInfo.firstSys.palletId || '') : ''} ${aInfo.firstExtra ? aInfo.firstExtra.skuId + ' ' + aInfo.firstExtra.skuName : ''} ${aInfo.worker || ''}`
             : '';
           const hay = `${item.code} ${item.worker} ${item.memo} ${allocTxt} ${sysTxt} ${auditTxt}`.toUpperCase();
           if (!hay.includes(searchQuery)) return false;
@@ -4131,6 +4408,15 @@ function onFallbackScanSuccess(decodedText) {
         const sysStockBadge = hasSysStock
           ? `<span class="badge badge-stock">📦 ${sysQty.toLocaleString()}EA</span>`
           : '';
+        const holdStatusBadge = (sysInfo && sysInfo.hasHoldStatus)
+          ? `<span class="badge badge-hold">⚠️ ${escapeHtml(sysInfo.holdStatusLabel || '보류')}</span>`
+          : '';
+        let expBadge = '';
+        if (sysInfo && sysInfo.isExpiringSoon) {
+          expBadge = sysInfo.isExpired
+            ? `<span class="badge badge-exp-over">⛔ 만료 ${escapeHtml(sysInfo.minExpYmd)}</span>`
+            : `<span class="badge badge-exp-soon">⏰ D-${sysInfo.minDaysToExp}</span>`;
+        }
 
         let allocDetailBadge = '';
         if (alloc) {
@@ -4178,6 +4464,8 @@ function onFallbackScanSuccess(decodedText) {
                 ${escapeHtml(item.code)}
                 <span class="badge ${statusBadgeCls}">${statusLabel}</span>
                 ${auditBadgeHtml}
+                ${holdStatusBadge}
+                ${expBadge}
                 ${allocDetailBadge}
                 ${sysStockBadge}
                 ${pendingBadge}
@@ -6173,6 +6461,7 @@ function onFallbackScanSuccess(decodedText) {
       const safeFr = String(it.fromLoc || '').replace(/'/g, "\\'");
       const pivotBtns = [];
       if (it.skuId) {
+        pivotBtns.push(`<button type="button" class="hist-pivot-btn" style="border-color:#0284c7; color:#0369a1;" onclick="openSkuLocationsModal('${safeSku}')">📍 ${escapeHtml(it.skuId)} 보관위치</button>`);
         pivotBtns.push(`<button type="button" class="hist-pivot-btn" onclick="openHistoryModal('${safeSku}')">🔎 ${escapeHtml(it.skuId)} 전체경로</button>`);
       }
       if (it.fromLoc && /^(B?\d+F)-/.test(it.fromLoc) && it.fromLoc !== focusLoc) {
@@ -6219,7 +6508,11 @@ function onFallbackScanSuccess(decodedText) {
           pivWrap.style.display = 'block';
           pivWrap.innerHTML = `<div class="hist-pivot-row">` + uniqSkus.slice(0, 4).map(s => {
             const safeS = s.replace(/'/g, "\\'");
-            return `<button type="button" class="hist-pivot-btn" style="border-color:#0d9488; color:#0f766e;" onclick="openHistoryModal('${safeS}')">🔎 ${escapeHtml(s)} 전체 이동경로</button>`;
+            const locSet = new Set();
+            auditSysRows.forEach(r => { if (r.skuId === s && r.sysQty > 0) locSet.add(r.loc); });
+            const cntLabel = locSet.size > 0 ? ` (${locSet.size}칸)` : '';
+            return `<button type="button" class="hist-pivot-btn" style="border-color:#0284c7; color:#0369a1; background:#f0f9ff;" onclick="openSkuLocationsModal('${safeS}')">📍 ${escapeHtml(s)} 전체 위치${cntLabel}</button>` +
+                   `<button type="button" class="hist-pivot-btn" style="border-color:#0d9488; color:#0f766e;" onclick="openHistoryModal('${safeS}')">🔎 ${escapeHtml(s)} 30일 경로</button>`;
           }).join('') + `</div>`;
         } else {
           pivWrap.style.display = 'none';
@@ -6276,7 +6569,8 @@ function onFallbackScanSuccess(decodedText) {
 
     function closeHistoryModal() {
       document.getElementById('historyModal').classList.remove('open');
-      if (!document.getElementById('auditModal').classList.contains('open')) {
+      if (!document.getElementById('auditModal').classList.contains('open') &&
+          !document.getElementById('skuLocsModal').classList.contains('open')) {
         setTimeout(() => { isModalOpen = false; }, 250);
       }
     }
@@ -6353,6 +6647,269 @@ function onFallbackScanSuccess(decodedText) {
         return;
       }
       listEl.innerHTML = filtered.map(it => renderHistoryCardHtml(it, focusLoc || '')).join('');
+    }
+
+    // ================= 동일 SKU 전체 보관 위치 · 품목/파렛트 스캔 추적 (v23) =================
+    let currentSkuLocsSkuId = '';
+    let currentSkuLocsHighlightPallet = '';
+    let currentSkuLocsVariants = [];
+    let currentSkuLocsSort = 'loc'; // 'loc' | 'exp' | 'qty'
+
+    function openSkuLocationsModal(skuId, highlightPallet, variantList, customTitleHint) {
+      const targetSku = String(skuId || '').trim();
+      if (!targetSku) return;
+
+      isModalOpen = true;
+      currentSkuLocsSkuId = targetSku;
+      currentSkuLocsHighlightPallet = String(highlightPallet || '').trim().toUpperCase();
+      currentSkuLocsVariants = Array.isArray(variantList) ? variantList : [];
+      currentSkuLocsSort = 'loc';
+
+      document.querySelectorAll('#skuLocsSortSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.ss === 'loc');
+      });
+
+      const badge = document.getElementById('skuLocsModalBadge');
+      if (badge) {
+        badge.textContent = customTitleHint || (currentSkuLocsHighlightPallet
+          ? `🏷️ 파렛트 ${currentSkuLocsHighlightPallet} · 동일 품목 전체 위치`
+          : '📍 동일 품목 전체 보관 위치');
+      }
+
+      const varWrap = document.getElementById('skuLocsVariantTabs');
+      if (varWrap) {
+        if (currentSkuLocsVariants.length > 1) {
+          varWrap.style.display = 'flex';
+          varWrap.innerHTML = currentSkuLocsVariants.map(v => {
+            const safeV = String(v.skuId || '').replace(/'/g, "\\'");
+            const activeCls = (v.skuId === targetSku) ? ' active' : '';
+            return `<span class="chip${activeCls}" onclick="switchSkuLocsVariant('${safeV}')">[${escapeHtml(v.skuId)}] ${escapeHtml(v.skuName || '')}</span>`;
+          }).join('');
+        } else {
+          varWrap.style.display = 'none';
+          varWrap.innerHTML = '';
+        }
+      }
+
+      renderSkuLocationsModalContent();
+      document.getElementById('skuLocsModal').classList.add('open');
+    }
+
+    function switchSkuLocsVariant(skuId) {
+      currentSkuLocsSkuId = skuId;
+      document.querySelectorAll('#skuLocsVariantTabs .chip').forEach(c => {
+        c.classList.toggle('active', c.textContent.startsWith(`[${skuId}]`));
+      });
+      renderSkuLocationsModalContent();
+    }
+
+    function setSkuLocsSort(sortKey) {
+      currentSkuLocsSort = sortKey;
+      document.querySelectorAll('#skuLocsSortSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.ss === sortKey);
+      });
+      renderSkuLocationsModalContent();
+    }
+
+    function renderSkuLocationsModalContent() {
+      const targetUpper = String(currentSkuLocsSkuId || '').trim().toUpperCase();
+      const matched = auditSysRows.filter(r =>
+        String(r.skuId || '').trim().toUpperCase() === targetUpper && (Number(r.sysQty) || 0) > 0
+      );
+
+      // Group rows by loc+lot+pallet so each rack line is crisp
+      const locSet = new Set();
+      let totalQty = 0;
+      let repName = '';
+      let repPack = 1;
+      let repBarcode = '';
+
+      matched.forEach(r => {
+        locSet.add(r.loc);
+        totalQty += (Number(r.sysQty) || 0);
+        if (!repName && r.skuName) repName = r.skuName;
+        if (repPack <= 1 && r.packQty > 1) repPack = r.packQty;
+        if (!repBarcode && r.barcode) repBarcode = r.barcode;
+      });
+
+      document.getElementById('skuLocsSkuId').textContent = `[${currentSkuLocsSkuId}]`;
+      document.getElementById('skuLocsSkuName').textContent = repName || '현재 층 전산재고 없음';
+      document.getElementById('skuLocsExtraMeta').textContent = [
+        repBarcode ? `바코드: ${repBarcode}` : '',
+        repPack > 1 ? `입수: ${repPack} EA/박스` : '',
+        currentSkuLocsHighlightPallet ? `스캔 파렛트: ${currentSkuLocsHighlightPallet}` : ''
+      ].filter(Boolean).join(' · ');
+
+      document.getElementById('slSumLocs').textContent = `${locSet.size}칸`;
+      document.getElementById('slSumQty').textContent = `${totalQty.toLocaleString()} EA`;
+      if (repPack > 1) {
+        const b = Math.floor(totalQty / repPack);
+        const rem = totalQty % repPack;
+        document.getElementById('slSumBox').textContent = rem > 0 ? `${b.toLocaleString()}박스+${rem}` : `${b.toLocaleString()}박스`;
+        document.getElementById('slSumBoxLbl').textContent = `환산 (입수 ${repPack})`;
+      } else {
+        document.getElementById('slSumBox').textContent = `${matched.length}건`;
+        document.getElementById('slSumBoxLbl').textContent = '전산 행수';
+      }
+
+      const listEl = document.getElementById('skuLocsList');
+      if (matched.length === 0) {
+        listEl.innerHTML = `<div class="card" style="text-align:center; padding:22px; color:#64748b; font-size:13px;">
+          현재 ${selectedFloor} 전산재고에 남아 있는 로케이션이 없습니다.<br>
+          <button type="button" class="btn btn-audit" style="margin-top:10px; padding:9px 14px; font-size:12.5px;" onclick="jumpSkuLocsToHistory()">📜 30일 이동경위에서 추적하기</button>
+        </div>`;
+        return;
+      }
+
+      const sorted = matched.slice();
+      sorted.sort((a, b) => {
+        // Highlighted pallet always floats to top
+        if (currentSkuLocsHighlightPallet) {
+          const aHit = String(a.palletId || '').toUpperCase() === currentSkuLocsHighlightPallet ? 1 : 0;
+          const bHit = String(b.palletId || '').toUpperCase() === currentSkuLocsHighlightPallet ? 1 : 0;
+          if (aHit !== bHit) return bHit - aHit;
+        }
+        if (currentSkuLocsSort === 'exp') {
+          const ae = a.expDate || '9999-99-99';
+          const be = b.expDate || '9999-99-99';
+          if (ae !== be) return ae.localeCompare(be);
+        } else if (currentSkuLocsSort === 'qty') {
+          if (a.sysQty !== b.sysQty) return a.sysQty - b.sysQty;
+        }
+        const zCmp = compareZoneCodes(a.zone, b.zone);
+        if (zCmp !== 0) return zCmp;
+        const bayA = parseInt(a.bay, 10), bayB = parseInt(b.bay, 10);
+        if (!isNaN(bayA) && !isNaN(bayB) && bayA !== bayB) return bayA - bayB;
+        const lvA = parseInt(a.level, 10), lvB = parseInt(b.level, 10);
+        if (!isNaN(lvA) && !isNaN(lvB) && lvA !== lvB) return lvA - lvB;
+        return String(a.loc).localeCompare(String(b.loc));
+      });
+
+      listEl.innerHTML = sorted.map(r => {
+        const isHl = currentSkuLocsHighlightPallet && String(r.palletId || '').toUpperCase() === currentSkuLocsHighlightPallet;
+        const alloc = wmsAllocByLocMap.get(r.loc);
+        const cardCls = isHl ? ' slc-highlight' : (r.isHoldStatus ? ' slc-hold' : ((alloc || r.holdQty > 0) ? ' slc-alloc' : ''));
+        const pack = r.packQty > 0 ? r.packQty : 1;
+        const boxTxt = pack > 1
+          ? ` (${Math.floor(r.sysQty / pack)}박스${r.sysQty % pack > 0 ? '+' + (r.sysQty % pack) : ''})`
+          : '';
+
+        const badges = [];
+        if (isHl) badges.push('<span class="badge badge-extra">🏷️ 스캔 파렛트</span>');
+        if (r.isHoldStatus) badges.push(`<span class="badge badge-hold">⚠️ ${escapeHtml(r.status)}</span>`);
+        if (r.isExpiringSoon) {
+          badges.push(r.isExpired
+            ? `<span class="badge badge-exp-over">⛔ 만료</span>`
+            : `<span class="badge badge-exp-soon">⏰ D-${r.daysToExp}</span>`);
+        }
+        if (alloc) {
+          badges.push(`<span class="badge badge-alloc">🔒 할당 ${alloc.qty.toLocaleString()}EA</span>`);
+        } else if (r.holdQty > 0) {
+          badges.push(`<span class="badge badge-alloc">🔒 비가용 ${r.holdQty.toLocaleString()}EA</span>`);
+        }
+
+        const safeLoc = String(r.loc || '').replace(/'/g, "\\'");
+        return `
+          <div class="sku-loc-card${cardCls}" onclick="jumpFromSkuLocsToAudit('${safeLoc}')">
+            <div class="sku-loc-top">
+              <div>
+                <span class="sku-loc-code">${escapeHtml(r.loc)}</span>
+                ${badges.join('')}
+              </div>
+              <span class="sku-loc-qty">${r.sysQty.toLocaleString()} EA<span style="font-size:11px; font-weight:700; color:#475569;">${boxTxt}</span></span>
+            </div>
+            <div class="sku-loc-meta">
+              LOT: <strong>${escapeHtml(r.lot || '-')}</strong> · 유통일: <strong>${escapeHtml(r.expDate || '-')}</strong> · PLT: ${escapeHtml(r.palletId || '-')}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function jumpFromSkuLocsToAudit(loc) {
+      document.getElementById('skuLocsModal').classList.remove('open');
+      openAuditModalForCode(loc);
+    }
+
+    function jumpSkuLocsToHistory() {
+      const q = currentSkuLocsHighlightPallet || currentSkuLocsSkuId;
+      document.getElementById('skuLocsModal').classList.remove('open');
+      openHistoryModal(q);
+    }
+
+    function filterMainByCurrentSku() {
+      const q = currentSkuLocsSkuId;
+      closeSkuLocsModal();
+      document.getElementById('auditModal').classList.remove('open');
+      isModalOpen = false;
+      const inp = document.getElementById('listSearchInput');
+      if (inp) inp.value = q;
+      setStatusFilter('ALL');
+      setSearchQuery(q);
+      showToast(`🔎 [${q}] 보관 로케이션으로 목록을 필터링했습니다.`);
+    }
+
+    function closeSkuLocsModal() {
+      document.getElementById('skuLocsModal').classList.remove('open');
+      if (!document.getElementById('auditModal').classList.contains('open') &&
+          !document.getElementById('historyModal').classList.contains('open')) {
+        setTimeout(() => { isModalOpen = false; }, 250);
+      }
+    }
+
+    function handleItemLookupScan(rawCode) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code) return;
+
+      // 1) 로케이션 바코드를 찍은 경우 바로 해당 자리 실사·상세창 열기
+      if (LOCATION_REGEX.test(code)) {
+        const loc = attachFloorIfMissing(code, selectedFloor).code;
+        updateHud(`로케이션 인식: ${loc}`);
+        openAuditModalForCode(loc);
+        return;
+      }
+
+      // 2) 파렛트 ID 매칭
+      const palRows = auditPalletIndex.get(code) || [];
+      if (palRows.length > 0) {
+        const uniqSkuMap = new Map();
+        palRows.forEach(r => {
+          if (!uniqSkuMap.has(r.skuId)) uniqSkuMap.set(r.skuId, { skuId: r.skuId, skuName: r.skuName });
+        });
+        const variants = Array.from(uniqSkuMap.values());
+        updateHud(`🏷️ 파렛트 인식: ${code}`);
+        showToast(`🏷️ 파렛트 [${code}] 발견 (${palRows[0].loc})`);
+        openSkuLocationsModal(variants[0].skuId, code, variants, `🏷️ 파렛트 ${code} 추적 결과`);
+        return;
+      }
+
+      // 3) 상품 바코드 매칭
+      const stripped = code.replace(/^0+/, '');
+      const bcRows = auditBarcodeIndex.get(code) || auditBarcodeIndex.get(stripped) || [];
+      if (bcRows.length > 0) {
+        const uniqSkuMap = new Map();
+        bcRows.forEach(r => {
+          if (!uniqSkuMap.has(r.skuId)) uniqSkuMap.set(r.skuId, { skuId: r.skuId, skuName: r.skuName });
+        });
+        const variants = Array.from(uniqSkuMap.values());
+        updateHud(`📦 상품 바코드 인식: ${variants[0].skuId}`);
+        showToast(`📦 [${variants[0].skuId}] 보관 위치 조회`);
+        openSkuLocationsModal(variants[0].skuId, '', variants, `📦 상품바코드 ${code} 보관 위치`);
+        return;
+      }
+
+      // 4) SKU ID 정확 일치 매칭
+      const skuHit = auditSysRows.find(r => String(r.skuId || '').trim().toUpperCase() === code);
+      if (skuHit) {
+        updateHud(`🔎 SKU 인식: ${skuHit.skuId}`);
+        openSkuLocationsModal(skuHit.skuId, '', [], `🔎 SKU ${skuHit.skuId} 보관 위치`);
+        return;
+      }
+
+      // 5) 현재고에 없는 파렛트·SKU·바코드 -> 30일 이동경위로 자동 역추적
+      updateHud(`현재고 없음 → 30일 이동경위 추적: ${code}`);
+      showToast(`현재고 없음 → [${code}] 30일 이동경위를 추적합니다.`);
+      openHistoryModal(code);
     }
 
     function timeAgo(ts) {
