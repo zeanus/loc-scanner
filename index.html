@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-07-v19-outbound-alloc-integration -->
+  <!-- Build: 2026-12-08-v20-history-tracking-integration -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -760,6 +760,71 @@
       opacity: 0; pointer-events: none; transition: opacity 0.2s; z-index: 100;
       white-space: nowrap; max-width: 92%; overflow: hidden; text-overflow: ellipsis;
     }
+    /* ================= 이동·변동 경위 추적 UI ================= */
+    .btn-history-hero {
+      width: 100%; margin-bottom: 10px; padding: 11px 12px;
+      background: linear-gradient(135deg, #1e293b 0%, #0f766e 100%);
+      color: #f8fafc; border: 1px solid rgba(94, 234, 212, 0.35);
+      border-radius: 10px; font-size: 13px; font-weight: 800;
+      display: flex; align-items: center; justify-content: space-between;
+      cursor: pointer; box-shadow: 0 2px 6px rgba(15, 23, 42, 0.14);
+    }
+    .hist-inline-wrap {
+      border: 1px solid #cbd5e1; border-radius: 11px;
+      background: #f8fafc; margin-bottom: 10px; overflow: hidden;
+    }
+    .hist-inline-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 9px 11px; background: #f1f5f9; gap: 6px;
+    }
+    .hist-inline-body {
+      padding: 9px 10px; border-top: 1px solid #e2e8f0;
+      max-height: 240px; overflow-y: auto;
+    }
+    .hist-sum-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      margin-bottom: 9px;
+    }
+    .hist-sum-box {
+      background: #f1f5f9; border: 1px solid #e2e8f0; border-radius: 8px;
+      padding: 6px 4px; text-align: center;
+    }
+    .hist-sum-num { font-size: 13px; font-weight: 900; color: #0f172a; }
+    .hist-sum-lbl { font-size: 10px; font-weight: 700; color: #64748b; margin-top: 2px; }
+    .hist-card {
+      background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #64748b;
+      border-radius: 9px; padding: 9px 10px; margin-bottom: 7px; font-size: 12px;
+    }
+    .hist-card.hc-in { border-left-color: #16a34a; }
+    .hist-card.hc-alloc { border-left-color: #ea580c; }
+    .hist-card.hc-pick { border-left-color: #dc2626; }
+    .hist-card.hc-move { border-left-color: #2563eb; }
+    .hist-card.hc-attr { border-left-color: #7c3aed; }
+    .hist-card-top {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 6px; margin-bottom: 4px; flex-wrap: wrap;
+    }
+    .hist-badge {
+      display: inline-block; padding: 2px 7px; border-radius: 5px;
+      font-size: 11px; font-weight: 800;
+    }
+    .hb-in { background: #dcfce7; color: #166534; }
+    .hb-alloc { background: #ffedd5; color: #c2410c; }
+    .hb-pick { background: #fee2e2; color: #b91c1c; }
+    .hb-move { background: #dbeafe; color: #1d4ed8; }
+    .hb-attr { background: #f3e8ff; color: #6b21a8; }
+    .hist-route {
+      font-size: 12.5px; font-weight: 800; color: #0f172a; margin-bottom: 3px;
+    }
+    .hist-meta { font-size: 11px; color: #475569; line-height: 1.45; }
+    .hist-pivot-row {
+      display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px;
+    }
+    .hist-pivot-btn {
+      padding: 3px 7px; border-radius: 6px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: #1e293b; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+
     #toast.show { opacity: 1; }
   </style>
 </head>
@@ -943,6 +1008,12 @@
       </div>
     </div>
 
+    <!-- 최근 7일 로케이션·SKU·파렛트 이동경위 역추적 버튼 -->
+    <button type="button" class="btn-history-hero" onclick="openHistoryModal('')">
+      <span>📜 물건 이동 · 변동 경위 추적 (최근 7일)</span>
+      <span style="font-size:11px; color:#5eead4;">로케이션 · SKU · 파렛트 →</span>
+    </button>
+
     <!-- 로케이션 직접 조회 / 품목 검색 -->
     <div class="card">
       <div class="card-title">
@@ -1101,6 +1172,19 @@
 
       <div id="auditModalItemsContainer"></div>
 
+      <!-- 현재 로케이션 7일 이동·적치·출고 경위 바로 보기 -->
+      <div class="hist-inline-wrap" id="auditLocHistoryWrap">
+        <div class="hist-inline-head">
+          <span style="font-size:12px; font-weight:800; color:#0f172a;" id="auditLocHistTitle">📜 이 자리 7일 이동·변동 경위</span>
+          <div style="display:flex; gap:5px;">
+            <button type="button" class="btn-xs" style="border-color:#0d9488; color:#0f766e;" id="btnLoadInlineHist" onclick="toggleInlineLocHistory()">경위 불러오기 ▼</button>
+            <button type="button" class="btn-xs" onclick="openHistoryModal(currentAuditLoc)">크게 보기</button>
+          </div>
+        </div>
+        <div id="auditLocHistSkuPivots" style="padding:0 10px 7px 10px; background:#f1f5f9; display:none;"></div>
+        <div class="hist-inline-body" id="auditLocHistBody" style="display:none;"></div>
+      </div>
+
       <!-- 등록된 실물(교체/추가) 품목 카드 목록 -->
       <div id="auditFoundListContainer"></div>
 
@@ -1171,6 +1255,57 @@
         <button type="button" class="btn btn-outline" style="flex:0.42;" onclick="closeAuditModal()">닫기</button>
         <button type="button" class="btn btn-audit" onclick="submitAuditResult()">⚡ 실사 저장</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 3: 로케이션 · SKU · 파렛트 7일 이동경위 추적 ================= -->
+  <div id="historyModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:92vh;">
+      <div class="modal-header">
+        <span class="modal-badge audit">📜 7일 이동 · 변동 경위 추적</span>
+        <button type="button" class="btn-xs" onclick="closeHistoryModal()">닫기 ✕</button>
+      </div>
+
+      <div class="row-flex" style="margin-bottom:8px;">
+        <input type="text" id="historySearchInput"
+               placeholder="로케이션(3F-G03-54-05) · SKU · 파렛트ID · LOT"
+               style="text-transform:uppercase;"
+               onkeydown="if(event.key==='Enter') runHistorySearch()">
+        <button type="button" class="btn btn-audit" style="flex:0.32; padding:10px;" onclick="runHistorySearch()">추적</button>
+      </div>
+
+      <div class="hist-sum-grid" id="historySummaryGrid">
+        <div class="hist-sum-box">
+          <div class="hist-sum-num" id="hSumStock" style="color:#0284c7;">-</div>
+          <div class="hist-sum-lbl">현재 전산잔량</div>
+        </div>
+        <div class="hist-sum-box">
+          <div class="hist-sum-num" id="hSumIn" style="color:#16a34a;">0</div>
+          <div class="hist-sum-lbl">적치·유입</div>
+        </div>
+        <div class="hist-sum-box">
+          <div class="hist-sum-num" id="hSumMove" style="color:#ea580c;">0</div>
+          <div class="hist-sum-lbl">이동·할당</div>
+        </div>
+        <div class="hist-sum-box">
+          <div class="hist-sum-num" id="hSumPick" style="color:#dc2626;">0</div>
+          <div class="hist-sum-lbl">피킹출고</div>
+        </div>
+      </div>
+
+      <div class="status-seg" id="historyTypeSeg" style="margin-bottom:9px; overflow-x:auto;">
+        <button type="button" class="seg-btn active" data-ht="ALL" onclick="setHistoryTypeFilter('ALL')">전체</button>
+        <button type="button" class="seg-btn" data-ht="IN" onclick="setHistoryTypeFilter('IN')">적치</button>
+        <button type="button" class="seg-btn" data-ht="MOVE" onclick="setHistoryTypeFilter('MOVE')">이동·할당</button>
+        <button type="button" class="seg-btn" data-ht="PICK" onclick="setHistoryTypeFilter('PICK')">피킹출고</button>
+        <button type="button" class="seg-btn" data-ht="ATTR" onclick="setHistoryTypeFilter('ATTR')">속성변경</button>
+      </div>
+
+      <div id="historyModalMeta" style="font-size:11px; color:#64748b; margin-bottom:6px; font-weight:700;">
+        검색어를 입력하고 [추적]을 누르면 최근 7일 입고적치·이동·피킹 경위가 요약됩니다.
+      </div>
+
+      <div id="historyModalList" style="max-height:52vh; overflow-y:auto;"></div>
     </div>
   </div>
 
@@ -4725,6 +4860,7 @@ function onFallbackScanSuccess(decodedText) {
 
       renderFoundItemsList();
       refreshAutoEmptyOptionVisibility();
+      resetInlineLocHistory(loc, matchedSys);
       document.getElementById('auditModal').classList.add('open');
     }
 
@@ -5968,6 +6104,234 @@ function onFallbackScanSuccess(decodedText) {
 
       XLSX.writeFile(wb, filename);
       showToast(`📥 엑셀 다운로드 완료! (오차 ${diffRows.length}건 / 전체 ${allRows.length}건)`);
+    }
+
+    // ================= 7일 이동 · 변동 경위 추적 로직 =================
+    let historyCacheItems = [];
+    let historyTypeFilter = 'ALL';
+    let historyLastFocusLoc = '';
+    let inlineHistOpen = false;
+    let inlineHistLoadedLoc = '';
+
+    function classifyHistoryKind(evType) {
+      const t = String(evType || '');
+      if (t.includes('적치')) return { kind: 'IN', cardCls: 'hc-in', badgeCls: 'hb-in' };
+      if (t.includes('피킹')) return { kind: 'PICK', cardCls: 'hc-pick', badgeCls: 'hb-pick' };
+      if (t.includes('할당') || t.includes('출고')) return { kind: 'MOVE', cardCls: 'hc-alloc', badgeCls: 'hb-alloc' };
+      if (t.includes('이동')) return { kind: 'MOVE', cardCls: 'hc-move', badgeCls: 'hb-move' };
+      return { kind: 'ATTR', cardCls: 'hc-attr', badgeCls: 'hb-attr' };
+    }
+
+    function renderHistoryCardHtml(it, focusLoc) {
+      const cls = classifyHistoryKind(it.type);
+      const fromTxt = it.fromLoc ? escapeHtml(it.fromLoc) : '-';
+      const toTxt = it.toLoc ? escapeHtml(it.toLoc) : '-';
+      const routeHtml = (it.fromLoc && it.toLoc)
+        ? `${fromTxt} → ${toTxt}`
+        : (it.toLoc ? toTxt : (it.fromLoc ? fromTxt : '-'));
+
+      let qtyPrefix = '';
+      if (focusLoc) {
+        if (it.toLoc === focusLoc && it.fromLoc !== focusLoc) qtyPrefix = '+';
+        else if (it.fromLoc === focusLoc && it.toLoc !== focusLoc) qtyPrefix = '-';
+      } else if (cls.kind === 'IN') {
+        qtyPrefix = '+';
+      } else if (cls.kind === 'PICK') {
+        qtyPrefix = '-';
+      }
+      const qtyColor = qtyPrefix === '+' ? '#15803d' : (qtyPrefix === '-' ? '#b91c1c' : '#0f172a');
+
+      const metaParts = [];
+      if (it.lot) metaParts.push(`LOT: ${escapeHtml(it.lot)}`);
+      if (it.palletId) metaParts.push(`PLT: ${escapeHtml(it.palletId)}`);
+      if (it.worker) metaParts.push(`👤 ${escapeHtml(it.worker)}`);
+      const detailHtml = it.detail ? `<div style="margin-top:2px; color:#334155;">💬 ${escapeHtml(it.detail)}</div>` : '';
+
+      const safeSku = String(it.skuId || '').replace(/'/g, "\\'");
+      const safeTo = String(it.toLoc || '').replace(/'/g, "\\'");
+      const safeFr = String(it.fromLoc || '').replace(/'/g, "\\'");
+      const pivotBtns = [];
+      if (it.skuId) {
+        pivotBtns.push(`<button type="button" class="hist-pivot-btn" onclick="openHistoryModal('${safeSku}')">🔎 ${escapeHtml(it.skuId)} 전체경로</button>`);
+      }
+      if (it.fromLoc && /^(B?\d+F)-/.test(it.fromLoc) && it.fromLoc !== focusLoc) {
+        pivotBtns.push(`<button type="button" class="hist-pivot-btn" onclick="openHistoryModal('${safeFr}')">📍 ${escapeHtml(it.fromLoc)}</button>`);
+      }
+      if (it.toLoc && /^(B?\d+F)-/.test(it.toLoc) && it.toLoc !== focusLoc) {
+        pivotBtns.push(`<button type="button" class="hist-pivot-btn" onclick="openHistoryModal('${safeTo}')">📍 ${escapeHtml(it.toLoc)}</button>`);
+      }
+
+      return `
+        <div class="hist-card ${cls.cardCls}">
+          <div class="hist-card-top">
+            <div>
+              <span class="hist-badge ${cls.badgeCls}">${escapeHtml(it.type || '변동')}</span>
+              <span style="font-size:11px; color:#64748b; margin-left:4px;">${escapeHtml(it.dt || '')}</span>
+            </div>
+            <strong style="font-size:13px; color:${qtyColor};">${qtyPrefix}${(Number(it.qty) || 0).toLocaleString()} EA</strong>
+          </div>
+          <div class="hist-route">${routeHtml}</div>
+          <div style="font-size:12px; font-weight:700; color:#1e293b; margin-bottom:2px;">
+            ${it.skuId ? `[${escapeHtml(it.skuId)}] ` : ''}${escapeHtml(it.skuName || '')}
+          </div>
+          <div class="hist-meta">
+            ${metaParts.join(' · ')}
+            ${detailHtml}
+          </div>
+          ${pivotBtns.length > 0 ? `<div class="hist-pivot-row">${pivotBtns.join('')}</div>` : ''}
+        </div>
+      `;
+    }
+
+    function resetInlineLocHistory(loc, matchedSys) {
+      inlineHistOpen = false;
+      inlineHistLoadedLoc = '';
+      const body = document.getElementById('auditLocHistBody');
+      const btn = document.getElementById('btnLoadInlineHist');
+      const pivWrap = document.getElementById('auditLocHistSkuPivots');
+      if (body) { body.style.display = 'none'; body.innerHTML = ''; }
+      if (btn) btn.textContent = '경위 불러오기 ▼';
+
+      if (pivWrap) {
+        const uniqSkus = Array.from(new Set((matchedSys || []).map(r => r.skuId).filter(Boolean)));
+        if (uniqSkus.length > 0) {
+          pivWrap.style.display = 'block';
+          pivWrap.innerHTML = `<div class="hist-pivot-row">` + uniqSkus.slice(0, 4).map(s => {
+            const safeS = s.replace(/'/g, "\\'");
+            return `<button type="button" class="hist-pivot-btn" style="border-color:#0d9488; color:#0f766e;" onclick="openHistoryModal('${safeS}')">🔎 ${escapeHtml(s)} 전체 이동경로</button>`;
+          }).join('') + `</div>`;
+        } else {
+          pivWrap.style.display = 'none';
+          pivWrap.innerHTML = '';
+        }
+      }
+    }
+
+    async function toggleInlineLocHistory() {
+      const body = document.getElementById('auditLocHistBody');
+      const btn = document.getElementById('btnLoadInlineHist');
+      if (!body || !btn || !currentAuditLoc) return;
+
+      inlineHistOpen = !inlineHistOpen;
+      body.style.display = inlineHistOpen ? 'block' : 'none';
+      btn.textContent = inlineHistOpen ? '접기 ▲' : '경위 불러오기 ▼';
+      if (!inlineHistOpen) return;
+
+      if (inlineHistLoadedLoc === currentAuditLoc) return;
+      body.innerHTML = '<div style="text-align:center; padding:12px; font-size:12px; color:#64748b;">⏳ 최근 7일 경위 불러오는 중...</div>';
+
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=history&loc=${encodeURIComponent(currentAuditLoc)}&limit=50&t=${Date.now()}`);
+        const json = await res.json();
+        if (!json || !json.success) throw new Error((json && json.message) || '조회 실패');
+
+        inlineHistLoadedLoc = currentAuditLoc;
+        const items = json.items || [];
+        const s = json.summary || {};
+        if (items.length === 0) {
+          body.innerHTML = '<div style="text-align:center; padding:10px; font-size:12px; color:#64748b;">최근 7일간 이 로케이션의 이동·속성변경 기록이 없습니다.</div>';
+          return;
+        }
+        const sumLine = `<div style="font-size:11px; font-weight:800; color:#0f172a; margin-bottom:7px; padding:5px 8px; background:#e2e8f0; border-radius:6px;">` +
+          `최근 7일 요약: 유입 <span style="color:#15803d;">+${(s.inQty || 0).toLocaleString()}</span> · 유출 <span style="color:#b91c1c;">-${(s.outQty || 0).toLocaleString()}</span> (총 ${s.totalMatched || items.length}건)` +
+          `</div>`;
+        body.innerHTML = sumLine + items.map(it => renderHistoryCardHtml(it, currentAuditLoc)).join('');
+      } catch (err) {
+        body.innerHTML = `<div style="text-align:center; padding:10px; font-size:12px; color:#dc2626;">불러오기 실패: ${escapeHtml(err.message || err)}</div>`;
+      }
+    }
+
+    function openHistoryModal(initialQuery) {
+      isModalOpen = true;
+      historyTypeFilter = 'ALL';
+      document.querySelectorAll('#historyTypeSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.ht === 'ALL');
+      });
+      const input = document.getElementById('historySearchInput');
+      if (input) input.value = String(initialQuery || '').trim().toUpperCase();
+      document.getElementById('historyModal').classList.add('open');
+      runHistorySearch();
+    }
+
+    function closeHistoryModal() {
+      document.getElementById('historyModal').classList.remove('open');
+      if (!document.getElementById('auditModal').classList.contains('open')) {
+        setTimeout(() => { isModalOpen = false; }, 250);
+      }
+    }
+
+    function setHistoryTypeFilter(ht) {
+      historyTypeFilter = ht;
+      document.querySelectorAll('#historyTypeSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.ht === ht);
+      });
+      renderHistoryModalList(historyLastFocusLoc);
+    }
+
+    function computeLocalSysStockForQuery(qUpper) {
+      if (!qUpper || !auditSysRows || auditSysRows.length === 0) return null;
+      let total = 0;
+      const locSet = new Set();
+      for (let i = 0; i < auditSysRows.length; i++) {
+        const r = auditSysRows[i];
+        if (r.loc === qUpper || String(r.skuId || '').toUpperCase() === qUpper || String(r.palletId || '').toUpperCase() === qUpper) {
+          total += (Number(r.sysQty) || 0);
+          locSet.add(r.loc);
+        }
+      }
+      return { qty: total, locs: locSet.size };
+    }
+
+    async function runHistorySearch() {
+      const q = String(document.getElementById('historySearchInput').value || '').trim().toUpperCase();
+      const listEl = document.getElementById('historyModalList');
+      const metaEl = document.getElementById('historyModalMeta');
+      listEl.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b; font-size:13px;">⏳ 최근 7일 이동·적치·피킹 이력 조회 중...</div>';
+
+      const isExactLoc = /^(B?\d+F)-[A-Z0-9]+-[A-Z0-9]+/.test(q) && !q.includes(' ');
+      historyLastFocusLoc = isExactLoc ? q : '';
+      const paramStr = isExactLoc
+        ? `loc=${encodeURIComponent(q)}`
+        : `q=${encodeURIComponent(q)}`;
+
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=history&${paramStr}&limit=150&t=${Date.now()}`);
+        const json = await res.json();
+        if (!json || !json.success) throw new Error((json && json.message) || '조회 실패');
+
+        historyCacheItems = json.items || [];
+        const s = json.summary || {};
+
+        const localStock = computeLocalSysStockForQuery(q);
+        document.getElementById('hSumStock').textContent = localStock ? `${localStock.qty.toLocaleString()}` : '-';
+        document.getElementById('hSumIn').textContent = `+${(s.inQty || 0).toLocaleString()}`;
+        document.getElementById('hSumMove').textContent = isExactLoc
+          ? `-${(s.outQty || 0).toLocaleString()}`
+          : (s.moveOutQty || 0).toLocaleString();
+        document.getElementById('hSumPick').textContent = `-${(s.pickQty || 0).toLocaleString()}`;
+
+        const stockHint = (localStock && localStock.locs > 0) ? ` · 현재 전산 ${localStock.locs}칸 보관중` : '';
+        metaEl.textContent = q
+          ? `[${q}] 최근 7일 일치 ${s.totalMatched || historyCacheItems.length}건 (최신순 ${historyCacheItems.length}건 표시${stockHint})`
+          : `최근 7일 전체 이력 최신 ${historyCacheItems.length}건 표시 (검색어로 로케이션·SKU·파렛트를 필터링하세요)`;
+
+        renderHistoryModalList(historyLastFocusLoc);
+      } catch (err) {
+        listEl.innerHTML = `<div class="card" style="text-align:center; color:#dc2626;">이력을 불러오지 못했습니다: ${escapeHtml(err.message || err)}</div>`;
+      }
+    }
+
+    function renderHistoryModalList(focusLoc) {
+      const listEl = document.getElementById('historyModalList');
+      const filtered = historyCacheItems.filter(it => {
+        if (historyTypeFilter === 'ALL') return true;
+        return classifyHistoryKind(it.type).kind === historyTypeFilter;
+      });
+      if (filtered.length === 0) {
+        listEl.innerHTML = '<div style="text-align:center; padding:26px; color:#64748b; font-size:13px;">해당 조건의 이동·변동 경위가 없습니다.</div>';
+        return;
+      }
+      listEl.innerHTML = filtered.map(it => renderHistoryCardHtml(it, focusLoc || '')).join('');
     }
 
     function timeAgo(ts) {
