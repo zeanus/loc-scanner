@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-09-v22-unified-single-screen -->
+  <!-- Build: 2026-12-09-v22.1-unified-fixed -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -4037,7 +4037,7 @@ function onFallbackScanSuccess(decodedText) {
         const isSel = selectedZones.has(z);
         const zeroCls = (cnt === 0 && !isSel) ? ' zero' : '';
         const selCls = isSel ? ' selected' : '';
-        const safeZ = z.replace(/'/g, "\'");
+        const safeZ = z.replace(/'/g, "\\'");
         return `
           <button type="button" class="zone-btn${zeroCls}${selCls}" onclick="onZoneClick('${safeZ}')">
             <span class="z-name">${z}</span>
@@ -4143,7 +4143,7 @@ function onFallbackScanSuccess(decodedText) {
 
         const statusBadgeCls = isRes ? 'badge-res' : (isAlloc ? 'badge-alloc' : (hasSysStock ? 'badge-stock' : 'badge-empty'));
         const statusLabel = isAlloc ? '🔒 할당' : effectiveStatus;
-        const safeCode = String(item.code || '').replace(/'/g, "\'");
+        const safeCode = String(item.code || '').replace(/'/g, "\\'");
 
         let descLine = '재고 없음 (빈 로케이션)';
         if (alloc) {
@@ -4272,8 +4272,7 @@ function onFallbackScanSuccess(decodedText) {
       }
       if (codes.length === 0) { showToast('복사할 빈자리 로케이션이 없습니다.'); return; }
 
-      const text = codes.join('
-');
+      const text = codes.join('\n');
       copyToClipboard(text, `${codes.length}건 복사 완료! 엑셀에 붙여넣으세요.`);
     }
 
