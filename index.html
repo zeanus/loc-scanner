@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-08-v20-history-tracking-integration -->
+  <!-- Build: 2026-12-08-v21-history-30d -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1008,9 +1008,9 @@
       </div>
     </div>
 
-    <!-- 최근 7일 로케이션·SKU·파렛트 이동경위 역추적 버튼 -->
+    <!-- 최근 30일 로케이션·SKU·파렛트 이동경위 역추적 버튼 -->
     <button type="button" class="btn-history-hero" onclick="openHistoryModal('')">
-      <span>📜 물건 이동 · 변동 경위 추적 (최근 7일)</span>
+      <span>📜 물건 이동 · 변동 경위 추적 (최근 30일)</span>
       <span style="font-size:11px; color:#5eead4;">로케이션 · SKU · 파렛트 →</span>
     </button>
 
@@ -1172,10 +1172,10 @@
 
       <div id="auditModalItemsContainer"></div>
 
-      <!-- 현재 로케이션 7일 이동·적치·출고 경위 바로 보기 -->
+      <!-- 현재 로케이션 30일 이동·적치·출고 경위 바로 보기 -->
       <div class="hist-inline-wrap" id="auditLocHistoryWrap">
         <div class="hist-inline-head">
-          <span style="font-size:12px; font-weight:800; color:#0f172a;" id="auditLocHistTitle">📜 이 자리 7일 이동·변동 경위</span>
+          <span style="font-size:12px; font-weight:800; color:#0f172a;" id="auditLocHistTitle">📜 이 자리 30일 이동·변동 경위</span>
           <div style="display:flex; gap:5px;">
             <button type="button" class="btn-xs" style="border-color:#0d9488; color:#0f766e;" id="btnLoadInlineHist" onclick="toggleInlineLocHistory()">경위 불러오기 ▼</button>
             <button type="button" class="btn-xs" onclick="openHistoryModal(currentAuditLoc)">크게 보기</button>
@@ -1258,11 +1258,11 @@
     </div>
   </div>
 
-  <!-- ================= 모달 3: 로케이션 · SKU · 파렛트 7일 이동경위 추적 ================= -->
+  <!-- ================= 모달 3: 로케이션 · SKU · 파렛트 30일 이동경위 추적 ================= -->
   <div id="historyModal" class="modal-backdrop">
     <div class="modal-sheet" style="max-height:92vh;">
       <div class="modal-header">
-        <span class="modal-badge audit">📜 7일 이동 · 변동 경위 추적</span>
+        <span class="modal-badge audit">📜 30일 이동 · 변동 경위 추적</span>
         <button type="button" class="btn-xs" onclick="closeHistoryModal()">닫기 ✕</button>
       </div>
 
@@ -1302,7 +1302,7 @@
       </div>
 
       <div id="historyModalMeta" style="font-size:11px; color:#64748b; margin-bottom:6px; font-weight:700;">
-        검색어를 입력하고 [추적]을 누르면 최근 7일 입고적치·이동·피킹 경위가 요약됩니다.
+        검색어를 입력하고 [추적]을 누르면 최근 30일 입고적치·이동·피킹 경위가 요약됩니다.
       </div>
 
       <div id="historyModalList" style="max-height:52vh; overflow-y:auto;"></div>
@@ -6106,7 +6106,7 @@ function onFallbackScanSuccess(decodedText) {
       showToast(`📥 엑셀 다운로드 완료! (오차 ${diffRows.length}건 / 전체 ${allRows.length}건)`);
     }
 
-    // ================= 7일 이동 · 변동 경위 추적 로직 =================
+    // ================= 30일 이동 · 변동 경위 추적 로직 =================
     let historyCacheItems = [];
     let historyTypeFilter = 'ALL';
     let historyLastFocusLoc = '';
@@ -6218,10 +6218,10 @@ function onFallbackScanSuccess(decodedText) {
       if (!inlineHistOpen) return;
 
       if (inlineHistLoadedLoc === currentAuditLoc) return;
-      body.innerHTML = '<div style="text-align:center; padding:12px; font-size:12px; color:#64748b;">⏳ 최근 7일 경위 불러오는 중...</div>';
+      body.innerHTML = '<div style="text-align:center; padding:12px; font-size:12px; color:#64748b;">⏳ 최근 30일 경위 불러오는 중...</div>';
 
       try {
-        const res = await fetch(`${GAS_API_URL}?action=history&loc=${encodeURIComponent(currentAuditLoc)}&limit=50&t=${Date.now()}`);
+        const res = await fetch(`${GAS_API_URL}?action=history&loc=${encodeURIComponent(currentAuditLoc)}&limit=80&t=${Date.now()}`);
         const json = await res.json();
         if (!json || !json.success) throw new Error((json && json.message) || '조회 실패');
 
@@ -6229,11 +6229,11 @@ function onFallbackScanSuccess(decodedText) {
         const items = json.items || [];
         const s = json.summary || {};
         if (items.length === 0) {
-          body.innerHTML = '<div style="text-align:center; padding:10px; font-size:12px; color:#64748b;">최근 7일간 이 로케이션의 이동·속성변경 기록이 없습니다.</div>';
+          body.innerHTML = '<div style="text-align:center; padding:10px; font-size:12px; color:#64748b;">최근 30일간 이 로케이션의 이동·속성변경 기록이 없습니다.</div>';
           return;
         }
         const sumLine = `<div style="font-size:11px; font-weight:800; color:#0f172a; margin-bottom:7px; padding:5px 8px; background:#e2e8f0; border-radius:6px;">` +
-          `최근 7일 요약: 유입 <span style="color:#15803d;">+${(s.inQty || 0).toLocaleString()}</span> · 유출 <span style="color:#b91c1c;">-${(s.outQty || 0).toLocaleString()}</span> (총 ${s.totalMatched || items.length}건)` +
+          `최근 30일 요약: 유입 <span style="color:#15803d;">+${(s.inQty || 0).toLocaleString()}</span> · 유출 <span style="color:#b91c1c;">-${(s.outQty || 0).toLocaleString()}</span> (총 ${s.totalMatched || items.length}건)` +
           `</div>`;
         body.innerHTML = sumLine + items.map(it => renderHistoryCardHtml(it, currentAuditLoc)).join('');
       } catch (err) {
@@ -6286,7 +6286,7 @@ function onFallbackScanSuccess(decodedText) {
       const q = String(document.getElementById('historySearchInput').value || '').trim().toUpperCase();
       const listEl = document.getElementById('historyModalList');
       const metaEl = document.getElementById('historyModalMeta');
-      listEl.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b; font-size:13px;">⏳ 최근 7일 이동·적치·피킹 이력 조회 중...</div>';
+      listEl.innerHTML = '<div style="text-align:center; padding:24px; color:#64748b; font-size:13px;">⏳ 최근 30일 이동·적치·피킹 이력 조회 중...</div>';
 
       const isExactLoc = /^(B?\d+F)-[A-Z0-9]+-[A-Z0-9]+/.test(q) && !q.includes(' ');
       historyLastFocusLoc = isExactLoc ? q : '';
@@ -6295,7 +6295,7 @@ function onFallbackScanSuccess(decodedText) {
         : `q=${encodeURIComponent(q)}`;
 
       try {
-        const res = await fetch(`${GAS_API_URL}?action=history&${paramStr}&limit=150&t=${Date.now()}`);
+        const res = await fetch(`${GAS_API_URL}?action=history&${paramStr}&limit=200&t=${Date.now()}`);
         const json = await res.json();
         if (!json || !json.success) throw new Error((json && json.message) || '조회 실패');
 
@@ -6312,8 +6312,8 @@ function onFallbackScanSuccess(decodedText) {
 
         const stockHint = (localStock && localStock.locs > 0) ? ` · 현재 전산 ${localStock.locs}칸 보관중` : '';
         metaEl.textContent = q
-          ? `[${q}] 최근 7일 일치 ${s.totalMatched || historyCacheItems.length}건 (최신순 ${historyCacheItems.length}건 표시${stockHint})`
-          : `최근 7일 전체 이력 최신 ${historyCacheItems.length}건 표시 (검색어로 로케이션·SKU·파렛트를 필터링하세요)`;
+          ? `[${q}] 최근 30일 일치 ${s.totalMatched || historyCacheItems.length}건 (최신순 ${historyCacheItems.length}건 표시${stockHint})`
+          : `최근 30일 전체 이력 최신 ${historyCacheItems.length}건 표시 (검색어로 로케이션·SKU·파렛트를 필터링하세요)`;
 
         renderHistoryModalList(historyLastFocusLoc);
       } catch (err) {
