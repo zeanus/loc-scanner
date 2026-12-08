@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-08-v21-history-30d -->
+  <!-- Build: 2026-12-09-v22-unified-single-screen -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -826,11 +826,162 @@
     }
 
     #toast.show { opacity: 1; }
+
+    /* ================= v22 통합 1화면 + 카메라 토글 전용 스타일 ================= */
+    .top-action-strip {
+      display: flex; gap: 6px; padding: 7px 10px;
+      background: var(--card); border-bottom: 1px solid var(--border);
+      align-items: center;
+    }
+    .top-act-btn {
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      padding: 9px 8px; border: 1px solid var(--border); border-radius: 9px;
+      background: #f8fafc; color: #1e293b; font-size: 13px; font-weight: 800;
+      cursor: pointer; white-space: nowrap; transition: 0.12s;
+    }
+    .top-act-btn.cam-btn {
+      flex: 1.35; background: var(--floor-accent); color: #fff;
+      border-color: transparent; box-shadow: 0 2px 6px rgba(37, 99, 235, 0.22);
+    }
+    .top-act-btn.cam-btn.open {
+      background: var(--danger); box-shadow: 0 2px 6px rgba(220, 38, 38, 0.25);
+    }
+    .top-act-btn.hist-btn {
+      flex: 1.05; background: #0f766e; color: #fff; border-color: transparent;
+    }
+    .top-act-btn.excel-btn {
+      flex: 0.72; background: #f1f5f9; color: #0f172a; border-color: #cbd5e1;
+      font-size: 12px;
+    }
+
+    /* 접이식 카메라 스캐너 서랍 */
+    .camera-drawer {
+      display: none;
+      background: #ffffff;
+      border: 1.5px solid var(--floor-accent);
+      border-radius: 13px;
+      padding: 10px;
+      margin-bottom: 10px;
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.10);
+    }
+    .camera-drawer.open { display: block; animation: slideDown 0.15s ease-out; }
+    @keyframes slideDown {
+      from { opacity: 0.4; transform: translateY(-6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .scan-mode-bar {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 6px; margin-bottom: 8px; flex-wrap: wrap;
+    }
+    .scan-mode-seg {
+      display: flex; flex: 1; background: #e2e8f0; padding: 2px; border-radius: 8px; gap: 2px;
+    }
+    .scan-mode-seg .seg-btn {
+      flex: 1; padding: 6px 4px; font-size: 11.5px; text-align: center;
+    }
+
+    /* 통합 대시보드 카드 */
+    .unified-summary-card {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc; border-radius: 12px; padding: 11px 12px;
+      margin-bottom: 10px; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.18);
+    }
+    .unified-sum-top {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 6px; margin-bottom: 8px; flex-wrap: wrap;
+    }
+    .unified-worker-pill {
+      display: flex; align-items: center; gap: 4px;
+      background: rgba(255,255,255,0.10); border: 1px solid rgba(255,255,255,0.18);
+      border-radius: 8px; padding: 2px 7px;
+    }
+    .unified-worker-pill input {
+      width: 78px !important; padding: 3px 4px !important;
+      border: none !important; background: transparent !important;
+      color: #fff !important; font-size: 12px !important; font-weight: 700;
+      outline: none;
+    }
+    .unified-worker-pill input::placeholder { color: #94a3b8; font-weight: 500; }
+    .audit-stat-box.clickable {
+      cursor: pointer; border: 1px solid transparent; transition: 0.12s;
+    }
+    .audit-stat-box.clickable:active { transform: scale(0.97); }
+    .audit-stat-box.active-stat {
+      border-color: #5eead4; background: rgba(94, 234, 212, 0.16);
+    }
+
+    /* 통합 가로 스크롤 상태 필터 */
+    .filter-scroll-wrap {
+      display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px;
+      margin-bottom: 8px; -webkit-overflow-scrolling: touch;
+      scrollbar-width: none;
+    }
+    .filter-scroll-wrap::-webkit-scrollbar { display: none; }
+    .f-chip-btn {
+      padding: 6px 11px; border-radius: 18px; border: 1px solid #cbd5e1;
+      background: #fff; color: #334155; font-size: 12px; font-weight: 800;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .f-chip-btn.active {
+      background: #0f172a; color: #fff; border-color: #0f172a;
+    }
+    .f-chip-btn.f-empty.active { background: #16a34a; border-color: #16a34a; }
+    .f-chip-btn.f-stock.active { background: #0284c7; border-color: #0284c7; }
+    .f-chip-btn.f-alloc.active { background: #ea580c; border-color: #ea580c; }
+    .f-chip-btn.f-res.active   { background: #d97706; border-color: #d97706; }
+    .f-chip-btn.f-diff.active  { background: #dc2626; border-color: #dc2626; }
+    .f-chip-btn.f-match.active { background: #0d9488; border-color: #0d9488; }
+
+    /* 통합 검색 + 바로열기 바 */
+    .smart-search-row {
+      display: flex; gap: 5px; align-items: center; margin-bottom: 8px;
+    }
+    .smart-search-row input {
+      flex: 1; min-width: 0; padding: 8px 10px !important; font-size: 13px !important;
+    }
+    .smart-search-row .btn-mini-act {
+      padding: 8px 10px; border: none; border-radius: 8px;
+      font-size: 12px; font-weight: 800; color: #fff; cursor: pointer;
+      white-space: nowrap; flex-shrink: 0;
+    }
+
+    /* 통합 카드: 왼쪽 체크박스 영역 vs 오른쪽 본문 터치 분리 */
+    .loc-item.unified-card {
+      padding: 0; overflow: hidden; align-items: stretch; gap: 0;
+    }
+    .loc-item.unified-card.st-match { border-left-color: #16a34a; }
+    .loc-item.unified-card.st-diff  { border-left-color: #dc2626; background: #fef2f2; }
+    .loc-item.unified-card.st-extra { border-left-color: #7c3aed; background: #faf5ff; }
+    .chk-hit-area {
+      display: flex; align-items: center; justify-content: center;
+      padding: 10px 8px 10px 11px; flex-shrink: 0; cursor: pointer;
+    }
+    .card-body-area {
+      flex: 1; min-width: 0; padding: 10px 11px 10px 4px; cursor: pointer;
+    }
+    .card-body-area:active { background: rgba(15, 23, 42, 0.03); }
+
+    .btn-load-more {
+      width: 100%; padding: 12px; border: 1.5px solid #cbd5e1; border-radius: 10px;
+      background: #fff; color: #1e293b; font-size: 13px; font-weight: 800;
+      cursor: pointer; margin-top: 4px; margin-bottom: 8px;
+    }
+    .btn-load-more:active { background: #f1f5f9; }
+
+    .empty-modal-quick-bar {
+      display: flex; gap: 6px; margin-top: 8px;
+    }
+    .empty-modal-quick-bar .btn {
+      padding: 8px 6px; font-size: 12px;
+    }
+
+    #sec-main { padding-bottom: 112px; }
+
   </style>
 </head>
 <body>
 
-  <!-- 최상단 고정 헤더: 1층/2층/3층 독립 탭 + 3개 기능 서브 탭 -->
+  <!-- 최상단 고정 헤더: 1층/2층/3층 + 원터치 스캔 토글 · 30일 추적 · 엑셀 -->
   <div class="sticky-header">
     <div class="floor-top-tabs" id="floorTopTabs">
       <button type="button" class="floor-top-btn" data-floor="1F" onclick="selectFloor('1F')">
@@ -844,10 +995,17 @@
       </button>
     </div>
 
-    <div class="tabs">
-      <button type="button" class="tab-btn active" id="tabScanBtn" onclick="switchTab('scan')">📷 빈자리 스캔</button>
-      <button type="button" class="tab-btn" id="tabListBtn" onclick="switchTab('list')">📋 현황 (<span id="totalBadge">0</span>)</button>
-      <button type="button" class="tab-btn audit-tab" id="tabAuditBtn" onclick="switchTab('audit')">🔍 재고조사</button>
+    <div class="top-action-strip">
+      <button type="button" id="btnHeaderCamToggle" class="top-act-btn cam-btn" onclick="toggleCameraDrawer()">
+        📷 스캔 켜기
+      </button>
+      <button type="button" class="top-act-btn hist-btn" onclick="openHistoryModal('')">
+        📜 30일 추적
+      </button>
+      <label class="top-act-btn excel-btn" title="WMS 재고현황 엑셀 업로드">
+        📤 엑셀
+        <input type="file" id="wmsExcelFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleWmsExcelUpload(event)">
+      </label>
     </div>
 
     <!-- 백그라운드 전송 상태 표시 바 -->
@@ -859,69 +1017,95 @@
 
   <div id="toast"></div>
 
-  <!-- 공통 카메라 뷰파인더 영역 (빈자리 스캔 / 재고조사 스캔 공용) -->
-  <div class="container" id="sharedScannerHost" style="padding-bottom:0;">
+  <!-- ================= 통합 1화면 본문 ================= -->
+  <div id="sec-main" class="container">
     <div id="errorBox" class="error-banner"></div>
 
-    <div class="floor-mode-pill" id="floorModePill">
-      <span>🏢 현재 <strong id="pillFloorText">3층 (3F)</strong> 빈자리 스캔</span>
-      <span id="pillPrefixHint">층 없는 바코드 → <strong>3F-</strong> 자동 부착</span>
-    </div>
-
-    <div class="scanner-wrap" id="scannerWrap" onclick="triggerRefocus()">
-      <video id="nativeVideo" autoplay playsinline muted></video>
-      <div id="reader"></div>
-      <div id="aimOverlay" class="aim-overlay">
-        <div class="aim-shade"></div>
-        <div class="aim-window"></div>
-        <div class="aim-shade"></div>
+    <!-- 접이식 카메라 스캐너 서랍 (상단 [📷 스캔 켜기]로 펼침/접힘) -->
+    <div id="cameraDrawer" class="camera-drawer">
+      <div class="scan-mode-bar">
+        <div class="scan-mode-seg" id="scanModeSeg">
+          <button type="button" class="seg-btn active" data-sm="auto" onclick="setScanMode('auto')">✨ 자동판별</button>
+          <button type="button" class="seg-btn" data-sm="empty" onclick="setScanMode('empty')">📋 빈자리등록</button>
+          <button type="button" class="seg-btn" data-sm="audit" onclick="setScanMode('audit')">🔍 재고조사</button>
+        </div>
+        <button type="button" class="btn-xs" onclick="closeCameraDrawer()">접기 ✕</button>
       </div>
-      <div id="laserLine" class="laser-line"></div>
-      <div id="engineBadge" class="engine-badge">⚡ 고속 인식</div>
-      <div id="scanHud" class="scan-hud">카메라 켜기를 눌러 스캔을 시작하세요</div>
-    </div>
 
-    <div class="cam-controls">
-      <button type="button" id="btnCamToggle" class="btn btn-primary" onclick="toggleCamera()">📷 카메라 켜기</button>
-      <button type="button" id="btnZoom" class="btn btn-dark" style="display:none; flex:0.45;" onclick="cycleZoom()">🔍 1.0x</button>
-      <button type="button" id="btnTorch" class="btn btn-dark" style="display:none; flex:0.45;" onclick="toggleTorch()">🔦 라이트</button>
-      <button type="button" id="btnSwitchCam" class="btn btn-dark" style="display:none; flex:0.45;" onclick="switchRearLens()">🔄 렌즈</button>
-    </div>
-  </div>
+      <div id="sharedScannerHost">
+        <div class="scanner-wrap" id="scannerWrap" onclick="triggerRefocus()">
+          <video id="nativeVideo" autoplay playsinline muted></video>
+          <div id="reader"></div>
+          <div id="aimOverlay" class="aim-overlay">
+            <div class="aim-shade"></div>
+            <div class="aim-window"></div>
+            <div class="aim-shade"></div>
+          </div>
+          <div id="laserLine" class="laser-line"></div>
+          <div id="engineBadge" class="engine-badge">⚡ 고속 인식</div>
+          <div id="scanHud" class="scan-hud">카메라 켜기를 눌러 스캔을 시작하세요</div>
+        </div>
 
-  <!-- ================= 탭 1: 빈자리 바코드 스캔 ================= -->
-  <div id="sec-scan" class="container section active" style="padding-top:0;">
-    <div class="card">
-      <div class="opt-row" style="margin-bottom:8px;">
+        <div class="cam-controls" style="margin-bottom:6px;">
+          <button type="button" id="btnCamToggle" class="btn btn-primary" onclick="toggleCamera()">📷 카메라 켜기</button>
+          <button type="button" id="btnZoom" class="btn btn-dark" style="display:none; flex:0.45;" onclick="cycleZoom()">🔍 1.0x</button>
+          <button type="button" id="btnTorch" class="btn btn-dark" style="display:none; flex:0.45;" onclick="toggleTorch()">🔦 라이트</button>
+          <button type="button" id="btnSwitchCam" class="btn btn-dark" style="display:none; flex:0.45;" onclick="switchRearLens()">🔄 렌즈</button>
+        </div>
+      </div>
+
+      <div class="opt-row" style="font-size:12px;">
         <label>
           <input type="checkbox" id="chkStrictFormat" checked>
-          로케이션 형식만 인식 (박스 바코드 무시)
+          로케이션 형식만 인식
         </label>
-      </div>
-      <div class="row-flex">
-        <input type="text" id="workerName" placeholder="작업자 이름 (자동저장)" onchange="saveWorker()">
+        <span id="pillPrefixHint" style="color:#475569; font-weight:700;">층 생략 시 <strong>3F-</strong> 자동 부착</span>
       </div>
     </div>
 
-    <div class="card">
-      <div class="card-title">
-        <span>바코드 훼손 시 직접 입력</span>
-        <span style="color:#6b7280; font-weight:500;" id="manualPrefixNote">층 생략 시 자동 부착</span>
+    <!-- 통합 현황 요약 대시보드 (숫자 터치 시 즉시 해당 필터 적용) -->
+    <div class="unified-summary-card">
+      <div class="unified-sum-top">
+        <div>
+          <div class="audit-sum-title" id="unifiedHeaderTitle">📦 3F 통합 현황</div>
+          <div style="font-size:11px; color:#94a3b8; margin-top:1px;" id="auditSyncInfo">불러오는 중...</div>
+        </div>
+        <div class="unified-worker-pill">
+          <span style="font-size:12px;">👤</span>
+          <input type="text" id="workerName" placeholder="작업자명" onchange="saveWorker()">
+        </div>
       </div>
-      <div class="row-flex">
-        <input type="text" id="manualCode" placeholder="예: G01-12-04" style="text-transform:uppercase;">
-        <button type="button" class="btn btn-dark" style="flex:0.35; padding:10px;" onclick="openManualConfirm()">확인</button>
+      <div id="auditUploadStatus" style="font-size:11px; color:#99f6e4; margin-bottom:6px; display:none;"></div>
+      <div class="audit-stats-grid">
+        <div class="audit-stat-box clickable" data-stat="빈자리" onclick="setStatusFilter(statusFilter === '빈자리' ? 'ALL' : '빈자리')">
+          <div class="audit-stat-num" id="stUnifiedEmpty" style="color:#4ade80;">0</div>
+          <div class="audit-stat-lbl">빈자리</div>
+        </div>
+        <div class="audit-stat-box clickable" data-stat="재고있음" onclick="setStatusFilter(statusFilter === '재고있음' ? 'ALL' : '재고있음')">
+          <div class="audit-stat-num" id="stUnifiedStock" style="color:#38bdf8;">0</div>
+          <div class="audit-stat-lbl">재고</div>
+        </div>
+        <div class="audit-stat-box clickable" data-stat="할당" onclick="setStatusFilter(statusFilter === '할당' ? 'ALL' : '할당')">
+          <div class="audit-stat-num" id="stUnifiedAlloc" style="color:#fb923c;">0</div>
+          <div class="audit-stat-lbl">할당</div>
+        </div>
+        <div class="audit-stat-box clickable" data-stat="AUDIT" onclick="onAuditStatBoxClick()">
+          <div class="audit-stat-num" id="stUnifiedAudit" style="color:#5eead4;">0</div>
+          <div class="audit-stat-lbl" id="stUnifiedAuditSub">실사완료</div>
+        </div>
+      </div>
+      <div class="audit-progress-track">
+        <div class="audit-progress-fill" id="auditProgressFill"></div>
       </div>
     </div>
 
+    <!-- 방금 등록한 빈자리 내역 (등록 직후 취소용) -->
     <div class="card" id="recentCard" style="display:none;">
-      <div class="card-title">방금 등록한 내역 (실수 시 바로 취소)</div>
+      <div class="card-title">방금 등록한 빈자리 (실수 시 바로 취소)</div>
       <div id="recentList"></div>
     </div>
-  </div>
 
-  <!-- ================= 탭 2: 빈자리 입고 현황 ================= -->
-  <div id="sec-list" class="container section">
+    <!-- 통합 구역 선택 패널 -->
     <div class="zone-panel">
       <div class="zone-panel-head">
         <div class="zone-summary">
@@ -943,7 +1127,7 @@
           </label>
           <label class="zone-opt-check">
             <input type="checkbox" id="chkOnlyNonEmpty" onchange="toggleOnlyNonEmpty(this.checked)">
-            빈자리 있는 구역만
+            항목 있는 구역만
           </label>
         </div>
 
@@ -952,149 +1136,61 @@
       </div>
     </div>
 
-    <div class="sub-filter-row">
-      <div class="status-seg">
-        <button type="button" class="seg-btn active" data-st="ALL" onclick="setStatusFilter('ALL')">전체</button>
-        <button type="button" class="seg-btn" data-st="빈자리" onclick="setStatusFilter('빈자리')">빈자리</button>
-        <button type="button" class="seg-btn" data-st="할당" onclick="setStatusFilter('할당')">할당</button>
-        <button type="button" class="seg-btn" data-st="선점중" onclick="setStatusFilter('선점중')">선점중</button>
-      </div>
-      <input type="text" id="listSearchInput" class="search-input" placeholder="번호·이름 검색 (예: 09)" oninput="setSearchQuery(this.value)">
+    <!-- 통합 상태 필터 칩 (가로 1줄 스크롤) -->
+    <div class="filter-scroll-wrap" id="unifiedFilterSeg">
+      <button type="button" class="f-chip-btn active" data-st="ALL" onclick="setStatusFilter('ALL')">전체</button>
+      <button type="button" class="f-chip-btn f-empty" data-st="빈자리" onclick="setStatusFilter('빈자리')">빈자리</button>
+      <button type="button" class="f-chip-btn f-stock" data-st="재고있음" onclick="setStatusFilter('재고있음')">재고</button>
+      <button type="button" class="f-chip-btn f-alloc" data-st="할당" onclick="setStatusFilter('할당')">할당</button>
+      <button type="button" class="f-chip-btn f-res" data-st="선점중" onclick="setStatusFilter('선점중')">선점중</button>
+      <button type="button" class="f-chip-btn" data-st="TODO" onclick="setStatusFilter('TODO')">미조사</button>
+      <button type="button" class="f-chip-btn f-diff" data-st="DIFF" onclick="setStatusFilter('DIFF')">오차·추가</button>
+      <button type="button" class="f-chip-btn f-match" data-st="MATCH" onclick="setStatusFilter('MATCH')">일치</button>
     </div>
 
+    <!-- 통합 검색 + 바로 열기 / 빈자리 수동 등록 -->
+    <div class="smart-search-row">
+      <input type="text" id="listSearchInput" placeholder="로케이션·SKU·상품명·사유 검색 (예: G05-19-03)"
+             oninput="setSearchQuery(this.value)"
+             onkeydown="if(event.key==='Enter') openSmartFromSearch()">
+      <button type="button" class="btn-mini-act" style="background:#0d9488;" onclick="openSmartFromSearch()">🔍 열기</button>
+      <button type="button" class="btn-mini-act" style="background:#2563eb;" onclick="openManualEmptyFromSearch()">➕ 빈자리</button>
+    </div>
+
+    <!-- 목록 선택/개수 바 -->
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:0 4px;">
-      <label style="font-size:13px; font-weight:700; display:flex; align-items:center; gap:6px;">
-        <input type="checkbox" id="chkAll" class="loc-chk" onchange="toggleAllChk(this.checked)"> 현재 목록 전체 선택
+      <label style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;">
+        <input type="checkbox" id="chkAll" class="loc-chk" onchange="toggleAllChk(this.checked)"> 표시 항목 선택
       </label>
-      <span id="listCountText" style="font-size:13px; font-weight:700; color:#374151;">표시 0건 / 3F 0건</span>
+      <span id="listCountText" style="font-size:12.5px; font-weight:700; color:#374151;">표시 0건 / 3F 0건</span>
     </div>
 
     <div id="locListContainer">불러오는 중...</div>
   </div>
 
-  <!-- ================= 탭 3: WMS 연동 재고조사 ================= -->
-  <div id="sec-audit" class="container section" style="padding-top:0;">
-
-    <!-- WMS 재고현황 연동 & 진행률 대시보드 -->
-    <div class="audit-summary-card">
-      <div class="audit-sum-top">
-        <div class="audit-sum-title" id="auditHeaderTitle">📦 3F WMS 재고조사 현황</div>
-        <label class="audit-upload-btn">
-          📤 WMS 엑셀 업로드
-          <input type="file" id="wmsExcelFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleWmsExcelUpload(event)">
-        </label>
-      </div>
-      <div id="auditUploadStatus" style="font-size:11px; color:#99f6e4; margin-bottom:6px; display:none;"></div>
-      <div class="audit-stats-grid">
-        <div class="audit-stat-box">
-          <div class="audit-stat-num" id="stAuditTotal">0</div>
-          <div class="audit-stat-lbl">전산 로케이션</div>
-        </div>
-        <div class="audit-stat-box">
-          <div class="audit-stat-num" id="stAuditDone" style="color:#5eead4;">0</div>
-          <div class="audit-stat-lbl">실사 완료</div>
-        </div>
-        <div class="audit-stat-box">
-          <div class="audit-stat-num" id="stAuditMatch" style="color:#4ade80;">0</div>
-          <div class="audit-stat-lbl">일치</div>
-        </div>
-        <div class="audit-stat-box">
-          <div class="audit-stat-num" id="stAuditDiff" style="color:#f87171;">0</div>
-          <div class="audit-stat-lbl">오차·추가</div>
-        </div>
-      </div>
-      <div class="audit-progress-track">
-        <div class="audit-progress-fill" id="auditProgressFill"></div>
-      </div>
-    </div>
-
-    <!-- 최근 30일 로케이션·SKU·파렛트 이동경위 역추적 버튼 -->
-    <button type="button" class="btn-history-hero" onclick="openHistoryModal('')">
-      <span>📜 물건 이동 · 변동 경위 추적 (최근 30일)</span>
-      <span style="font-size:11px; color:#5eead4;">로케이션 · SKU · 파렛트 →</span>
-    </button>
-
-    <!-- 로케이션 직접 조회 / 품목 검색 -->
-    <div class="card">
-      <div class="card-title">
-        <span>로케이션 코드 직접 조회 (스캔 또는 입력)</span>
-        <span style="color:#0d9488; font-weight:700;" id="auditSyncInfo">대기중</span>
-      </div>
-      <div class="row-flex">
-        <input type="text" id="auditManualLoc" placeholder="예: G05-19-03 또는 3F-G05-19-03" style="text-transform:uppercase;">
-        <button type="button" class="btn btn-audit" style="flex:0.35; padding:10px;" onclick="openAuditManual()">조회</button>
-      </div>
-    </div>
-
-    <!-- 재고조사 구역별 진행 패널 -->
-    <div class="zone-panel">
-      <div class="zone-panel-head">
-        <div class="zone-summary">
-          <span id="auditZoneTitle">📍 3F 조사 구역:</span>
-          <span id="auditZoneBadge" class="zone-summary-badge" style="background:#ccfbf1; color:#0f766e;">전체</span>
-        </div>
-        <div class="zone-head-actions">
-          <button type="button" id="btnAuditConfig2F" class="btn-xs" style="display:none; border-color:#7c3aed; color:#6d28d9;" onclick="promptConfigure2FZones()">⚙️ 2층 구역설정</button>
-          <button type="button" id="btnAuditResetZone" class="btn-xs" style="display:none;" onclick="clearAuditZone()">전체 보기</button>
-          <button type="button" id="btnToggleAuditZone" class="btn-xs active" onclick="toggleAuditZonePanel()">접기 ▲</button>
-        </div>
-      </div>
-
-      <div id="auditZoneBody" class="zone-body">
-        <div class="zone-range-tabs" id="auditZoneRangeTabs"></div>
-        <div class="zone-grid" id="auditZoneGrid"></div>
-      </div>
-    </div>
-
-    <!-- 실사 상태 필터 + 검색 -->
-    <div class="sub-filter-row">
-      <div class="status-seg" id="auditFilterSeg">
-        <button type="button" class="seg-btn active" data-af="ALL" onclick="setAuditFilter('ALL')">전체</button>
-        <button type="button" class="seg-btn" data-af="TODO" onclick="setAuditFilter('TODO')">미조사</button>
-        <button type="button" class="seg-btn" data-af="ALLOC" onclick="setAuditFilter('ALLOC')">할당</button>
-        <button type="button" class="seg-btn" data-af="DIFF" onclick="setAuditFilter('DIFF')">오차</button>
-        <button type="button" class="seg-btn" data-af="MATCH" onclick="setAuditFilter('MATCH')">일치</button>
-      </div>
-      <input type="text" id="auditSearchInput" class="search-input" placeholder="로케이션·SKU·상품명 검색" oninput="setAuditSearch(this.value)">
-    </div>
-
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:0 4px;">
-      <span style="font-size:12px; font-weight:700; color:#475569;">카드를 누르면 실사 수량 입력창이 열립니다</span>
-      <span id="auditListCount" style="font-size:12px; font-weight:800; color:#0f766e;">0건</span>
-    </div>
-
-    <div id="auditListContainer">WMS 재고현황을 불러오는 중...</div>
-  </div>
-
   <!-- 맨 위로 이동 플로팅 버튼 -->
   <button type="button" id="btnScrollTop" class="scroll-top-btn" onclick="scrollToTop()">▲ 맨위로</button>
 
-  <!-- 탭 2 (빈자리 현황) 하단 고정 액션 바 -->
-  <div id="bottomActionBar" class="bottom-action-bar">
+  <!-- 스마트 하단 고정 액션 바 (미선택: 빈자리복사·오차복사·엑셀 / 선택 시: 선택복사·선점·입고완료) -->
+  <div id="bottomActionBar" class="bottom-action-bar visible">
     <div class="bottom-action-inner">
       <div id="selStatusStrip" class="sel-status-strip">
-        <span id="selStatusText">항목 터치로 선택 (미선택 시 빈자리 전체 복사)</span>
+        <span id="selStatusText">카드 터치: 실사·이력 | 체크박스: 선점·입고·복사</span>
         <button type="button" class="btn-clear-sel" onclick="clearAllSelection()">선택 해제</button>
       </div>
-      <div id="bottomToolbar" class="bottom-toolbar">
-        <button type="button" id="btnCopySel" class="btn btn-primary" onclick="copySelected()">📋 선택 복사</button>
-        <button type="button" id="btnReserveSel" class="btn btn-amber needs-sel" onclick="batchUpdate('선점중')">🏷️ 선점</button>
-        <button type="button" id="btnDoneSel" class="btn btn-green needs-sel" onclick="batchUpdate('입고완료')">✅ 입고완료</button>
+      <!-- 기본 모드 -->
+      <div id="bottomToolbarDefault" class="bottom-toolbar">
+        <button type="button" class="btn btn-primary" onclick="copySelected()">📋 빈자리 복사</button>
+        <button type="button" class="btn btn-audit" onclick="copyAuditDiffs()">📋 오차 복사</button>
+        <button type="button" class="btn btn-green" onclick="downloadAuditExcel()">📥 엑셀</button>
         <button type="button" class="btn btn-dark" style="flex:0.34;" onclick="loadList()">🔄</button>
       </div>
-    </div>
-  </div>
-
-  <!-- 탭 3 (재고조사) 하단 고정 액션 바 -->
-  <div id="bottomAuditBar" class="bottom-action-bar">
-    <div class="bottom-action-inner">
-      <div class="sel-status-strip">
-        <span id="auditBottomHint">오차·추가 내역 복사 또는 엑셀(.xlsx) 파일 저장</span>
-      </div>
-      <div class="bottom-toolbar">
-        <button type="button" class="btn btn-audit" onclick="copyAuditDiffs()">📋 오차 복사</button>
-        <button type="button" class="btn btn-green" onclick="downloadAuditExcel()">📥 엑셀(.xlsx)</button>
-        <button type="button" class="btn btn-dark" style="flex:0.34;" onclick="loadAuditData(true)">🔄</button>
+      <!-- 선택 모드 -->
+      <div id="bottomToolbarSelected" class="bottom-toolbar has-sel" style="display:none;">
+        <button type="button" id="btnCopySel" class="btn btn-primary" onclick="copySelected()">📋 선택 복사</button>
+        <button type="button" id="btnReserveSel" class="btn btn-amber" onclick="batchUpdate('선점중')">🏷️ 선점</button>
+        <button type="button" id="btnDoneSel" class="btn btn-green" onclick="batchUpdate('입고완료')">✅ 입고완료</button>
+        <button type="button" class="btn btn-dark" style="flex:0.34;" onclick="loadList()">🔄</button>
       </div>
     </div>
   </div>
@@ -1141,10 +1237,13 @@
       </div>
       <input type="text" id="modalMemo" placeholder="추가 메모 (선택)" style="margin-bottom:14px;">
 
-      <div class="row-flex">
+      <div class="row-flex" style="margin-bottom:8px;">
         <button type="button" class="btn btn-outline" style="flex:0.45;" onclick="closeModal()">취소 / 재스캔</button>
         <button type="button" id="btnConfirmSubmit" class="btn btn-primary" onclick="submitConfirmedCode()">⚡ 즉시 등록</button>
       </div>
+      <button type="button" class="btn btn-outline" style="width:100%; padding:9px; font-size:12.5px; color:#0f766e; border-color:#99f6e4; background:#f0fdfa;" onclick="switchConfirmToAuditModal()">
+        🔍 이 자리 실사 · 30일 이동경위 창으로 열기
+      </button>
     </div>
   </div>
 
@@ -1370,7 +1469,9 @@
     const CAM_LABEL_KEY = 'wms_preferred_cam_label_v1';
     const FLOOR_STORAGE_KEY = 'wms_selected_floor_v2';
 
-    let activeTab = 'scan'; // 'scan' | 'list' | 'audit'
+    let isCameraDrawerOpen = false;
+    let scanMode = 'auto'; // 'auto' | 'empty' | 'audit'
+    let listRenderLimit = 120;
     let activeEngine = null;
     let nativeStream = null;
     let nativeTrack = null;
@@ -1614,7 +1715,7 @@
       FLOOR_CONFIG['2F'].defaultZones = parsed;
       try { localStorage.setItem(CUSTOM_2F_ZONES_KEY, JSON.stringify(parsed)); } catch (e) {}
       renderZonePanel();
-      if (activeTab === 'audit') renderAuditDashboard();
+      renderList();
       showToast(`✅ 2층 구역 ${parsed.length}개 설정 완료!`);
     }
 
@@ -1739,6 +1840,7 @@
       return rows;
     }
 
+
     async function preloadAuditCacheForFloor(floor) {
       const cached = await AuditCacheDB.load(floor);
       if (!cached || floor !== selectedFloor) return false;
@@ -1748,13 +1850,11 @@
         if (item && item.rowKey) auditResultsMap.set(String(item.rowKey), item);
       });
       buildAuditLookupIndexes();
-      renderList();
-      if (activeTab === 'audit') {
-        const dt = new Date(cached.savedAt || Date.now());
-        const hhmm = String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
-        document.getElementById('auditSyncInfo').textContent = `📱 폰 캐시 ${auditSysRows.length.toLocaleString()}건 (${hhmm})`;
-        renderAuditDashboard();
-      }
+      const dt = new Date(cached.savedAt || Date.now());
+      const hhmm = String(dt.getHours()).padStart(2, '0') + ':' + String(dt.getMinutes()).padStart(2, '0');
+      const syncEl = document.getElementById('auditSyncInfo');
+      if (syncEl) syncEl.textContent = `📱 폰 캐시 ${auditSysRows.length.toLocaleString()}건 (${hhmm})`;
+      rebuildMergedData();
       return true;
     }
 
@@ -1789,25 +1889,22 @@
       selectedZones.clear();
       zoneRange = 'ALL';
       searchQuery = '';
-      document.getElementById('listSearchInput').value = '';
-      document.getElementById('chkAll').checked = false;
-
-      auditSelectedZones.clear();
-      auditZoneRange = 'ALL';
-      auditSearchQuery = '';
-      document.getElementById('auditSearchInput').value = '';
+      listRenderLimit = 120;
+      const searchEl = document.getElementById('listSearchInput');
+      if (searchEl) searchEl.value = '';
+      const chkAllEl = document.getElementById('chkAll');
+      if (chkAllEl) chkAllEl.checked = false;
 
       syncFloorUI();
       serverData = [];
-      rebuildMergedData();
-      loadList();
-
       auditSysRows = [];
       auditSysByLocMap = new Map();
       auditResultsMap = new Map();
       auditLoadedFloor = '';
+      rebuildMergedData();
+
       preloadAuditCacheForFloor(floor).then(() => {
-        if (activeTab === 'audit') loadAuditData(false);
+        loadList();
       });
 
       showToast(`${FLOOR_CONFIG[floor].name} (${floor}) 화면으로 전환되었습니다.`);
@@ -1821,38 +1918,79 @@
         b.classList.toggle('active', b.dataset.floor === selectedFloor);
       });
 
-      const pill = document.getElementById('floorModePill');
-      if (activeTab === 'audit') {
-        pill.classList.add('audit-pill');
-        document.getElementById('pillFloorText').textContent = `${cfg.name} (${cfg.label}) 재고조사`;
-        document.getElementById('pillPrefixHint').innerHTML = `랙 스캔 시 <strong>${cfg.label}-</strong> 전산재고 자동 조회`;
-      } else {
-        pill.classList.remove('audit-pill');
-        document.getElementById('pillFloorText').textContent = `${cfg.name} (${cfg.label}) 빈자리 스캔`;
-        document.getElementById('pillPrefixHint').innerHTML = `층 없는 바코드 → <strong>${cfg.label}-</strong> 자동 부착`;
-      }
-
-      document.getElementById('manualPrefixNote').textContent = `${cfg.label}- 생략 시 자동 부착`;
-      const manualInput = document.getElementById('manualCode');
-      if (manualInput) manualInput.placeholder = `예: ${cfg.sample}`;
-
-      const auditManual = document.getElementById('auditManualLoc');
-      if (auditManual) auditManual.placeholder = `예: ${cfg.sample} 또는 ${cfg.label}-${cfg.sample}`;
+      const hintEl = document.getElementById('pillPrefixHint');
+      if (hintEl) hintEl.innerHTML = `층 생략 시 <strong>${cfg.label}-</strong> 자동 부착`;
 
       const titleEl = document.getElementById('zoneTitleLabel');
       if (titleEl) titleEl.textContent = `📍 ${cfg.label} 구역:`;
 
-      const auditTitleEl = document.getElementById('auditZoneTitle');
-      if (auditTitleEl) auditTitleEl.textContent = `📍 ${cfg.label} 조사 구역:`;
+      const headerTitle = document.getElementById('unifiedHeaderTitle');
+      if (headerTitle) headerTitle.textContent = `📦 ${cfg.label} 통합 현황`;
 
-      const auditHeaderTitle = document.getElementById('auditHeaderTitle');
-      if (auditHeaderTitle) auditHeaderTitle.textContent = `📦 ${cfg.label} WMS 재고조사 현황`;
+      const searchEl = document.getElementById('listSearchInput');
+      if (searchEl) searchEl.placeholder = `로케이션·SKU·상품명·사유 검색 (예: ${cfg.sample})`;
 
       const is2F = (selectedFloor === '2F');
       const btn2fList = document.getElementById('btnConfig2FZones');
       if (btn2fList) btn2fList.style.display = is2F ? 'inline-block' : 'none';
-      const btn2fAudit = document.getElementById('btnAuditConfig2F');
-      if (btn2fAudit) btn2fAudit.style.display = is2F ? 'inline-block' : 'none';
+
+      syncCameraHeaderBtn();
+    }
+
+    function syncCameraHeaderBtn() {
+      const hdrBtn = document.getElementById('btnHeaderCamToggle');
+      if (!hdrBtn) return;
+      if (isCameraDrawerOpen) {
+        hdrBtn.textContent = isScanning ? '⏹ 스캔 끄기' : '📷 서랍 닫기';
+        hdrBtn.classList.add('open');
+      } else {
+        hdrBtn.textContent = '📷 스캔 켜기';
+        hdrBtn.classList.remove('open');
+      }
+    }
+
+    async function toggleCameraDrawer() {
+      if (isCameraDrawerOpen) {
+        await closeCameraDrawer();
+      } else {
+        await openCameraDrawer();
+      }
+    }
+
+    async function openCameraDrawer() {
+      isCameraDrawerOpen = true;
+      const drawer = document.getElementById('cameraDrawer');
+      if (drawer) drawer.classList.add('open');
+      syncCameraHeaderBtn();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+      clearError();
+      initAudio();
+      if (!isScanning) {
+        await startCamera();
+      }
+      syncCameraHeaderBtn();
+    }
+
+    async function closeCameraDrawer() {
+      isCameraDrawerOpen = false;
+      const drawer = document.getElementById('cameraDrawer');
+      if (drawer) drawer.classList.remove('open');
+      if (isScanning && scanTargetMode !== 'physical') {
+        await stopCamera();
+      }
+      syncCameraHeaderBtn();
+    }
+
+    function setScanMode(mode) {
+      scanMode = mode;
+      document.querySelectorAll('#scanModeSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.sm === mode);
+      });
+      if (isScanning) {
+        if (mode === 'auto') updateHud('자동판별: 재고 있으면 실사, 비면 빈자리 등록');
+        else if (mode === 'empty') updateHud('빈자리등록 모드: 바코드 스캔 시 빈자리 등록창');
+        else updateHud('재고조사 모드: 바코드 스캔 시 전산재고 대조창');
+      }
     }
 
     function saveWorker() {
@@ -2012,11 +2150,7 @@
 
         if (!hasPending && !hasFailed && processedAny) {
           updateSyncBar(true);
-          if (touchedAudit && activeTab === 'audit') {
-            loadAuditData(true);
-          } else {
-            loadList();
-          }
+          loadList();
         } else {
           updateSyncBar(false);
           rebuildMergedData();
@@ -2047,8 +2181,51 @@
       }
     }
 
-    function rebuildMergedData() {
+
+    let auditStateByLocMap = new Map(); // loc -> { state: 'TODO'|'MATCH'|'DIFF'|'EXTRA', sysQty, actQty, worker, sysCount, extraCount, firstExtra }
+
+    function buildAuditStateByLoc() {
+      const groups = buildLocationGroups();
       const map = new Map();
+      let totalAuditLocs = 0;
+      let doneLocs = 0;
+      let matchLocs = 0;
+      let diffLocs = 0;
+
+      groups.forEach(g => {
+        totalAuditLocs++;
+        if (g.state !== 'TODO') doneLocs++;
+        if (g.state === 'MATCH') matchLocs++;
+        if (g.state === 'DIFF' || g.state === 'EXTRA') diffLocs++;
+
+        const totalSysQty = g.sysItems.reduce((acc, i) => acc + (Number(i.sysQty) || 0), 0);
+        const totalActQty = g.sysItems.reduce((acc, i) => acc + (i.auditResult ? (Number(i.auditResult.actualQty) || 0) : 0), 0)
+                          + g.extraItems.reduce((acc, i) => acc + (Number(i.actualQty) || 0), 0);
+        const first = g.sysItems[0];
+        const auditedWorker = (first && first.auditResult && first.auditResult.worker)
+          ? first.auditResult.worker
+          : ((g.extraItems[0] && g.extraItems[0].worker) ? g.extraItems[0].worker : '');
+
+        map.set(g.loc, {
+          state: g.state,
+          sysQty: totalSysQty,
+          actQty: totalActQty,
+          worker: auditedWorker,
+          sysCount: g.sysItems.length,
+          extraCount: g.extraItems.length,
+          firstExtra: g.extraItems[0] || null,
+          firstSys: first || null
+        });
+      });
+
+      auditStateByLocMap = map;
+      return { totalAuditLocs, doneLocs, matchLocs, diffLocs };
+    }
+
+    function rebuildMergedData() {
+      const auditStats = buildAuditStateByLoc();
+      const map = new Map();
+
       serverData.forEach(item => {
         const cloned = Object.assign({}, item);
         const parsed = parseCodeParts(cloned.code);
@@ -2111,7 +2288,7 @@
         }
       });
 
-      // 1) WMS 로케이션 마스터(selList.do)에서 내려온 빈자리 목록 반영
+      // 1) WMS 로케이션 마스터 빈자리 목록 반영
       const masterEmptyList = wmsMasterEmptyByFloor[selectedFloor] || [];
       if (masterEmptyList.length > 0) {
         masterEmptyList.forEach(rawLoc => {
@@ -2147,9 +2324,7 @@
         });
       }
 
-      // 2) 재고조사 전산재고 데이터(auditSysByLocMap)와 통합:
-      // - 전산재고에 현재고 > 0으로 잡힌 로케이션은 '재고있음'으로 표시
-      // - 기존에 빈자리로 있었는데 현재고 > 0이 된 로케이션은 '재고있음'으로 전환('선점중'/'할당' 제외)
+      // 2) 전산재고 데이터 통합
       if (auditSysByLocMap && auditSysByLocMap.size > 0) {
         const prefix = selectedFloor + '-';
         auditSysByLocMap.forEach((info, locKey) => {
@@ -2192,8 +2367,7 @@
         });
       }
 
-      // 3) WMS 재고이동 내역(1_alloc.ps1 / 할당내역 시트) 할당 로케이션 통합:
-      // - 출발로케이션(FR_LOC)을 '할당' 상태로 표시하고 상세사유·수량·도착로케이션을 연결
+      // 3) WMS 출고·이동 할당 통합
       if (wmsAllocByLocMap && wmsAllocByLocMap.size > 0) {
         const prefix = selectedFloor + '-';
         wmsAllocByLocMap.forEach((allocInfo, locKey) => {
@@ -2227,6 +2401,29 @@
           }
         });
       }
+
+      // 4) 전산외발견 등 실사결과만 존재하는 로케이션도 목록에 포함
+      auditStateByLocMap.forEach((aInfo, locKey) => {
+        if (!map.has(locKey)) {
+          const parsed = parseCodeParts(locKey, selectedFloor);
+          if (parsed.floor !== selectedFloor) return;
+          map.set(locKey, {
+            code: locKey,
+            floor: selectedFloor,
+            gLine: parsed.zone,
+            gLineNorm: normalizeZone(parsed.zone),
+            bay: parsed.bay,
+            level: parsed.level,
+            status: '빈자리',
+            worker: aInfo.worker || '실사기록',
+            memo: '',
+            sysQty: 0,
+            holdQty: 0,
+            timestamp: 0,
+            isPending: false
+          });
+        }
+      });
 
       const merged = Array.from(map.values());
       merged.sort((a, b) => {
@@ -2267,10 +2464,62 @@
       document.getElementById('cnt-1F').textContent = displayCounts['1F'];
       document.getElementById('cnt-2F').textContent = displayCounts['2F'];
       document.getElementById('cnt-3F').textContent = displayCounts['3F'];
-      document.getElementById('totalBadge').textContent = allData.length;
 
+      // 통합 대시보드 통계 갱신
+      let emptyCnt = 0, stockCnt = 0, allocCnt = 0;
+      allData.forEach(d => {
+        const st = getEffectiveListStatus(d);
+        if (st === '빈자리') emptyCnt++;
+        else if (st === '재고있음') stockCnt++;
+        else if (st === '할당') allocCnt++;
+      });
+
+      const elEmpty = document.getElementById('stUnifiedEmpty');
+      const elStock = document.getElementById('stUnifiedStock');
+      const elAlloc = document.getElementById('stUnifiedAlloc');
+      const elAudit = document.getElementById('stUnifiedAudit');
+      const elAuditSub = document.getElementById('stUnifiedAuditSub');
+      const elFill = document.getElementById('auditProgressFill');
+
+      if (elEmpty) elEmpty.textContent = emptyCnt.toLocaleString();
+      if (elStock) elStock.textContent = stockCnt.toLocaleString();
+      if (elAlloc) elAlloc.textContent = allocCnt.toLocaleString();
+      if (elAudit) elAudit.textContent = auditStats.doneLocs.toLocaleString();
+      if (elAuditSub) {
+        elAuditSub.textContent = auditStats.diffLocs > 0
+          ? `실사완료 (오차 ${auditStats.diffLocs})`
+          : `실사완료 / ${auditStats.totalAuditLocs.toLocaleString()}`;
+      }
+      if (elFill) {
+        const pct = auditStats.totalAuditLocs > 0
+          ? Math.min(100, Math.round((auditStats.doneLocs / auditStats.totalAuditLocs) * 100))
+          : 0;
+        elFill.style.width = `${pct}%`;
+      }
+
+      syncStatBoxHighlight();
       renderZonePanel();
       renderList();
+    }
+
+    function syncStatBoxHighlight() {
+      document.querySelectorAll('.audit-stat-box.clickable').forEach(b => {
+        const st = b.dataset.stat;
+        const isOn = (st === 'AUDIT')
+          ? (statusFilter === 'DIFF' || statusFilter === 'MATCH' || statusFilter === 'TODO')
+          : (statusFilter === st);
+        b.classList.toggle('active-stat', isOn);
+      });
+    }
+
+    function onAuditStatBoxClick() {
+      if (statusFilter === 'DIFF') setStatusFilter('MATCH');
+      else if (statusFilter === 'MATCH') setStatusFilter('TODO');
+      else if (statusFilter === 'TODO') setStatusFilter('ALL');
+      else {
+        const hasDiff = Array.from(auditStateByLocMap.values()).some(v => v.state === 'DIFF' || v.state === 'EXTRA');
+        setStatusFilter(hasDiff ? 'DIFF' : 'MATCH');
+      }
     }
 
     // ================= 후면 카메라 강제 고정 & 고화질 메인 렌즈 선택 =================
@@ -2501,12 +2750,14 @@
         updateHud('빨간 가로선에 바코드 1개를 맞추세요 (15~25cm 거리 권장)');
         btn.textContent = '⏹ 카메라 끄기';
         btn.className = 'btn btn-danger';
+        syncCameraHeaderBtn();
       } catch (err) {
         const msg = (err && err.message) ? err.message : String(err);
         showError('후면 카메라 실행 실패: ' + msg);
         updateHud('카메라 시작 실패 (위 안내 확인)');
         btn.textContent = '📷 카메라 켜기';
-        btn.className = activeTab === 'audit' ? 'btn btn-audit' : 'btn btn-primary';
+        btn.className = 'btn btn-primary';
+        syncCameraHeaderBtn();
       } finally {
         btn.disabled = false;
       }
@@ -3124,8 +3375,9 @@ function onFallbackScanSuccess(decodedText) {
 
       const btn = document.getElementById('btnCamToggle');
       btn.textContent = '📷 카메라 켜기';
-      btn.className = activeTab === 'audit' ? 'btn btn-audit' : 'btn btn-primary';
+      btn.className = 'btn btn-primary';
       updateHud('카메라 켜기를 눌러 스캔을 시작하세요');
+      syncCameraHeaderBtn();
     }
 
     async function cycleZoom() {
@@ -3207,6 +3459,7 @@ function onFallbackScanSuccess(decodedText) {
       document.getElementById('scanHud').textContent = text;
     }
 
+
     function handleValidScan(code) {
       if (scanTargetMode === 'physical') {
         if (isOcrWideMode) return;
@@ -3219,20 +3472,76 @@ function onFallbackScanSuccess(decodedText) {
       if (navigator.vibrate) navigator.vibrate(60);
       playBeep(1350, 0.08);
 
-      if (activeTab === 'audit') {
-        updateHud('로케이션 인식! 전산재고 대조 중...');
-        openAuditModalForCode(code);
-      } else {
-        updateHud('인식 완료! 확인 후 등록하세요');
-        openConfirmModal(code);
+      const attached = attachFloorIfMissing(code, selectedFloor);
+      const loc = attached.code;
+
+      if (scanMode === 'empty') {
+        updateHud('빈자리 등록 확인 창 열기...');
+        openConfirmModal(loc);
+        return;
       }
+      if (scanMode === 'audit') {
+        updateHud('로케이션 인식! 전산재고 대조 중...');
+        openAuditModalForCode(loc);
+        return;
+      }
+
+      // 자동판별 모드: 전산재고·할당·실사기록이 있으면 실사/상세 모달, 아니면 빈자리 등록 모달
+      const sysInfo = auditSysByLocMap.get(loc);
+      const hasStock = !!(sysInfo && (Number(sysInfo.totalQty) || 0) > 0);
+      const hasAlloc = wmsAllocByLocMap.has(loc);
+      const aInfo = auditStateByLocMap.get(loc);
+      const hasAudit = !!(aInfo && aInfo.state !== 'TODO');
+
+      if (hasStock || hasAlloc || hasAudit) {
+        updateHud('재고·할당 감지! 실사·상세 창 열기');
+        openAuditModalForCode(loc);
+      } else {
+        updateHud('빈 로케이션 감지! 등록 확인 창 열기');
+        openConfirmModal(loc);
+      }
+    }
+
+    function switchConfirmToAuditModal() {
+      const rawInput = document.getElementById('modalCodeInput').value.trim().toUpperCase();
+      const loc = attachFloorIfMissing(rawInput, selectedFloor).code;
+      document.getElementById('confirmModal').classList.remove('open');
+      if (loc) {
+        openAuditModalForCode(loc);
+      } else {
+        isModalOpen = false;
+      }
+    }
+
+    function openSmartFromSearch() {
+      const raw = String(document.getElementById('listSearchInput').value || '').trim().toUpperCase();
+      if (!raw) {
+        showToast('조회할 로케이션 코드를 입력해 주세요.');
+        return;
+      }
+      // 정확히 1건으로 좁혀졌고 로케이션 형식이 아니면 그 카드를 바로 열기
+      if (!LOCATION_REGEX.test(raw)) {
+        const filtered = getFilteredData();
+        if (filtered.length === 1) {
+          openAuditModalForCode(filtered[0].code);
+          return;
+        }
+      }
+      openAuditModalForCode(raw);
+    }
+
+    function openManualEmptyFromSearch() {
+      const raw = String(document.getElementById('listSearchInput').value || '').trim().toUpperCase();
+      if (!raw) {
+        showToast('빈자리로 등록할 로케이션 코드를 먼저 입력해 주세요.');
+        return;
+      }
+      openConfirmModal(raw);
     }
 
     // ================= 모달 1: 빈자리 등록 확인 모달 =================
     function openManualConfirm() {
-      const code = document.getElementById('manualCode').value.trim().toUpperCase();
-      if (!code) { showToast('로케이션 코드를 입력해 주세요.'); return; }
-      openConfirmModal(code);
+      openManualEmptyFromSearch();
     }
 
     function openConfirmModal(rawCode) {
@@ -3388,7 +3697,7 @@ function onFallbackScanSuccess(decodedText) {
       if (recentItems.length > 6) recentItems.pop();
       renderRecent();
 
-      document.getElementById('manualCode').value = '';
+      const sEl = document.getElementById('listSearchInput'); if (sEl && sEl.value.trim().toUpperCase() === rawInput) sEl.value = '';
       playBeep(1600, 0.06);
       showToast(`⚡ ${finalCode} (${targetFloor} 시트) 등록!`);
       closeModal();
@@ -3457,41 +3766,8 @@ function onFallbackScanSuccess(decodedText) {
       });
     }
 
-    // ================= 탭 전환 및 상/하단 바 제어 =================
-    function switchTab(tab) {
-      activeTab = tab;
-      const isScan = (tab === 'scan');
-      const isList = (tab === 'list');
-      const isAudit = (tab === 'audit');
 
-      document.getElementById('tabScanBtn').classList.toggle('active', isScan);
-      document.getElementById('tabListBtn').classList.toggle('active', isList);
-      document.getElementById('tabAuditBtn').classList.toggle('active', isAudit);
-
-      document.getElementById('sec-scan').classList.toggle('active', isScan);
-      document.getElementById('sec-list').classList.toggle('active', isList);
-      document.getElementById('sec-audit').classList.toggle('active', isAudit);
-
-      // 공통 카메라 뷰파인더는 '빈자리 스캔'과 '재고조사' 탭에서 표시
-      document.getElementById('sharedScannerHost').style.display = isList ? 'none' : 'block';
-
-      document.getElementById('bottomActionBar').classList.toggle('visible', isList);
-      document.getElementById('bottomAuditBar').classList.toggle('visible', isAudit);
-
-      syncFloorUI();
-      if (!isScanning) {
-        document.getElementById('btnCamToggle').className = isAudit ? 'btn btn-audit' : 'btn btn-primary';
-      }
-
-      updateScrollTopBtn();
-      if (isList) {
-        stopCamera();
-        loadList();
-      } else if (isAudit) {
-        loadAuditData(false);
-      }
-    }
-
+    // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
@@ -3499,16 +3775,22 @@ function onFallbackScanSuccess(decodedText) {
     function updateScrollTopBtn() {
       const btn = document.getElementById('btnScrollTop');
       if (!btn) return;
-      const show = (activeTab === 'list' || activeTab === 'audit') && window.scrollY > 240;
-      btn.classList.toggle('show', show);
+      btn.classList.toggle('show', window.scrollY > 240);
     }
     window.addEventListener('scroll', updateScrollTopBtn, { passive: true });
 
-    // ================= 탭 2: 빈자리 현황 =================
-    async function loadList() {
+    async function loadList(silent) {
       if (!GAS_API_URL) return;
       const reqFloor = selectedFloor;
+      const syncEl = document.getElementById('auditSyncInfo');
+      if (!silent && auditSysRows.length === 0 && syncEl) {
+        syncEl.textContent = '동기화 중...';
+      }
+
       try {
+        const prevDoneLocs = new Set();
+        auditResultsMap.forEach(v => { if (v && v.loc) prevDoneLocs.add(v.loc); });
+
         const [listRes, auditRes] = await Promise.all([
           fetch(`${GAS_API_URL}?action=list&floor=${encodeURIComponent(reqFloor)}&t=${Date.now()}`),
           fetch(`${GAS_API_URL}?action=auditData&floor=${encodeURIComponent(reqFloor)}&t=${Date.now()}`)
@@ -3517,19 +3799,25 @@ function onFallbackScanSuccess(decodedText) {
         const auditJson = await auditRes.json().catch(() => null);
         if (reqFloor !== selectedFloor) return;
 
+        const newlyCompletedLocs = new Set();
         if (auditJson && auditJson.success && Array.isArray(auditJson.sysRows)) {
+          if (Array.isArray(auditJson.masterEmpty)) {
+            wmsMasterEmptyByFloor[reqFloor] = auditJson.masterEmpty;
+          }
           auditSysRows = hydrateAuditSysRows(auditJson.sysRows, reqFloor);
           auditResultsMap = new Map();
           (auditJson.results || []).forEach(item => {
-            if (item && item.rowKey) auditResultsMap.set(String(item.rowKey), item);
+            if (item && item.rowKey) {
+              auditResultsMap.set(String(item.rowKey), item);
+              if (silent && item.loc && !prevDoneLocs.has(item.loc)) {
+                newlyCompletedLocs.add(item.loc);
+              }
+            }
           });
           buildAuditLookupIndexes();
           auditLoadedFloor = reqFloor;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || []);
-          if (activeTab === 'audit') {
-            document.getElementById('auditSyncInfo').textContent = `🟢 실시간 ${auditSysRows.length.toLocaleString()}건`;
-            renderAuditDashboard();
-          }
+          if (syncEl) syncEl.textContent = `🟢 실시간 전산 ${auditSysRows.length.toLocaleString()}건`;
         }
 
         if (Array.isArray(json.allocRows)) {
@@ -3541,12 +3829,26 @@ function onFallbackScanSuccess(decodedText) {
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
         serverFloorCounts = (json.success && json.counts) ? json.counts : null;
         rebuildMergedData();
+
+        if (silent && newlyCompletedLocs.size > 0) {
+          showToast(`🔄 동료 실사 내역 +${newlyCompletedLocs.size}칸 반영됨`);
+        }
       } catch (err) {
-        if (reqFloor === selectedFloor && allData.length === 0) {
-          document.getElementById('locListContainer').innerHTML =
-            `<div class="card" style="text-align:center; color:#dc2626;">목록을 불러오지 못했습니다.</div>`;
+        if (reqFloor === selectedFloor) {
+          if (auditSysRows.length > 0 && syncEl) {
+            syncEl.textContent = `📴 오프라인 캐시 (${auditSysRows.length.toLocaleString()}건)`;
+          } else if (allData.length === 0) {
+            if (syncEl) syncEl.textContent = '연결 실패';
+            document.getElementById('locListContainer').innerHTML =
+              `<div class="card" style="text-align:center; color:#dc2626;">목록을 불러오지 못했습니다. 네트워크를 확인한 뒤 새로고침을 눌러주세요.</div>`;
+          }
         }
       }
+    }
+
+    // 호환용 alias (엑셀 업로드 후 호출 등)
+    async function loadAuditData(forceRefresh) {
+      return loadList(false);
     }
 
     function toggleZonePanel() {
@@ -3563,6 +3865,7 @@ function onFallbackScanSuccess(decodedText) {
         const first = Array.from(selectedZones)[0];
         selectedZones = new Set([first]);
       }
+      listRenderLimit = 120;
       document.getElementById('chkAll').checked = false;
       renderZonePanel();
       renderList();
@@ -3580,6 +3883,7 @@ function onFallbackScanSuccess(decodedText) {
 
     function clearZoneFilter() {
       selectedZones.clear();
+      listRenderLimit = 120;
       document.getElementById('chkAll').checked = false;
       renderZonePanel();
       renderList();
@@ -3599,6 +3903,7 @@ function onFallbackScanSuccess(decodedText) {
           selectedZones = new Set([zoneCode]);
         }
       }
+      listRenderLimit = 120;
       document.getElementById('chkAll').checked = false;
       renderZonePanel();
       renderList();
@@ -3606,15 +3911,19 @@ function onFallbackScanSuccess(decodedText) {
 
     function setStatusFilter(st) {
       statusFilter = st;
-      document.querySelectorAll('.status-seg .seg-btn[data-st]').forEach(b => {
+      listRenderLimit = 120;
+      document.querySelectorAll('#unifiedFilterSeg .f-chip-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.st === st);
       });
+      syncStatBoxHighlight();
       document.getElementById('chkAll').checked = false;
+      renderZonePanel();
       renderList();
     }
 
     function setSearchQuery(val) {
       searchQuery = String(val || '').trim().toUpperCase();
+      listRenderLimit = 120;
       document.getElementById('chkAll').checked = false;
       renderList();
     }
@@ -3631,6 +3940,24 @@ function onFallbackScanSuccess(decodedText) {
       return '빈자리';
     }
 
+    function matchesUnifiedStatusFilter(item) {
+      if (statusFilter === 'ALL') return true;
+      const upperCode = String(item.code || '').toUpperCase();
+      if (statusFilter === 'TODO') {
+        const aInfo = auditStateByLocMap.get(upperCode);
+        return !!(aInfo && aInfo.state === 'TODO');
+      }
+      if (statusFilter === 'DIFF') {
+        const aInfo = auditStateByLocMap.get(upperCode);
+        return !!(aInfo && (aInfo.state === 'DIFF' || aInfo.state === 'EXTRA'));
+      }
+      if (statusFilter === 'MATCH') {
+        const aInfo = auditStateByLocMap.get(upperCode);
+        return !!(aInfo && aInfo.state === 'MATCH');
+      }
+      return getEffectiveListStatus(item) === statusFilter;
+    }
+
     function buildZoneCounts() {
       const counts = new Map();
       const cfg = FLOOR_CONFIG[selectedFloor];
@@ -3638,7 +3965,7 @@ function onFallbackScanSuccess(decodedText) {
         cfg.defaultZones.forEach(z => counts.set(z, 0));
       }
       allData.forEach(item => {
-        if (statusFilter !== 'ALL' && getEffectiveListStatus(item) !== statusFilter) return;
+        if (!matchesUnifiedStatusFilter(item)) return;
         const z = item.gLineNorm || normalizeZone(item.gLine);
         if (!z) return;
         counts.set(z, (counts.get(z) || 0) + 1);
@@ -3652,8 +3979,11 @@ function onFallbackScanSuccess(decodedText) {
       const summaryEl = document.getElementById('zoneSummaryBadge');
       const resetBtn = document.getElementById('btnResetZone');
 
+      let totalForFilter = 0;
+      counts.forEach(v => { totalForFilter += v; });
+
       if (selectedZones.size === 0) {
-        summaryEl.textContent = `전체 (${allData.length}건)`;
+        summaryEl.textContent = `전체 (${totalForFilter.toLocaleString()}건)`;
         resetBtn.style.display = 'none';
       } else {
         const sortedSel = Array.from(selectedZones).sort(compareZoneCodes);
@@ -3662,7 +3992,7 @@ function onFallbackScanSuccess(decodedText) {
           : `${sortedSel.slice(0, 2).join(', ')} 외 ${sortedSel.length - 2}개`;
         let sumCnt = 0;
         sortedSel.forEach(z => { sumCnt += (counts.get(z) || 0); });
-        summaryEl.textContent = `${label} (${sumCnt}건)`;
+        summaryEl.textContent = `${label} (${sumCnt.toLocaleString()}건)`;
         resetBtn.style.display = 'inline-block';
       }
 
@@ -3696,8 +4026,8 @@ function onFallbackScanSuccess(decodedText) {
       const grid = document.getElementById('zoneGrid');
       if (visibleZones.length === 0) {
         const emptyMsg = (selectedFloor === '2F' && allData.length === 0)
-          ? '2층 빈 로케이션을 스캔하면 구역 버튼이 자동으로 생성됩니다.'
-          : '해당 구간에 등록된 빈 자리가 없습니다.';
+          ? '2층 로케이션을 스캔하면 구역 버튼이 자동으로 생성됩니다.'
+          : '해당 구간에 조건에 맞는 로케이션이 없습니다.';
         grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:12px; font-size:12px; color:#6b7280;">${emptyMsg}</div>`;
         return;
       }
@@ -3707,7 +4037,7 @@ function onFallbackScanSuccess(decodedText) {
         const isSel = selectedZones.has(z);
         const zeroCls = (cnt === 0 && !isSel) ? ' zero' : '';
         const selCls = isSel ? ' selected' : '';
-        const safeZ = z.replace(/'/g, "\\'");
+        const safeZ = z.replace(/'/g, "\'");
         return `
           <button type="button" class="zone-btn${zeroCls}${selCls}" onclick="onZoneClick('${safeZ}')">
             <span class="z-name">${z}</span>
@@ -3723,20 +4053,27 @@ function onFallbackScanSuccess(decodedText) {
           const z = item.gLineNorm || normalizeZone(item.gLine);
           if (!selectedZones.has(z)) return false;
         }
-        if (statusFilter !== 'ALL') {
-          if (getEffectiveListStatus(item) !== statusFilter) return false;
-        }
+        if (!matchesUnifiedStatusFilter(item)) return false;
         if (searchQuery) {
           const upperCode = String(item.code || '').toUpperCase();
           const alloc = item.allocInfo || wmsAllocByLocMap.get(upperCode);
           const allocTxt = alloc ? `${alloc.reason || ''} ${alloc.skuId || ''} ${alloc.skuName || ''} ${alloc.toLoc || ''}` : '';
           const sysInfo = auditSysByLocMap.get(upperCode);
           const sysTxt = sysInfo ? `${sysInfo.firstSkuName || ''}` : '';
-          const hay = `${item.code} ${item.worker} ${item.memo} ${allocTxt} ${sysTxt}`.toUpperCase();
+          const aInfo = auditStateByLocMap.get(upperCode);
+          const auditTxt = aInfo
+            ? `${aInfo.firstSys ? aInfo.firstSys.skuId + ' ' + aInfo.firstSys.lot + ' ' + aInfo.firstSys.barcode : ''} ${aInfo.firstExtra ? aInfo.firstExtra.skuId + ' ' + aInfo.firstExtra.skuName : ''} ${aInfo.worker || ''}`
+            : '';
+          const hay = `${item.code} ${item.worker} ${item.memo} ${allocTxt} ${sysTxt} ${auditTxt}`.toUpperCase();
           if (!hay.includes(searchQuery)) return false;
         }
         return true;
       });
+    }
+
+    function loadMoreListItems() {
+      listRenderLimit += 120;
+      renderList();
     }
 
     function renderList() {
@@ -3744,14 +4081,7 @@ function onFallbackScanSuccess(decodedText) {
       const container = document.getElementById('locListContainer');
       const filtered = getFilteredData();
 
-      let emptyCnt = 0;
-      let allocCnt = 0;
-      allData.forEach(d => {
-        const st = getEffectiveListStatus(d);
-        if (st === '빈자리') emptyCnt++;
-        else if (st === '할당') allocCnt++;
-      });
-      document.getElementById('listCountText').textContent = `표시 ${filtered.length}건 (빈자리 ${emptyCnt} · 할당 ${allocCnt})`;
+      document.getElementById('listCountText').textContent = `표시 ${filtered.length.toLocaleString()}건 / ${selectedFloor} ${allData.length.toLocaleString()}건`;
 
       if (filtered.length === 0) {
         const msg = allData.length === 0
@@ -3762,7 +4092,10 @@ function onFallbackScanSuccess(decodedText) {
         return;
       }
 
-      container.innerHTML = filtered.map(item => {
+      const shown = filtered.slice(0, listRenderLimit);
+      const moreCount = filtered.length - shown.length;
+
+      let html = shown.map(item => {
         const upperCode = String(item.code || '').toUpperCase();
         const isRes = item.status === '선점중';
         const sysInfo = auditSysByLocMap.get(upperCode);
@@ -3774,14 +4107,29 @@ function onFallbackScanSuccess(decodedText) {
         const effectiveStatus = isRes ? '선점중' : (isAlloc ? '할당' : (hasSysStock ? '재고있음' : '빈자리'));
         const isEmptyLoc = effectiveStatus === '빈자리';
         const isChk = prevChecked.has(item.code);
+
+        const aInfo = auditStateByLocMap.get(upperCode);
+        let auditBadgeHtml = '';
+        let auditStateCls = '';
+        if (aInfo && aInfo.state === 'MATCH') {
+          auditBadgeHtml = '<span class="badge badge-ok">✓ 일치</span>';
+          auditStateCls = ' st-match';
+        } else if (aInfo && aInfo.state === 'DIFF') {
+          auditBadgeHtml = '<span class="badge badge-diff">⚠️ 오차</span>';
+          auditStateCls = ' st-diff';
+        } else if (aInfo && aInfo.state === 'EXTRA') {
+          auditBadgeHtml = '<span class="badge badge-extra">➕ 전산외</span>';
+          auditStateCls = ' st-extra';
+        }
+
         const pendingClass = item.isPending ? ' pending-item' : '';
         const checkedClass = isChk ? ' checked' : '';
         const cardStateCls = isRes ? 'reserved' : (isAlloc ? 'allocated' : '');
-        const borderStyle = (!isEmptyLoc && !isRes && !isAlloc) ? 'border-left-color:#0284c7;' : '';
+        const borderStyle = (!auditStateCls && !isEmptyLoc && !isRes && !isAlloc) ? 'border-left-color:#0284c7;' : '';
         const pendingBadge = item.isPending ? '<span class="badge badge-sync">저장중</span>' : '';
 
         const sysStockBadge = hasSysStock
-          ? `<span class="badge badge-stock">📦 재고 ${sysQty.toLocaleString()}EA</span>`
+          ? `<span class="badge badge-stock">📦 ${sysQty.toLocaleString()}EA</span>`
           : '';
 
         let allocDetailBadge = '';
@@ -3790,35 +4138,46 @@ function onFallbackScanSuccess(decodedText) {
           const toTxt = alloc.toLoc ? ` → ${escapeHtml(alloc.toLoc)}` : '';
           allocDetailBadge = `<span class="badge badge-alloc">🔒 할당${qtyTxt}${toTxt}</span>`;
         } else if (sysHoldQty > 0) {
-          allocDetailBadge = `<span class="badge badge-alloc">🔒 할당/비가용 ${sysHoldQty.toLocaleString()}EA</span>`;
+          allocDetailBadge = `<span class="badge badge-alloc">🔒 비가용 ${sysHoldQty.toLocaleString()}EA</span>`;
         }
 
         const statusBadgeCls = isRes ? 'badge-res' : (isAlloc ? 'badge-alloc' : (hasSysStock ? 'badge-stock' : 'badge-empty'));
         const statusLabel = isAlloc ? '🔒 할당' : effectiveStatus;
-        const safeCode = String(item.code || '').replace(/'/g, "\\'");
-        const jumpBtn = hasSysStock
-          ? `<button type="button" class="btn-xs" style="border-color:#0d9488; color:#0f766e; flex-shrink:0;" onclick="event.stopPropagation(); jumpToAuditLoc('${safeCode}')">🔍 대조</button>`
-          : '';
+        const safeCode = String(item.code || '').replace(/'/g, "\'");
 
         let descLine = '재고 없음 (빈 로케이션)';
         if (alloc) {
           const skuPart = alloc.skuId ? `[${escapeHtml(alloc.skuId)}] ${escapeHtml(alloc.skuName || '')}` : escapeHtml(alloc.skuName || '');
           const rsnPart = alloc.reason ? ` · <strong>${escapeHtml(alloc.reason)}</strong>` : '';
           descLine = `${skuPart}${rsnPart}`;
+        } else if (aInfo && aInfo.firstSys) {
+          const extraCnt = aInfo.sysCount > 1 ? ` 외 ${aInfo.sysCount - 1}` : '';
+          descLine = `[${escapeHtml(aInfo.firstSys.skuId)}] ${escapeHtml(aInfo.firstSys.skuName)}${extraCnt}`;
+        } else if (aInfo && aInfo.firstExtra) {
+          descLine = `[전산외] ${escapeHtml(aInfo.firstExtra.skuId || aInfo.firstExtra.skuName)}`;
         } else if (sysInfo && sysInfo.firstSkuName) {
           descLine = `${escapeHtml(sysInfo.firstSkuName)}${sysInfo.skuCount > 1 ? ' 외 ' + (sysInfo.skuCount - 1) : ''}`;
         } else if (item.skuSummary) {
           descLine = escapeHtml(item.skuSummary);
         }
 
+        let auditSubLine = '';
+        if (aInfo && aInfo.state !== 'TODO') {
+          const wTxt = aInfo.worker ? `👤 ${escapeHtml(aInfo.worker)} · ` : '';
+          auditSubLine = `<div class="loc-meta" style="color:#0f766e; font-weight:700;">${wTxt}전산 ${aInfo.sysQty.toLocaleString()} → 실사 ${aInfo.actQty.toLocaleString()} EA</div>`;
+        }
+
         const metaExtra = item.memo ? ` · <strong>${escapeHtml(item.memo)}</strong>` : (item.timestamp ? ` · ${timeAgo(item.timestamp)}` : '');
         return `
-          <div class="loc-item ${cardStateCls}${pendingClass}${checkedClass}" style="${borderStyle}" onclick="toggleCardSelect(this, event)">
-            <input type="checkbox" class="loc-chk item-chk" value="${item.code}" ${isChk ? 'checked' : ''} onchange="onItemChkChange(this)">
-            <div class="loc-info">
-              <div class="loc-code">
+          <div class="loc-item unified-card ${cardStateCls}${auditStateCls}${pendingClass}${checkedClass}" style="${borderStyle}">
+            <div class="chk-hit-area" onclick="toggleCardCheckbox(this, event)">
+              <input type="checkbox" class="loc-chk item-chk" value="${escapeHtml(item.code)}" ${isChk ? 'checked' : ''} onchange="onItemChkChange(this)">
+            </div>
+            <div class="card-body-area" onclick="openAuditModalForCode('${safeCode}')">
+              <div class="loc-code" style="font-size:15px;">
                 ${escapeHtml(item.code)}
                 <span class="badge ${statusBadgeCls}">${statusLabel}</span>
+                ${auditBadgeHtml}
                 ${allocDetailBadge}
                 ${sysStockBadge}
                 ${pendingBadge}
@@ -3826,25 +4185,27 @@ function onFallbackScanSuccess(decodedText) {
               <div class="loc-meta">
                 ${descLine}${metaExtra}
               </div>
+              ${auditSubLine}
             </div>
-            ${jumpBtn}
           </div>
         `;
       }).join('');
+
+      if (moreCount > 0) {
+        html += `<button type="button" class="btn-load-more" onclick="loadMoreListItems()">▼ 더 보기 (남은 ${moreCount.toLocaleString()}건 · 구역 선택 시 전체 즉시 표시)</button>`;
+      }
+
+      container.innerHTML = html;
       updateSelectionUI();
     }
 
-    function jumpToAuditLoc(locCode) {
-      switchTab('audit');
-      setTimeout(() => openAuditModalForCode(locCode), 80);
-    }
-
-    function toggleCardSelect(cardEl, evt) {
+    function toggleCardCheckbox(hitEl, evt) {
       if (evt && evt.target && evt.target.classList.contains('item-chk')) return;
-      const chk = cardEl.querySelector('.item-chk');
+      const chk = hitEl.querySelector('.item-chk');
       if (!chk) return;
       chk.checked = !chk.checked;
-      cardEl.classList.toggle('checked', chk.checked);
+      const cardEl = hitEl.closest('.loc-item');
+      if (cardEl) cardEl.classList.toggle('checked', chk.checked);
       updateSelectionUI();
     }
 
@@ -3883,20 +4244,22 @@ function onFallbackScanSuccess(decodedText) {
 
       const strip = document.getElementById('selStatusStrip');
       const statusTxt = document.getElementById('selStatusText');
-      const toolbar = document.getElementById('bottomToolbar');
+      const defBar = document.getElementById('bottomToolbarDefault');
+      const selBar = document.getElementById('bottomToolbarSelected');
       const copyBtn = document.getElementById('btnCopySel');
 
-      if (strip && statusTxt && toolbar && copyBtn) {
+      if (strip && statusTxt && defBar && selBar) {
         if (checkedCount > 0) {
           strip.classList.add('has-sel');
-          toolbar.classList.add('has-sel');
-          statusTxt.textContent = `✅ ${checkedCount}건 선택됨`;
-          copyBtn.textContent = `📋 선택 복사 (${checkedCount})`;
+          statusTxt.textContent = `✅ ${checkedCount}건 선택됨 (선점 · 입고완료 · 복사)`;
+          if (copyBtn) copyBtn.textContent = `📋 선택 복사 (${checkedCount})`;
+          defBar.style.display = 'none';
+          selBar.style.display = 'flex';
         } else {
           strip.classList.remove('has-sel');
-          toolbar.classList.remove('has-sel');
-          statusTxt.textContent = '항목 터치로 선택 (미선택 시 빈자리 전체 복사)';
-          copyBtn.textContent = '📋 선택 복사';
+          statusTxt.textContent = '카드 터치: 실사·이력 | 체크박스: 선점·입고·복사';
+          defBar.style.display = 'flex';
+          selBar.style.display = 'none';
         }
       }
     }
@@ -3907,9 +4270,10 @@ function onFallbackScanSuccess(decodedText) {
         const filtered = getFilteredData();
         codes = filtered.filter(d => getEffectiveListStatus(d) === '빈자리').map(d => d.code);
       }
-      if (codes.length === 0) { showToast('복사할 로케이션이 없습니다.'); return; }
+      if (codes.length === 0) { showToast('복사할 빈자리 로케이션이 없습니다.'); return; }
 
-      const text = codes.join('\n');
+      const text = codes.join('
+');
       copyToClipboard(text, `${codes.length}건 복사 완료! 엑셀에 붙여넣으세요.`);
     }
 
@@ -3935,7 +4299,7 @@ function onFallbackScanSuccess(decodedText) {
 
     function batchUpdate(newStatus) {
       const codes = getCheckedCodes();
-      if (codes.length === 0) { showToast('먼저 항목을 터치해 선택해 주세요.'); return; }
+      if (codes.length === 0) { showToast('먼저 왼쪽 체크박스로 항목을 선택해 주세요.'); return; }
       clearAllSelection();
       showToast(`⚡ ${codes.length}건 → [${newStatus}] 즉시 반영됨`);
       enqueueTask({
@@ -3946,7 +4310,24 @@ function onFallbackScanSuccess(decodedText) {
       });
     }
 
-    // ================= 탭 3: WMS 연동 재고조사 (오프라인 캐시 + 다중 작업자 실시간 동기화) =================
+    function quickStatusFromModal(loc, newStatus) {
+      const cleanLoc = String(loc || '').trim().toUpperCase();
+      if (!cleanLoc) return;
+      closeAuditModal();
+      if (newStatus === '빈자리등록') {
+        openConfirmModal(cleanLoc);
+        return;
+      }
+      showToast(`⚡ ${cleanLoc} → [${newStatus}] 반영 중...`);
+      enqueueTask({
+        id: 'qst_' + Date.now(),
+        status: 'pending',
+        createdAt: Date.now(),
+        payload: { action: 'updateStatus', codes: [cleanLoc], floor: selectedFloor, newStatus: newStatus }
+      });
+    }
+
+    // ================= 다중 작업자 실시간 자동 동기화 =================
     let multiWorkerSyncTimer = null;
 
     function startMultiWorkerAutoSync() {
@@ -3954,121 +4335,9 @@ function onFallbackScanSuccess(decodedText) {
       multiWorkerSyncTimer = setInterval(() => {
         if (isModalOpen || isQueueProcessing || syncQueue.length > 0) return;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-        if (activeTab === 'audit') {
-          silentSyncAuditProgress();
-        } else if (activeTab === 'list' && getCheckedCodes().length === 0) {
-          loadList();
-        }
+        if (getCheckedCodes().length > 0) return;
+        loadList(true);
       }, 25000);
-    }
-
-    async function silentSyncAuditProgress() {
-      if (!GAS_API_URL) return;
-      const reqFloor = selectedFloor;
-      try {
-        const res = await fetch(`${GAS_API_URL}?action=auditData&floor=${encodeURIComponent(reqFloor)}&t=${Date.now()}`);
-        const json = await res.json();
-        if (!json || !json.success || reqFloor !== selectedFloor) return;
-        if (isModalOpen || syncQueue.length > 0) return;
-
-        const prevDoneLocs = new Set();
-        auditResultsMap.forEach(v => { if (v && v.loc) prevDoneLocs.add(v.loc); });
-
-        const rawRows = Array.isArray(json.sysRows) ? json.sysRows : [];
-        const resRows = Array.isArray(json.results) ? json.results : [];
-
-        auditSysRows = hydrateAuditSysRows(rawRows, reqFloor);
-        auditResultsMap = new Map();
-        const newlyCompletedLocs = new Set();
-        resRows.forEach(item => {
-          if (item && item.rowKey) {
-            auditResultsMap.set(String(item.rowKey), item);
-            if (item.loc && !prevDoneLocs.has(item.loc)) {
-              newlyCompletedLocs.add(item.loc);
-            }
-          }
-        });
-
-        buildAuditLookupIndexes();
-        auditLoadedFloor = reqFloor;
-        AuditCacheDB.save(reqFloor, rawRows, resRows);
-        document.getElementById('auditSyncInfo').textContent = `🟢 실시간 ${auditSysRows.length.toLocaleString()}건`;
-        renderAuditDashboard();
-        renderList();
-
-        if (newlyCompletedLocs.size > 0) {
-          showToast(`🔄 동료 실사 내역 +${newlyCompletedLocs.size}칸 반영됨`);
-        }
-      } catch (e) {}
-    }
-
-    async function loadAuditData(forceRefresh) {
-      if (!GAS_API_URL) return;
-      const reqFloor = selectedFloor;
-
-      // 1단계: 폰 내장 IndexedDB 캐시가 있으면 0.03초 만에 즉시 표시 (와이파이 음영 구역 완벽 대응)
-      if (auditSysRows.length === 0) {
-        await preloadAuditCacheForFloor(reqFloor);
-      }
-
-      if (!forceRefresh && auditLoadedFloor === reqFloor && auditSysRows.length > 0) {
-        renderAuditDashboard();
-        return;
-      }
-
-      if (auditSysRows.length === 0) {
-        document.getElementById('auditSyncInfo').textContent = '불러오는 중...';
-      }
-
-      try {
-        const res = await fetch(`${GAS_API_URL}?action=auditData&floor=${encodeURIComponent(reqFloor)}&t=${Date.now()}`);
-        const json = await res.json();
-        if (reqFloor !== selectedFloor) return;
-
-        if (!json.success) {
-          if (auditSysRows.length === 0) {
-            document.getElementById('auditSyncInfo').textContent = '오류';
-            document.getElementById('auditListContainer').innerHTML =
-              `<div class="card" style="text-align:center; color:#dc2626;">${escapeHtml(json.message || '전산재고 불러오기 실패')}</div>`;
-          }
-          return;
-        }
-
-        const rawRows = Array.isArray(json.sysRows) ? json.sysRows : [];
-        const resRows = Array.isArray(json.results) ? json.results : [];
-        if (Array.isArray(json.masterEmpty)) {
-          wmsMasterEmptyByFloor[reqFloor] = json.masterEmpty;
-        }
-        if (Array.isArray(json.allocRows)) {
-          hydrateAllocRows(json.allocRows);
-        }
-
-        auditSysRows = hydrateAuditSysRows(rawRows, reqFloor);
-        auditResultsMap = new Map();
-        resRows.forEach(item => {
-          if (item && item.rowKey) {
-            auditResultsMap.set(String(item.rowKey), item);
-          }
-        });
-
-        buildAuditLookupIndexes();
-        auditLoadedFloor = reqFloor;
-        AuditCacheDB.save(reqFloor, rawRows, resRows);
-        document.getElementById('auditSyncInfo').textContent = `🟢 실시간 ${auditSysRows.length.toLocaleString()}건`;
-        renderAuditDashboard();
-        renderList();
-      } catch (err) {
-        if (reqFloor === selectedFloor) {
-          if (auditSysRows.length > 0) {
-            document.getElementById('auditSyncInfo').textContent = `📴 오프라인 캐시 (${auditSysRows.length.toLocaleString()}건)`;
-            renderAuditDashboard();
-          } else {
-            document.getElementById('auditSyncInfo').textContent = '연결 실패';
-            document.getElementById('auditListContainer').innerHTML =
-              `<div class="card" style="text-align:center; color:#dc2626;">오프라인 상태이며 저장된 전산재고 캐시가 없습니다. 와이파이 연결 후 다시 동기화해 주세요.</div>`;
-          }
-        }
-      }
     }
 
     // 브라우저에서 직접 WMS 엑셀(.xlsx) 업로드 -> Google Sheet '전산재고' 탭 일괄 반영
@@ -4310,260 +4579,8 @@ function onFallbackScanSuccess(decodedText) {
       return arr;
     }
 
-    function renderAuditDashboard() {
-      const groups = buildLocationGroups();
-      const totalLocs = groups.length;
-      let doneLocs = 0;
-      let matchLocs = 0;
-      let diffLocs = 0;
 
-      groups.forEach(g => {
-        if (g.state !== 'TODO') doneLocs++;
-        if (g.state === 'MATCH') matchLocs++;
-        if (g.state === 'DIFF' || g.state === 'EXTRA') diffLocs++;
-      });
-
-      document.getElementById('stAuditTotal').textContent = totalLocs.toLocaleString();
-      document.getElementById('stAuditDone').textContent = doneLocs.toLocaleString();
-      document.getElementById('stAuditMatch').textContent = matchLocs.toLocaleString();
-      document.getElementById('stAuditDiff').textContent = diffLocs.toLocaleString();
-
-      const pct = totalLocs > 0 ? Math.min(100, Math.round((doneLocs / totalLocs) * 100)) : 0;
-      document.getElementById('auditProgressFill').style.width = `${pct}%`;
-
-      renderAuditZonePanel(groups);
-      renderAuditList(groups);
-    }
-
-    function toggleAuditZonePanel() {
-      auditZonePanelOpen = !auditZonePanelOpen;
-      document.getElementById('auditZoneBody').classList.toggle('collapsed', !auditZonePanelOpen);
-      const btn = document.getElementById('btnToggleAuditZone');
-      btn.textContent = auditZonePanelOpen ? '접기 ▲' : '구역 선택 ▼';
-      btn.classList.toggle('active', auditZonePanelOpen);
-    }
-
-    function setAuditZoneRange(rk) {
-      auditZoneRange = rk;
-      renderAuditDashboard();
-    }
-
-    function clearAuditZone() {
-      auditSelectedZones.clear();
-      renderAuditDashboard();
-    }
-
-    function onAuditZoneClick(z) {
-      if (auditSelectedZones.size === 1 && auditSelectedZones.has(z)) {
-        auditSelectedZones.clear();
-      } else {
-        auditSelectedZones = new Set([z]);
-      }
-      renderAuditDashboard();
-    }
-
-    function setAuditFilter(af) {
-      auditFilter = af;
-      document.querySelectorAll('#auditFilterSeg .seg-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.af === af);
-      });
-      renderAuditDashboard();
-    }
-
-    function setAuditSearch(val) {
-      auditSearchQuery = String(val || '').trim().toUpperCase();
-      renderAuditDashboard();
-    }
-
-    function renderAuditZonePanel(groups) {
-      const cfg = FLOOR_CONFIG[selectedFloor];
-      const zoneStats = new Map();
-      if (cfg && Array.isArray(cfg.defaultZones)) {
-        cfg.defaultZones.forEach(z => zoneStats.set(z, { total: 0, done: 0 }));
-      }
-      groups.forEach(g => {
-        if (!g.zone) return;
-        if (!zoneStats.has(g.zone)) zoneStats.set(g.zone, { total: 0, done: 0 });
-        const st = zoneStats.get(g.zone);
-        st.total += 1;
-        if (g.state !== 'TODO') st.done += 1;
-      });
-      allData.forEach(item => {
-        const z = item.gLineNorm || normalizeZone(item.gLine);
-        if (z && !zoneStats.has(z)) zoneStats.set(z, { total: 0, done: 0 });
-      });
-
-      const badge = document.getElementById('auditZoneBadge');
-      const resetBtn = document.getElementById('btnAuditResetZone');
-      if (auditSelectedZones.size === 0) {
-        badge.textContent = `전체 (${groups.length}칸)`;
-        resetBtn.style.display = 'none';
-      } else {
-        const sel = Array.from(auditSelectedZones)[0];
-        const st = zoneStats.get(sel) || { total: 0, done: 0 };
-        badge.textContent = `${sel} (${st.done}/${st.total})`;
-        resetBtn.style.display = 'inline-block';
-      }
-
-      const rangeBar = document.getElementById('auditZoneRangeTabs');
-      const ranges = (cfg && cfg.ranges && cfg.ranges.length > 1) ? cfg.ranges : [];
-      if (ranges.length > 1) {
-        rangeBar.style.display = 'grid';
-        rangeBar.style.gridTemplateColumns = `repeat(${ranges.length}, 1fr)`;
-        if (!ranges.some(r => r.key === auditZoneRange)) auditZoneRange = 'ALL';
-        rangeBar.innerHTML = ranges.map(r =>
-          `<button type="button" class="range-tab ${r.key === auditZoneRange ? 'active' : ''}" onclick="setAuditZoneRange('${r.key}')">${r.label}</button>`
-        ).join('');
-      } else {
-        rangeBar.style.display = 'none';
-        auditZoneRange = 'ALL';
-      }
-
-      const activeRangeObj = ranges.find(r => r.key === auditZoneRange);
-      const keys = Array.from(zoneStats.keys()).sort(compareZoneCodes).filter(z => {
-        if (activeRangeObj && typeof activeRangeObj.test === 'function' && !activeRangeObj.test(z)) return false;
-        return true;
-      });
-
-      const grid = document.getElementById('auditZoneGrid');
-      if (keys.length === 0) {
-        grid.innerHTML = `<div style="grid-column:1/-1; text-align:center; padding:12px; font-size:12px; color:#6b7280;">표시할 구역이 없습니다.</div>`;
-        return;
-      }
-
-      grid.innerHTML = keys.map(z => {
-        const st = zoneStats.get(z) || { total: 0, done: 0 };
-        const isSel = auditSelectedZones.has(z);
-        const zeroCls = (st.total === 0 && !isSel) ? ' zero' : '';
-        const doneCls = (st.total > 0 && st.done >= st.total && !isSel) ? ' audit-done' : '';
-        const selCls = isSel ? ' audit-selected' : '';
-        const safeZ = z.replace(/'/g, "\\'");
-        return `
-          <button type="button" class="zone-btn${zeroCls}${doneCls}${selCls}" onclick="onAuditZoneClick('${safeZ}')">
-            <span class="z-name">${z}</span>
-            <span class="z-cnt">${st.done}/${st.total}</span>
-          </button>
-        `;
-      }).join('');
-    }
-
-    function renderAuditList(groups) {
-      const container = document.getElementById('auditListContainer');
-      const filtered = groups.filter(g => {
-        if (auditSelectedZones.size > 0 && !auditSelectedZones.has(g.zone)) return false;
-        if (auditFilter === 'TODO' && g.state !== 'TODO') return false;
-        if (auditFilter === 'ALLOC') {
-          const grpHold = g.sysItems.reduce((acc, i) => acc + Math.max(Number(i.holdQty) || 0, Number(i.unavailQty) || 0, Math.max(0, (Number(i.sysQty) || 0) - (Number(i.availQty) || 0))), 0);
-          if (grpHold <= 0 && !wmsAllocByLocMap.has(g.loc)) return false;
-        }
-        if (auditFilter === 'DIFF' && g.state !== 'DIFF' && g.state !== 'EXTRA') return false;
-        if (auditFilter === 'MATCH' && g.state !== 'MATCH') return false;
-        if (auditSearchQuery) {
-          const skuText = g.sysItems.map(i => `${i.skuId} ${i.skuName} ${i.lot} ${i.barcode}`).join(' ');
-          const extraText = g.extraItems.map(i => `${i.skuId} ${i.skuName}`).join(' ');
-          const hay = `${g.loc} ${skuText} ${extraText}`.toUpperCase();
-          if (!hay.includes(auditSearchQuery)) return false;
-        }
-        return true;
-      });
-
-      document.getElementById('auditListCount').textContent = `표시 ${filtered.length.toLocaleString()}건`;
-
-      if (groups.length === 0) {
-        container.innerHTML = `
-          <div class="card" style="text-align:center; padding:26px 14px; color:#475569; line-height:1.6;">
-            <strong>${FLOOR_CONFIG[selectedFloor].name}(${selectedFloor}) 전산재고 데이터가 없습니다.</strong><br>
-            <span style="font-size:12px; color:#6b7280;">상단 <b>📤 WMS 엑셀 업로드</b> 버튼으로 재고현황 엑셀을 올리거나,<br>위 스캐너로 현장 렉을 바로 스캔해 실사할 수 있습니다.</span>
-          </div>`;
-        return;
-      }
-
-      if (filtered.length === 0) {
-        container.innerHTML = `<div class="card" style="text-align:center; padding:26px; color:#6b7280;">선택한 구역·조건에 해당하는 로케이션이 없습니다.</div>`;
-        return;
-      }
-
-      // 모바일 렌더링 성능 보호: 한 번에 최대 120건씩 표시 (구역 선택 또는 검색 시 전체 표시)
-      const MAX_SHOW = 120;
-      const shown = filtered.slice(0, MAX_SHOW);
-      const moreCount = filtered.length - shown.length;
-
-      const emptyLocSet = new Set(allData.map(d => String(d.code || '').toUpperCase()));
-
-      let html = shown.map(g => {
-        let cardCls = 'audit-loc-card';
-        let badgeHtml = '<span class="badge" style="background:#e2e8f0; color:#475569;">미조사</span>';
-        if (g.state === 'MATCH') {
-          cardCls += ' st-match';
-          badgeHtml = '<span class="badge badge-ok">✓ 일치</span>';
-        } else if (g.state === 'DIFF') {
-          cardCls += ' st-diff';
-          badgeHtml = '<span class="badge badge-diff">⚠️ 오차</span>';
-        } else if (g.state === 'EXTRA') {
-          cardCls += ' st-extra';
-          badgeHtml = '<span class="badge badge-extra">➕ 전산외</span>';
-        }
-
-        const first = g.sysItems[0];
-        const totalSysQty = g.sysItems.reduce((acc, i) => acc + i.sysQty, 0);
-        const totalAvailQty = g.sysItems.reduce((acc, i) => acc + (Number(i.availQty) || 0), 0);
-        const totalUnavailQty = g.sysItems.reduce((acc, i) => acc + (Number(i.unavailQty) || 0), 0);
-        const allocGapQty = Math.max(0, totalSysQty - totalAvailQty);
-        const holdQty = Math.max(totalUnavailQty, allocGapQty);
-        const moveAlloc = wmsAllocByLocMap.get(g.loc);
-        const allocBadge = moveAlloc
-          ? `<span class="badge badge-alloc">🔒 할당 ${moveAlloc.qty.toLocaleString()}EA (${escapeHtml(moveAlloc.reason || moveAlloc.toLoc || '출고이동')})</span>`
-          : (holdQty > 0 ? `<span class="badge badge-alloc">🔒 할당/비가용 ${holdQty.toLocaleString()}EA</span>` : '');
-        const totalActQty = g.sysItems.reduce((acc, i) => acc + (i.auditResult ? i.auditResult.actualQty : 0), 0)
-                          + g.extraItems.reduce((acc, i) => acc + (Number(i.actualQty) || 0), 0);
-
-        const emptyCrossBadge = (emptyLocSet.has(g.loc) && totalSysQty > 0)
-          ? '<span class="badge badge-warn-empty">📋 빈자리등록됨</span>'
-          : '';
-
-        const auditedWorker = (first && first.auditResult && first.auditResult.worker)
-          ? first.auditResult.worker
-          : ((g.extraItems[0] && g.extraItems[0].worker) ? g.extraItems[0].worker : '');
-        const workerTag = (g.state !== 'TODO' && auditedWorker)
-          ? `<span style="font-size:11px; font-weight:700; color:#0f766e;">👤 ${escapeHtml(auditedWorker)}</span> `
-          : '';
-
-        let titleLine = '';
-        if (first) {
-          const extraLabel = g.sysItems.length > 1 ? ` 외 ${g.sysItems.length - 1}건` : '';
-          titleLine = `[${escapeHtml(first.skuId)}] ${escapeHtml(first.skuName)}${extraLabel}`;
-        } else if (g.extraItems[0]) {
-          titleLine = `[전산외] ${escapeHtml(g.extraItems[0].skuId || g.extraItems[0].skuName)}`;
-        }
-
-        const rightQty = g.state === 'TODO'
-          ? `전산 <strong>${totalSysQty.toLocaleString()}</strong> EA`
-          : `전산 ${totalSysQty.toLocaleString()} → 실사 <strong>${totalActQty.toLocaleString()}</strong> EA`;
-
-        const lotExp = first ? `LOT ${escapeHtml(first.lot || '-')} · 입수 ${first.packQty}` : '';
-        const safeLoc = g.loc.replace(/'/g, "\\'");
-
-        return `
-          <div class="${cardCls}" onclick="openAuditModalForCode('${safeLoc}')">
-            <div class="audit-loc-head">
-              <strong style="font-size:15px;">${escapeHtml(g.loc)} ${badgeHtml}${allocBadge}${emptyCrossBadge}</strong>
-              <span style="font-size:11px; color:#64748b;">${escapeHtml(lotExp)}</span>
-            </div>
-            <div class="audit-sku-line">${titleLine}</div>
-            <div class="audit-qty-line">
-              <span>${workerTag}${first && first.status !== '정상' ? `<span class="audit-warn-tag">${escapeHtml(first.status)}</span>` : ''}</span>
-              <span>${rightQty}</span>
-            </div>
-          </div>
-        `;
-      }).join('');
-
-      if (moreCount > 0) {
-        html += `<div class="card" style="text-align:center; font-size:12px; color:#475569;">상단에서 <b>구역(G01~G33)</b>을 선택하거나 검색하면 나머지 ${moreCount.toLocaleString()}건도 바로 볼 수 있습니다.</div>`;
-      }
-
-      container.innerHTML = html;
-    }
+    function renderAuditDashboard() { rebuildMergedData(); }
 
     function buildAuditLookupIndexes() {
       auditPalletIndex = new Map();
@@ -4616,9 +4633,7 @@ function onFallbackScanSuccess(decodedText) {
     }
 
     function openAuditManual() {
-      const raw = document.getElementById('auditManualLoc').value.trim().toUpperCase();
-      if (!raw) { showToast('조회할 로케이션 코드를 입력해 주세요.'); return; }
-      openAuditModalForCode(raw);
+      openSmartFromSearch();
     }
 
     let currentMultiLotGroups = []; // [{ gIdx, skuId, skuName, pack, sysTotal, indices: [...] }]
@@ -4691,6 +4706,11 @@ function onFallbackScanSuccess(decodedText) {
               </span>
             </div>
             <input type="hidden" id="auditAct_0" value="${initQty}">
+            <div class="empty-modal-quick-bar">
+              <button type="button" class="btn btn-primary" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '빈자리등록')">📋 빈자리 등록</button>
+              <button type="button" class="btn btn-amber" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '선점중')">🏷️ 선점</button>
+              <button type="button" class="btn btn-green" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '입고완료')">✅ 입고완료</button>
+            </div>
           </div>
         `;
       } else {
@@ -5832,6 +5852,9 @@ function onFallbackScanSuccess(decodedText) {
     function closeAuditModal() {
       stopPhysicalScan(false);
       document.getElementById('auditModal').classList.remove('open');
+      if (!isCameraDrawerOpen && isScanning) {
+        stopCamera();
+      }
       setTimeout(() => {
         isModalOpen = false;
         if (isScanning) updateHud('빨간 가로선에 바코드 1개를 맞추세요 (15~25cm 거리 권장)');
@@ -5962,10 +5985,9 @@ function onFallbackScanSuccess(decodedText) {
       const shouldAutoEmpty = (currentAuditModalRows.length > 0 && totalActAll === 0 && currentFoundItems.length === 0 && chkAutoEmpty && chkAutoEmpty.checked);
       const alreadyEmpty = allData.some(d => String(d.code || '').toUpperCase() === loc);
 
-      document.getElementById('auditManualLoc').value = '';
       playBeep(1600, 0.06);
       closeAuditModal();
-      renderAuditDashboard();
+      rebuildMergedData();
 
       enqueueTask({
         id: 'audit_' + nowTs + '_' + Math.random().toString(36).slice(2, 5),
@@ -6007,7 +6029,7 @@ function onFallbackScanSuccess(decodedText) {
       const rows = [];
       merged.forEach(it => {
         if (it.floor !== selectedFloor) return;
-        if (auditSelectedZones.size > 0 && !auditSelectedZones.has(it.zone)) return;
+        if (selectedZones.size > 0 && !selectedZones.has(it.zone)) return;
         if (it.judge !== '일치') {
           rows.push([
             it.loc,
@@ -6045,7 +6067,7 @@ function onFallbackScanSuccess(decodedText) {
 
       merged.forEach(it => {
         if (it.floor !== selectedFloor) return;
-        if (auditSelectedZones.size > 0 && !auditSelectedZones.has(it.zone)) return;
+        if (selectedZones.size > 0 && !selectedZones.has(it.zone)) return;
 
         const pack = Number(it.packQty) || 1;
         const diffQty = Number(it.diffQty) || 0;
@@ -6099,7 +6121,7 @@ function onFallbackScanSuccess(decodedText) {
 
       const now = new Date();
       const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
-      const zoneSuffix = auditSelectedZones.size === 1 ? `_${Array.from(auditSelectedZones)[0]}` : '';
+      const zoneSuffix = selectedZones.size === 1 ? `_${Array.from(selectedZones)[0]}` : '';
       const filename = `재고조사_결과_${selectedFloor}${zoneSuffix}_${stamp}.xlsx`;
 
       XLSX.writeFile(wb, filename);
