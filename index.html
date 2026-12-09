@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-10-v29-inbound-cloud-sync -->
+  <!-- Build: 2026-12-10-v30-pda-live-inbound -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1716,6 +1716,37 @@
     .ib-cloud-bar.warn { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
     .ib-cloud-bar.err { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
 
+    .ib-pda-bar-wrap {
+      margin: 5px 0 4px 0; padding: 6px 8px; border-radius: 8px;
+      background: #f0f9ff; border: 1px solid #bae6fd;
+    }
+    .ib-pda-bar-wrap.done { background: #ecfdf5; border-color: #6ee7b7; }
+    .ib-pda-bar-wrap.warn { background: #fef2f2; border-color: #fca5a5; }
+    .ib-pda-bar-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-size: 11.5px; font-weight: 800; color: #0369a1; margin-bottom: 4px;
+    }
+    .ib-pda-bar-wrap.done .ib-pda-bar-head { color: #047857; }
+    .ib-pda-bar-wrap.warn .ib-pda-bar-head { color: #b91c1c; }
+    .ib-pda-track {
+      height: 6px; background: #cbd5e1; border-radius: 99px; overflow: hidden;
+    }
+    .ib-pda-fill {
+      height: 100%; background: #0284c7; transition: width 0.25s ease;
+    }
+    .ib-pda-bar-wrap.done .ib-pda-fill { background: #16a34a; }
+    .ib-pda-bar-wrap.warn .ib-pda-fill { background: #dc2626; }
+
+    .ib-pda-detail-box {
+      border: 1.5px solid #38bdf8; border-radius: 11px; padding: 9px 10px;
+      background: #f0f9ff; margin-bottom: 10px;
+    }
+    .ib-pda-wrk-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      background: #fff; border: 1px solid #bae6fd; border-radius: 7px;
+      padding: 5px 8px; margin-top: 5px; font-size: 11.5px;
+    }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -2380,7 +2411,8 @@
       <div class="filter-scroll-wrap" id="ibFilterSeg" style="margin-bottom:7px;">
         <button type="button" class="f-chip-btn active" data-ibf="ALL" onclick="setInboundFilter('ALL')">전체</button>
         <button type="button" class="f-chip-btn" data-ibf="PENDING" onclick="setInboundFilter('PENDING')">미검수</button>
-        <button type="button" class="f-chip-btn f-empty" data-ibf="OK" onclick="setInboundFilter('OK')">✓ 정상</button>
+        <button type="button" class="f-chip-btn f-stock" data-ibf="PDA_ING" onclick="setInboundFilter('PDA_ING')">📱 PDA검수중</button>
+        <button type="button" class="f-chip-btn f-empty" data-ibf="OK" onclick="setInboundFilter('OK')">✓ 정상·완료</button>
         <button type="button" class="f-chip-btn f-diff" data-ibf="ISSUE" onclick="setInboundFilter('ISSUE')">⚠️ 이상·오류</button>
         <button type="button" class="f-chip-btn f-alloc" data-ibf="PARTIAL" onclick="setInboundFilter('PARTIAL')">🔸 잔량포함</button>
       </div>
@@ -2446,6 +2478,9 @@
 
       <!-- 기존 창고 전산재고 교차 확인 (입수 불일치 · 유통기한 역전 FEFO 경고) -->
       <div id="ibCrossCheckBox" class="ib-cross-box"></div>
+
+      <!-- 📱 PDA 실시간 검수 내역 (WMS 자동 연동) -->
+      <div id="ibPdaLiveBox" class="ib-pda-detail-box" style="display:none;"></div>
 
       <!-- 실시간 누적 집계 바 (완박스 vs 잔량박스 구분) -->
       <div class="ib-live-summary" id="ibItemLiveSummary">
@@ -10584,6 +10619,14 @@ function onFallbackScanSuccess(decodedText) {
           barcode: item.barcode || '',
           packQty: item.packQty || 1,
           asnQty: item.asnQty || 0,
+          pdaNormQty: item.pdaNormQty || 0,
+          pdaFaultQty: item.pdaFaultQty || 0,
+          pdaRemQty: item.pdaRemQty || 0,
+          pdaStat: item.pdaStat || '',
+          pdaStatNm: item.pdaStatNm || '',
+          pdaExp: item.pdaExp || '',
+          pdaLots: item.pdaLots || [],
+          pdaRows: item.pdaRows || [],
           pallets: item.pallets || [],
           issues: item.issues || [],
           damageBox: item.damageBox || 0,
@@ -10666,18 +10709,51 @@ function onFallbackScanSuccess(decodedText) {
         }
       });
 
+      const pdaNormQty = Math.max(0, Number(item.pdaNormQty) || 0);
+      const pdaFaultQty = Math.max(0, Number(item.pdaFaultQty) || 0);
+      const pdaTotal = pdaNormQty + pdaFaultQty;
+      const pdaRemQty = asnQty > 0 ? Math.max(0, asnQty - pdaTotal) : Math.max(0, Number(item.pdaRemQty) || 0);
+      const pdaPct = asnQty > 0 ? Math.min(100, Math.round((pdaTotal / asnQty) * 100)) : (pdaTotal > 0 ? 100 : 0);
+      const hasPda = pdaTotal > 0;
+      const pdaStatNm = String(item.pdaStatNm || item.pdaStat || '').trim();
+
+      if (lotSet.size === 0 && Array.isArray(item.pdaLots)) {
+        item.pdaLots.forEach(l => { if (l) lotSet.add(l); });
+      }
+      if (!minExp && item.pdaExp) minExp = item.pdaExp;
+      if (!minExp && item.defaultExp) minExp = item.defaultExp;
+
       const fullEa = fullBoxes * pack;
       const totalBoxes = fullBoxes + partialBoxes;
-      const diffQty = asnQty > 0 ? (totalEa - asnQty) : 0;
-      const hasCounted = pallets.length > 0 || totalEa > 0;
+      const hasAppCount = pallets.length > 0 || totalEa > 0;
+      const hasCounted = hasAppCount || hasPda;
+      const effectiveEa = hasAppCount ? totalEa : pdaNormQty;
+      const diffQty = asnQty > 0 ? (effectiveEa - asnQty) : 0;
       const manualIssues = (Array.isArray(item.issues) ? item.issues : []).filter(x => x && x !== '정상');
       const dmgEa = Math.max(0, Number(item.damageEa) || 0);
 
       let judge = '미검수';
       let isIssue = false;
+      let isPdaInProgress = false;
 
-      if (!hasCounted && manualIssues.length === 0 && dmgEa === 0) {
+      if (!hasAppCount && !hasPda && manualIssues.length === 0 && dmgEa === 0) {
         judge = '미검수';
+      } else if (!hasAppCount && hasPda) {
+        if (pdaFaultQty > 0) {
+          judge = `PDA불량 (${pdaFaultQty.toLocaleString()}EA)`;
+          isIssue = true;
+        } else if (manualIssues.length > 0 || dmgEa > 0) {
+          judge = manualIssues[0] || '파손/이상';
+          isIssue = true;
+        } else if (asnQty > 0 && pdaNormQty > asnQty) {
+          judge = `PDA과입 (+${(pdaNormQty - asnQty).toLocaleString()})`;
+          isIssue = true;
+        } else if (asnQty > 0 && pdaNormQty < asnQty) {
+          judge = `PDA검수중 (${pdaPct}%)`;
+          isPdaInProgress = true;
+        } else {
+          judge = '✓ PDA완료';
+        }
       } else if (asnQty === 0) {
         judge = manualIssues.includes('미등록 제품') ? '미등록' : (manualIssues.length > 0 || dmgEa > 0 ? manualIssues[0] || '파손' : '자율검수');
         isIssue = manualIssues.length > 0 || dmgEa > 0;
@@ -10701,7 +10777,9 @@ function onFallbackScanSuccess(decodedText) {
       return {
         pack, asnQty, palletCount: pallets.length,
         fullBoxes, fullEa, partialBoxes, partialEa,
-        totalBoxes, totalEa, diffQty, hasCounted,
+        totalBoxes, totalEa, effectiveEa, diffQty,
+        hasAppCount, hasPda, hasCounted, isPdaInProgress,
+        pdaNormQty, pdaFaultQty, pdaTotal, pdaRemQty, pdaPct, pdaStatNm,
         lots: Array.from(lotSet), minExp, judge, isIssue,
         manualIssues, dmgEa, boxSummaryText
       };
@@ -10819,7 +10897,8 @@ function onFallbackScanSuccess(decodedText) {
       const filtered = items.filter(it => {
         const m = computeInboundItemMetrics(it);
         if (ibFilter === 'PENDING') return !m.hasCounted;
-        if (ibFilter === 'OK') return m.hasCounted && !m.isIssue;
+        if (ibFilter === 'PDA_ING') return m.isPdaInProgress || (m.hasPda && m.pdaRemQty > 0);
+        if (ibFilter === 'OK') return m.hasCounted && !m.isIssue && !m.isPdaInProgress;
         if (ibFilter === 'ISSUE') return m.isIssue;
         if (ibFilter === 'PARTIAL') return m.partialBoxes > 0 || m.partialEa > 0;
         return true;
@@ -10870,13 +10949,24 @@ function onFallbackScanSuccess(decodedText) {
               입수 ${m.pack} · ${asnStr} · ${m.palletCount} PLT
               ${warnBadges.join('')}
             </div>
-            <div class="ib-box-pill-row">
-              <span class="ib-pill-full">완 ${m.fullBoxes}박스 (${m.fullEa.toLocaleString()}EA)</span>
-              ${(m.partialBoxes > 0 || m.partialEa > 0)
-                ? `<span class="ib-pill-partial">🔸 잔량 ${m.partialBoxes}박스 (${m.partialEa.toLocaleString()}EA)</span>`
-                : ''}
-              <span class="ib-pill-total">합계 ${m.totalEa.toLocaleString()} EA</span>
-            </div>
+            ${(m.hasPda || m.pdaStatNm) ? `
+              <div class="ib-pda-bar-wrap ${m.pdaFaultQty > 0 || (m.asnQty > 0 && m.pdaNormQty > m.asnQty) ? 'warn' : (m.asnQty > 0 && m.pdaNormQty >= m.asnQty ? 'done' : '')}">
+                <div class="ib-pda-bar-head">
+                  <span>📱 PDA 검수: ${m.pdaNormQty.toLocaleString()} / ${m.asnQty.toLocaleString()} EA (${m.pdaPct}%)${m.pdaFaultQty > 0 ? ` · 불량 ${m.pdaFaultQty.toLocaleString()}` : ''}</span>
+                  <span>${m.pdaRemQty > 0 ? `잔여 ${m.pdaRemQty.toLocaleString()}` : (m.pdaStatNm || '완료')}</span>
+                </div>
+                <div class="ib-pda-track"><div class="ib-pda-fill" style="width:${m.pdaPct}%;"></div></div>
+              </div>
+            ` : ''}
+            ${m.hasAppCount ? `
+              <div class="ib-box-pill-row">
+                <span class="ib-pill-full">완 ${m.fullBoxes}박스 (${m.fullEa.toLocaleString()}EA)</span>
+                ${(m.partialBoxes > 0 || m.partialEa > 0)
+                  ? `<span class="ib-pill-partial">🔸 잔량 ${m.partialBoxes}박스 (${m.partialEa.toLocaleString()}EA)</span>`
+                  : ''}
+                <span class="ib-pill-total">앱 합계 ${m.totalEa.toLocaleString()} EA</span>
+              </div>
+            ` : ''}
             <div style="font-size:11px; color:#475569;">
               ${lotStr}${expStr}${photoStr}${it.worker ? ` · 👤 ${escapeHtml(it.worker)}` : ''}${it.procStatus && it.procStatus !== '검수완료' ? ` · <b>[${escapeHtml(it.procStatus)}]</b>` : ''}
             </div>
@@ -11453,6 +11543,7 @@ function onFallbackScanSuccess(decodedText) {
       document.getElementById('ibPltExp').value = prefillExp || (lastPlt && lastPlt.expDate) || item.defaultExp || '';
 
       syncIbIssueChipsUI();
+      renderIbPdaLiveBox(item);
       renderIbPalletList();
       renderIbPhotosGrid();
       refreshInboundItemLiveUI();
@@ -11692,7 +11783,8 @@ function onFallbackScanSuccess(decodedText) {
       const skuId = String(document.getElementById('ibEditSkuId').value || '').trim().toUpperCase();
       const pack = Math.max(1, Number(document.getElementById('ibEditPack').value) || 1);
       const curExp = formatIbDateAuto(document.getElementById('ibPltExp').value);
-      let earliestExp = curExp;
+      const curSessItem = (getActiveInboundSession().items || []).find(x => x.id === ibEditingItemId);
+      let earliestExp = curExp || (curSessItem && (curSessItem.pdaExp || curSessItem.defaultExp)) || '';
       ibEditPallets.forEach(p => {
         if (p.expDate && (!earliestExp || p.expDate < earliestExp)) earliestExp = p.expDate;
       });
@@ -11717,11 +11809,87 @@ function onFallbackScanSuccess(decodedText) {
       renderInboundPutawaySection(skuId, cross.rows || []);
     }
 
+    function renderIbPdaLiveBox(item) {
+      const box = document.getElementById('ibPdaLiveBox');
+      if (!box) return;
+      const pdaNorm = Math.max(0, Number(item && item.pdaNormQty) || 0);
+      const pdaFault = Math.max(0, Number(item && item.pdaFaultQty) || 0);
+      const pdaRows = Array.isArray(item && item.pdaRows) ? item.pdaRows : [];
+      const statNm = String((item && item.pdaStatNm) || '').trim();
+      if (pdaNorm === 0 && pdaFault === 0 && pdaRows.length === 0) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      const asn = Math.max(0, Number(item.asnQty) || 0);
+      const rem = asn > 0 ? Math.max(0, asn - pdaNorm - pdaFault) : Math.max(0, Number(item.pdaRemQty) || 0);
+      const pct = asn > 0 ? Math.min(100, Math.round(((pdaNorm + pdaFault) / asn) * 100)) : 100;
+      const lotsTxt = (Array.isArray(item.pdaLots) && item.pdaLots.length > 0) ? item.pdaLots.join(', ') : (item.defaultLot || '-');
+
+      const rowsHtml = pdaRows.map((r, idx) => `
+        <div class="ib-pda-wrk-row">
+          <div>
+            <strong>#${r.wrkSeq || (idx + 1)}</strong> · 정상 <b style="color:#0369a1;">${(Number(r.normQty) || 0).toLocaleString()}EA</b>${(Number(r.faultQty) || 0) > 0 ? ` · <b style="color:#dc2626;">불량 ${Number(r.faultQty).toLocaleString()}EA</b>` : ''}
+            <div style="font-size:10.5px; color:#475569;">제조LOT: <b>${escapeHtml(r.mfgLot || '-')}</b> · EXP: <b>${escapeHtml(r.expDate || '-')}</b>${r.sysLot ? ` · 입고LOT ${escapeHtml(r.sysLot)}` : ''}</div>
+          </div>
+          <span class="badge ${r.stat === '40' ? 'badge-ok' : 'badge-stock'}" style="margin-left:0;">${escapeHtml(r.statNm || r.stat || '')}</span>
+        </div>
+      `).join('');
+
+      box.style.display = 'block';
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; flex-wrap:wrap;">
+          <span style="font-size:12px; font-weight:900; color:#0369a1;">📱 WMS PDA 실시간 검수 (${pct}% · ${escapeHtml(statNm || '연동됨')})</span>
+          <button type="button" class="btn-xs" style="background:#0284c7; color:#fff; border-color:#0284c7;" onclick="applyPdaQtyToPalletForm()">⚡ 완박스/잔량 자동채우기</button>
+        </div>
+        <div style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">
+          정상 <span style="color:#16a34a;">${pdaNorm.toLocaleString()} EA</span> · 불량 <span style="color:#dc2626;">${pdaFault.toLocaleString()} EA</span> · 잔여 <span style="color:#ea580c;">${rem.toLocaleString()} EA</span>
+          <div style="font-size:11px; color:#475569; margin-top:2px;">대표 제조LOT: <b>${escapeHtml(lotsTxt)}</b> · 유통기한: <b>${escapeHtml(item.pdaExp || item.defaultExp || '-')}</b></div>
+        </div>
+        <div class="ib-pda-track" style="margin-bottom:4px;"><div class="ib-pda-fill" style="width:${pct}%;"></div></div>
+        ${rowsHtml}
+      `;
+    }
+
+    function applyPdaQtyToPalletForm() {
+      const sess = getActiveInboundSession();
+      const item = (sess.items || []).find(x => x.id === ibEditingItemId);
+      if (!item) return;
+      const pdaNorm = Math.max(0, Number(item.pdaNormQty) || 0);
+      if (pdaNorm <= 0) {
+        showToast('불러올 PDA 정상 검수수량이 없습니다.');
+        return;
+      }
+      const pack = Math.max(1, Number(document.getElementById('ibEditPack').value) || 1);
+      const fullB = Math.floor(pdaNorm / pack);
+      const remEa = pdaNorm % pack;
+
+      document.getElementById('ibPltLayers').value = '';
+      document.getElementById('ibPltTiers').value = '';
+      document.getElementById('ibPltTopFull').value = 0;
+      document.getElementById('ibPltFullBoxes').value = fullB;
+      document.getElementById('ibPltPartialBoxes').value = remEa > 0 ? 1 : 0;
+      document.getElementById('ibPltPartialEa').value = remEa;
+      document.getElementById('ibPltPartialNote').value = remEa > 0 ? `PDA잔량 ${remEa}EA` : '';
+      const firstLot = (Array.isArray(item.pdaLots) && item.pdaLots[0]) || item.defaultLot || '';
+      if (firstLot) document.getElementById('ibPltLot').value = firstLot;
+      if (item.pdaExp || item.defaultExp) document.getElementById('ibPltExp').value = item.pdaExp || item.defaultExp;
+      updateIbPalletPreview();
+      showToast(remEa > 0
+        ? `⚡ PDA ${pdaNorm.toLocaleString()}EA → 완 ${fullB}박스 + 🔸 잔량 1박스(${remEa}EA) 세팅!`
+        : `⚡ PDA ${pdaNorm.toLocaleString()}EA → 완 ${fullB}박스 세팅!`);
+    }
+
     function refreshInboundItemLiveUI() {
+      const liveSessItem = (getActiveInboundSession().items || []).find(x => x.id === ibEditingItemId) || {};
       const tempItem = {
         skuId: String(document.getElementById('ibEditSkuId').value || '').trim().toUpperCase(),
         packQty: Math.max(1, Number(document.getElementById('ibEditPack').value) || 1),
         asnQty: Math.max(0, Number(document.getElementById('ibEditAsnQty').value) || 0),
+        pdaNormQty: Number(liveSessItem.pdaNormQty) || 0,
+        pdaFaultQty: Number(liveSessItem.pdaFaultQty) || 0,
+        pdaRemQty: Number(liveSessItem.pdaRemQty) || 0,
+        pdaStatNm: liveSessItem.pdaStatNm || '',
         pallets: ibEditPallets,
         issues: Array.from(ibEditIssues),
         damageEa: Math.max(0, Number(document.getElementById('ibEditDmgEa').value) || 0)
@@ -11747,7 +11915,9 @@ function onFallbackScanSuccess(decodedText) {
           diffEl.textContent = `${m.diffQty.toLocaleString()} 부족`;
           diffEl.style.color = '#f87171';
         }
-        diffLbl.textContent = `실입고 ${m.totalEa.toLocaleString()} / ASN ${m.asnQty.toLocaleString()}`;
+        diffLbl.textContent = m.hasAppCount
+          ? `앱 ${m.totalEa.toLocaleString()} / ASN ${m.asnQty.toLocaleString()}`
+          : `PDA ${m.pdaNormQty.toLocaleString()} / ASN ${m.asnQty.toLocaleString()}`;
       } else {
         diffEl.textContent = `${m.totalEa.toLocaleString()} EA`;
         diffEl.style.color = '#38bdf8';
@@ -12229,6 +12399,10 @@ function onFallbackScanSuccess(decodedText) {
           '유통기한': m.minExp || '',
           '박스입수': m.pack,
           'ASN등록수량(EA)': m.asnQty,
+          'PDA정상(EA)': m.pdaNormQty,
+          'PDA불량(EA)': m.pdaFaultQty,
+          'PDA잔여(EA)': m.pdaRemQty,
+          'WMS상태': m.pdaStatNm || '',
           '완박스(수)': m.fullBoxes,
           '완박스수량(EA)': m.fullEa,
           '잔량박스(수)': m.partialBoxes,
