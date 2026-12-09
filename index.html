@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-09-v24-unattended-stability-light-sync -->
+  <!-- Build: 2026-12-09-v25-stage2-field-accelerator -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1054,6 +1054,93 @@
       border-left-color: #dc2626; background: #fff1f2;
     }
 
+    /* ================= v25 2단계 현장 가속 (합적추천 · 적치추천 · 연속실사 · 카톡보고) ================= */
+    .summary-tools-row {
+      display: flex; gap: 6px; margin-top: 8px;
+    }
+    .sum-tool-btn {
+      flex: 1; padding: 7px 8px; border-radius: 8px;
+      border: 1px solid rgba(255,255,255,0.18);
+      background: rgba(255,255,255,0.10); color: #f8fafc;
+      font-size: 11.5px; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      white-space: nowrap; transition: 0.12s;
+    }
+    .sum-tool-btn:active { background: rgba(255,255,255,0.22); }
+    .sum-tool-btn.t-consol {
+      background: rgba(124, 58, 237, 0.34); border-color: rgba(196, 181, 253, 0.45); color: #ede9fe;
+    }
+    .sum-tool-btn.t-report {
+      background: rgba(13, 148, 136, 0.34); border-color: rgba(94, 234, 212, 0.45); color: #ccfbf1;
+    }
+
+    /* 적치 빈자리 추천 박스 (모달 4 내부) */
+    .putaway-rec-box {
+      background: #f0fdf4; border: 1.5px solid #86efac; border-radius: 10px;
+      padding: 9px 10px; margin-bottom: 9px;
+    }
+    .putaway-rec-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 12px; font-weight: 900; color: #166534; margin-bottom: 6px;
+    }
+    .putaway-rec-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      background: #fff; border: 1px solid #bbf7d0; border-radius: 8px;
+      padding: 7px 9px; margin-bottom: 5px;
+    }
+    .putaway-rec-row:last-child { margin-bottom: 0; }
+    .putaway-rec-code { font-size: 13.5px; font-weight: 900; color: #0f172a; }
+    .putaway-rec-sub { font-size: 11px; color: #475569; margin-top: 1px; }
+    .putaway-rec-btns { display: flex; gap: 4px; flex-shrink: 0; }
+    .btn-rec-mini {
+      padding: 5px 8px; border: none; border-radius: 6px;
+      font-size: 11.5px; font-weight: 800; cursor: pointer; white-space: nowrap;
+    }
+    .btn-rec-res { background: #fef3c7; color: #92400e; border: 1px solid #fcd34d; }
+    .btn-rec-copy { background: #e0f2fe; color: #0369a1; border: 1px solid #bae6fd; }
+
+    /* 합적 추천 카드 (모달 5 내부) */
+    .consol-card {
+      background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #7c3aed;
+      border-radius: 10px; padding: 10px 11px; margin-bottom: 8px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .consol-card.same-lot { border-left-color: #16a34a; background: #f8fff9; }
+    .consol-head {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 6px;
+      margin-bottom: 4px;
+    }
+    .consol-sku { font-size: 13px; font-weight: 900; color: #0f172a; line-height: 1.3; }
+    .consol-save-badge {
+      display: inline-block; padding: 2px 7px; border-radius: 10px;
+      font-size: 11px; font-weight: 900; background: #dcfce7; color: #166534;
+      white-space: nowrap; flex-shrink: 0;
+    }
+    .consol-racks {
+      display: flex; flex-wrap: wrap; gap: 4px; margin: 6px 0;
+    }
+    .consol-rack-chip {
+      font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 6px;
+      background: #f1f5f9; color: #1e293b; border: 1px solid #cbd5e1;
+    }
+    .consol-actions {
+      display: flex; gap: 6px; margin-top: 6px;
+    }
+    .consol-actions .btn-xs { flex: 1; text-align: center; padding: 6px 8px; }
+
+    /* 실사 모달 내 연속 저장 & 카톡 보고 버튼 */
+    .btn-next-save {
+      background: linear-gradient(135deg, #0d9488 0%, #2563eb 100%);
+      color: #fff;
+    }
+    .btn-kakao-copy {
+      width: 100%; margin-bottom: 8px; padding: 9px 10px;
+      border: 1.5px solid #facc15; border-radius: 9px;
+      background: #fefce8; color: #854d0e;
+      font-size: 12.5px; font-weight: 900; cursor: pointer;
+    }
+    .btn-kakao-copy:active { background: #fef08a; }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -1177,6 +1264,14 @@
       </div>
       <div class="audit-progress-track">
         <div class="audit-progress-fill" id="auditProgressFill"></div>
+      </div>
+      <div class="summary-tools-row">
+        <button type="button" class="sum-tool-btn t-consol" onclick="openConsolidationModal()">
+          🧩 합적 추천 <span id="stConsolCount" style="opacity:0.85;"></span>
+        </button>
+        <button type="button" class="sum-tool-btn t-report" onclick="copyAuditProgressReport()">
+          📊 실사 마감 요약 복사
+        </button>
       </div>
     </div>
 
@@ -1437,9 +1532,13 @@
       </div>
       <input type="text" id="auditModalMemo" placeholder="특이사항 메모 (선택)" style="margin-bottom:12px;">
 
-      <div class="row-flex">
-        <button type="button" class="btn btn-outline" style="flex:0.42;" onclick="closeAuditModal()">닫기</button>
-        <button type="button" class="btn btn-audit" onclick="submitAuditResult()">⚡ 실사 저장</button>
+      <button type="button" class="btn-kakao-copy" onclick="copyCurrentAuditKakaoReport()">
+        💬 오차·현황 카톡 보고 문구 복사
+      </button>
+      <div class="row-flex" style="gap:6px;">
+        <button type="button" class="btn btn-outline" style="flex:0.32; padding:12px 4px;" onclick="closeAuditModal()">닫기</button>
+        <button type="button" class="btn btn-audit" style="flex:0.48; padding:12px 6px;" onclick="submitAuditResult(false)">⚡ 저장</button>
+        <button type="button" id="btnAuditSaveNext" class="btn btn-next-save" style="flex:0.78; padding:12px 6px; font-size:13px;" onclick="submitAuditResult(true)">⚡ 저장 + 다음 ▶</button>
       </div>
     </div>
   </div>
@@ -1537,7 +1636,42 @@
         <button type="button" class="btn-xs" style="border-color:#2563eb; color:#1d4ed8;" onclick="filterMainByCurrentSku()">🔎 목록필터</button>
       </div>
 
-      <div id="skuLocsList" style="max-height:50vh; overflow-y:auto;"></div>
+      <!-- 입고·반품 추천 빈자리 (같은 구역 · 저단 우선) -->
+      <div id="skuPutawayRecBox" class="putaway-rec-box" style="display:none;"></div>
+
+      <div id="skuLocsList" style="max-height:44vh; overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 5: 합적(파렛트 정리) 후보 자동 추천 ================= -->
+  <div id="consolidationModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:92vh;">
+      <div class="modal-header">
+        <span class="modal-badge" style="background:#f3e8ff; color:#6b21a8;">🧩 합적(파렛트 정리) 추천</span>
+        <button type="button" class="btn-xs" onclick="closeConsolidationModal()">닫기 ✕</button>
+      </div>
+
+      <div style="font-size:11.5px; color:#475569; margin-bottom:8px; line-height:1.4;">
+        같은 품목이 여러 랙에 소량으로 흩어져 있는 항목을 자동 추출합니다. (보류·할당 랙 제외)
+      </div>
+
+      <div class="row-flex" style="margin-bottom:8px; gap:6px; flex-wrap:wrap;">
+        <div class="status-seg" id="consolThreshSeg" style="flex:1;">
+          <button type="button" class="seg-btn" data-mb="5" onclick="setConsolMaxBoxes(5)">≤5박스</button>
+          <button type="button" class="seg-btn active" data-mb="10" onclick="setConsolMaxBoxes(10)">≤10박스</button>
+          <button type="button" class="seg-btn" data-mb="20" onclick="setConsolMaxBoxes(20)">≤20박스</button>
+        </div>
+        <label class="zone-opt-check" style="background:#f1f5f9; padding:5px 8px; border-radius:7px;">
+          <input type="checkbox" id="chkConsolSameLot" onchange="renderConsolidationModal()">
+          동일 LOT만
+        </label>
+      </div>
+
+      <div id="consolSummaryBar" style="font-size:12px; font-weight:800; color:#5b21b6; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; padding:7px 10px; margin-bottom:8px;">
+        분석 중...
+      </div>
+
+      <div id="consolListContainer" style="max-height:56vh; overflow-y:auto;"></div>
     </div>
   </div>
 
@@ -2830,6 +2964,7 @@
       }
 
       syncStatBoxHighlight();
+      updateConsolBadgeCount();
       renderZonePanel();
       renderList();
     }
@@ -5381,6 +5516,7 @@ function onFallbackScanSuccess(decodedText) {
       renderFoundItemsList();
       refreshAutoEmptyOptionVisibility();
       resetInlineLocHistory(loc, matchedSys);
+      updateAuditNextButtonLabel(loc);
       document.getElementById('auditModal').classList.add('open');
     }
 
@@ -6355,13 +6491,15 @@ function onFallbackScanSuccess(decodedText) {
       if (!isCameraDrawerOpen && isScanning) {
         stopCamera();
       }
-      setTimeout(() => {
-        isModalOpen = false;
-        if (isScanning) updateHud('빨간 가로선에 바코드 1개를 맞추세요 (15~25cm 거리 권장)');
-      }, 350);
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => {
+          if (!hasAnyOpenModal()) isModalOpen = false;
+          if (isScanning) updateHud('빨간 가로선에 바코드 1개를 맞추세요 (15~25cm 거리 권장)');
+        }, 350);
+      }
     }
 
-    function submitAuditResult() {
+    function submitAuditResult(openNext) {
       const loc = currentAuditLoc;
       if (!loc) return;
 
@@ -6485,8 +6623,14 @@ function onFallbackScanSuccess(decodedText) {
       const shouldAutoEmpty = (currentAuditModalRows.length > 0 && totalActAll === 0 && currentFoundItems.length === 0 && chkAutoEmpty && chkAutoEmpty.checked);
       const alreadyEmpty = allData.some(d => String(d.code || '').toUpperCase() === loc);
 
+      const nextLoc = openNext ? findNextAuditLocation(loc) : '';
+
       playBeep(1600, 0.06);
-      closeAuditModal();
+      if (!nextLoc) {
+        closeAuditModal();
+      } else {
+        stopPhysicalScan(false);
+      }
       rebuildMergedData();
 
       enqueueTask({
@@ -6518,9 +6662,19 @@ function onFallbackScanSuccess(decodedText) {
             memo: memo ? `재고조사 0확인 (${memo})` : '재고조사 0확인'
           }
         });
-        showToast(`⚡ ${loc} 실사 저장 + 빈자리 현황 자동 등록!`);
+        showToast(nextLoc ? `⚡ ${loc} 저장+빈자리 → 다음 ${nextLoc}` : `⚡ ${loc} 실사 저장 + 빈자리 현황 자동 등록!`);
+      } else if (nextLoc) {
+        showToast(`⚡ ${loc} 저장 완료 → 다음 ${nextLoc}`);
+      } else if (openNext) {
+        showToast(`🎉 ${loc} 저장 완료! 현재 구역/목록에 남은 다음 칸이 없습니다.`);
       } else {
         showToast(`⚡ ${loc} 실사 저장 완료!`);
+      }
+
+      if (nextLoc) {
+        openAuditModalForCode(nextLoc);
+        const sheet = document.querySelector('#auditModal .modal-sheet');
+        if (sheet) sheet.scrollTop = 0;
       }
     }
 
@@ -6782,8 +6936,7 @@ function onFallbackScanSuccess(decodedText) {
 
     function closeHistoryModal() {
       document.getElementById('historyModal').classList.remove('open');
-      if (!document.getElementById('auditModal').classList.contains('open') &&
-          !document.getElementById('skuLocsModal').classList.contains('open')) {
+      if (!hasAnyOpenModal()) {
         setTimeout(() => { isModalOpen = false; }, 250);
       }
     }
@@ -6868,7 +7021,7 @@ function onFallbackScanSuccess(decodedText) {
     let currentSkuLocsVariants = [];
     let currentSkuLocsSort = 'loc'; // 'loc' | 'exp' | 'qty'
 
-    function openSkuLocationsModal(skuId, highlightPallet, variantList, customTitleHint) {
+    function openSkuLocationsModal(skuId, highlightPallet, variantList, customTitleHint, initSort) {
       const targetSku = String(skuId || '').trim();
       if (!targetSku) return;
 
@@ -6876,10 +7029,10 @@ function onFallbackScanSuccess(decodedText) {
       currentSkuLocsSkuId = targetSku;
       currentSkuLocsHighlightPallet = String(highlightPallet || '').trim().toUpperCase();
       currentSkuLocsVariants = Array.isArray(variantList) ? variantList : [];
-      currentSkuLocsSort = 'loc';
+      currentSkuLocsSort = (initSort === 'exp' || initSort === 'qty') ? initSort : 'loc';
 
       document.querySelectorAll('#skuLocsSortSeg .seg-btn').forEach(b => {
-        b.classList.toggle('active', b.dataset.ss === 'loc');
+        b.classList.toggle('active', b.dataset.ss === currentSkuLocsSort);
       });
 
       const badge = document.getElementById('skuLocsModalBadge');
@@ -6965,6 +7118,7 @@ function onFallbackScanSuccess(decodedText) {
         document.getElementById('slSumBoxLbl').textContent = '전산 행수';
       }
 
+      renderPutawayRecommendationsForSku(matched);
       const listEl = document.getElementById('skuLocsList');
       if (matched.length === 0) {
         listEl.innerHTML = `<div class="card" style="text-align:center; padding:22px; color:#64748b; font-size:13px;">
@@ -7064,8 +7218,7 @@ function onFallbackScanSuccess(decodedText) {
 
     function closeSkuLocsModal() {
       document.getElementById('skuLocsModal').classList.remove('open');
-      if (!document.getElementById('auditModal').classList.contains('open') &&
-          !document.getElementById('historyModal').classList.contains('open')) {
+      if (!hasAnyOpenModal()) {
         setTimeout(() => { isModalOpen = false; }, 250);
       }
     }
@@ -7123,6 +7276,559 @@ function onFallbackScanSuccess(decodedText) {
       updateHud(`현재고 없음 → 30일 이동경위 추적: ${code}`);
       showToast(`현재고 없음 → [${code}] 30일 이동경위를 추적합니다.`);
       openHistoryModal(code);
+    }
+
+    // ================= v25 2단계: 합적 추천 · 적치 빈자리 추천 · 연속 실사 · 카톡 보고 =================
+    function hasAnyOpenModal() {
+      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal'];
+      return ids.some(id => {
+        const el = document.getElementById(id);
+        return !!(el && el.classList.contains('open'));
+      });
+    }
+
+    // --- 2A. 재고조사 연속 진행 (다음 칸 자동 탐색) ---
+    function findNextAuditLocation(curLoc) {
+      const upperCur = String(curLoc || '').trim().toUpperCase();
+      if (!upperCur) return '';
+      const curZone = normalizeZone(parseCodeParts(upperCur, selectedFloor).zone);
+      const filtered = getFilteredData();
+      const idx = filtered.findIndex(d => String(d.code || '').toUpperCase() === upperCur);
+
+      const isTodo = (code) => {
+        const a = auditStateByLocMap.get(String(code || '').toUpperCase());
+        return !a || a.state === 'TODO';
+      };
+
+      if (idx >= 0) {
+        // 1순위: 현재 필터 목록의 다음 항목 중 같은 구역의 미조사 칸
+        for (let i = idx + 1; i < filtered.length; i++) {
+          const z = filtered[i].gLineNorm || normalizeZone(filtered[i].gLine);
+          if (z === curZone && isTodo(filtered[i].code)) return filtered[i].code;
+        }
+        // 2순위: 현재 필터 목록의 다음 항목 중 아무 미조사 칸
+        for (let i = idx + 1; i < filtered.length; i++) {
+          if (isTodo(filtered[i].code)) return filtered[i].code;
+        }
+        // 3순위: 현재 필터 목록의 바로 다음 칸 (재검수 포함)
+        if (idx + 1 < filtered.length) return filtered[idx + 1].code;
+      }
+
+      // 4순위: 직접 스캔해서 들어온 경우 같은 구역의 전산재고 중 다음 미조사 칸
+      const sameZoneTodo = allData.filter(d => {
+        const z = d.gLineNorm || normalizeZone(d.gLine);
+        if (z !== curZone) return false;
+        const c = String(d.code || '').toUpperCase();
+        if (c === upperCur) return false;
+        const sys = auditSysByLocMap.get(c);
+        return !!(sys && sys.totalQty > 0 && isTodo(c));
+      });
+      if (sameZoneTodo.length > 0) {
+        const after = sameZoneTodo.find(d => String(d.code).localeCompare(upperCur) > 0);
+        return after ? after.code : sameZoneTodo[0].code;
+      }
+      return '';
+    }
+
+    function updateAuditNextButtonLabel(curLoc) {
+      const btn = document.getElementById('btnAuditSaveNext');
+      if (!btn) return;
+      const nextLoc = findNextAuditLocation(curLoc);
+      if (nextLoc) {
+        const shortLoc = nextLoc.replace(FLOOR_PREFIX_REGEX, '');
+        btn.textContent = `⚡ 저장 + ${shortLoc} ▶`;
+        btn.style.display = 'block';
+      } else {
+        btn.textContent = '⚡ 저장 + 다음 ▶';
+        btn.style.display = 'none';
+      }
+    }
+
+    // --- 2B. 오차 · 보류 · 현황 카톡 보고 문구 원터치 복사 ---
+    function formatBoxDiffStr(diffQty, packQty) {
+      const p = Number(packQty) || 1;
+      const absD = Math.abs(diffQty);
+      const signWord = diffQty > 0 ? '과잉' : '부족';
+      if (p > 1) {
+        const b = Math.floor(absD / p);
+        const rem = absD % p;
+        const parts = [];
+        if (b > 0) parts.push(`${b}박스`);
+        if (rem > 0) parts.push(`${rem}EA`);
+        return `${diffQty > 0 ? '+' : '-'}${absD.toLocaleString()} / ${parts.join('+')} ${signWord}`;
+      }
+      return `${diffQty > 0 ? '+' : '-'}${absD.toLocaleString()}EA ${signWord}`;
+    }
+
+    function copyCurrentAuditKakaoReport() {
+      const loc = currentAuditLoc;
+      if (!loc) return;
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const memo = document.getElementById('auditModalMemo').value.trim();
+      const lines = [];
+
+      if (currentAuditModalRows.length === 0) {
+        const act = Number((document.getElementById('auditAct_0') || {}).value) || 0;
+        if (currentFoundItems.length === 0) {
+          lines.push(`[${loc}] 전산 0(빈자리) → 실사 ${act.toLocaleString()}EA${act === 0 ? ' (일치)' : ' (과잉)'}`);
+        }
+      } else {
+        const issueLines = [];
+        const allLines = [];
+        currentAuditModalRows.forEach((row, idx) => {
+          const actEl = document.getElementById(`auditAct_${idx}`);
+          const act = actEl ? (Number(actEl.value) || 0) : row.sysQty;
+          const diff = act - row.sysQty;
+          const stTag = row.isHoldStatus ? ` [상태:${row.status}]` : '';
+          const expTag = row.isExpiringSoon ? (row.isExpired ? ` [만료:${row.expDate}]` : ` [유통임박 D-${row.daysToExp}]`) : '';
+          const diffStr = diff === 0 ? '일치' : formatBoxDiffStr(diff, row.packQty);
+          const line = `[${loc}] [${row.skuId}] ${row.skuName}${stTag}${expTag} | 전산 ${row.sysQty.toLocaleString()} → 실사 ${act.toLocaleString()} (${diffStr})`;
+          allLines.push(line);
+          if (diff !== 0 || row.isHoldStatus || row.isExpiringSoon) issueLines.push(line);
+        });
+        const picked = issueLines.length > 0 ? issueLines : allLines;
+        picked.forEach(l => lines.push(l));
+      }
+
+      currentFoundItems.forEach((it, fIdx) => {
+        const actEl = document.getElementById(`foundAct_${fIdx}`);
+        const qty = actEl ? (Number(actEl.value) || 0) : (Number(it.actualQty) || 0);
+        if (qty > 0) {
+          const pack = it.packQty > 0 ? it.packQty : 1;
+          const boxStr = pack > 1 ? ` (${Math.floor(qty / pack)}박스${qty % pack > 0 ? '+' + (qty % pack) : ''})` : '';
+          const origStr = it.originLoc ? ` / 원위치:${it.originLoc}` : '';
+          lines.push(`[${loc}] +실물발견 [${it.skuId}] ${it.skuName} ${qty.toLocaleString()}EA${boxStr}${origStr}`);
+        }
+      });
+
+      if (lines.length === 0) {
+        showToast('복사할 내역이 없습니다.');
+        return;
+      }
+
+      const tail = `${memo ? ' | 사유: ' + memo : ''} (작업자: ${worker})`;
+      const reportText = lines.length === 1
+        ? `${lines[0]}${tail}`
+        : `${lines.join('\n')}\n${memo ? '사유: ' + memo + ' · ' : ''}작업자: ${worker}`;
+
+      copyToClipboard(reportText, '💬 카톡 보고 문구 복사 완료! 붙여넣기 하세요.');
+    }
+
+    // --- 2C. 실사 마감 진행률 구역별 요약 카톡 복사 ---
+    function copyAuditProgressReport() {
+      const groups = buildLocationGroups();
+      if (groups.length === 0) {
+        showToast('요약할 전산재고/실사 데이터가 없습니다.');
+        return;
+      }
+
+      const targetGroups = selectedZones.size > 0
+        ? groups.filter(g => selectedZones.has(g.zone))
+        : groups;
+
+      if (targetGroups.length === 0) {
+        showToast('선택한 구역에 실사 대상이 없습니다.');
+        return;
+      }
+
+      const zoneMap = new Map();
+      let tot = 0, done = 0, match = 0, diff = 0;
+
+      targetGroups.forEach(g => {
+        tot++;
+        if (g.state !== 'TODO') done++;
+        if (g.state === 'MATCH') match++;
+        if (g.state === 'DIFF' || g.state === 'EXTRA') diff++;
+
+        const z = g.zone || '기타';
+        if (!zoneMap.has(z)) zoneMap.set(z, { tot: 0, done: 0, match: 0, diff: 0 });
+        const zs = zoneMap.get(z);
+        zs.tot++;
+        if (g.state !== 'TODO') zs.done++;
+        if (g.state === 'MATCH') zs.match++;
+        if (g.state === 'DIFF' || g.state === 'EXTRA') zs.diff++;
+      });
+
+      const pct = tot > 0 ? Math.round((done / tot) * 100) : 0;
+      const now = new Date();
+      const dtLabel = `${String(now.getMonth() + 1).padStart(2, '0')}/${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const scopeTxt = selectedZones.size > 0
+        ? Array.from(selectedZones).sort(compareZoneCodes).join(', ')
+        : `${selectedFloor} 전체`;
+
+      const out = [
+        `[${selectedFloor} 재고조사 진행 요약] (${dtLabel})`,
+        `범위: ${scopeTxt} | 진행률: ${pct}% (${done.toLocaleString()}/${tot.toLocaleString()}칸)`,
+        `- 일치: ${match.toLocaleString()}칸 / 오차·추가: ${diff.toLocaleString()}칸 / 미조사: ${(tot - done).toLocaleString()}칸`
+      ];
+
+      const zKeys = Array.from(zoneMap.keys()).sort(compareZoneCodes);
+      const activeZones = selectedZones.size > 0
+        ? zKeys
+        : zKeys.filter(z => zoneMap.get(z).done > 0);
+
+      if (activeZones.length > 0) {
+        out.push('[구역별 진행 현황]');
+        activeZones.forEach(z => {
+          const zs = zoneMap.get(z);
+          out.push(`· ${z}: ${zs.done}/${zs.tot}칸 (일치 ${zs.match}, 오차 ${zs.diff})`);
+        });
+      }
+      out.push(`(보고자: ${worker})`);
+
+      copyToClipboard(out.join('\n'), `📊 실사 요약 복사 완료! (완료 ${done}/${tot}칸 · 오차 ${diff}칸)`);
+    }
+
+    // --- 2D. 입고 · 반품 적치 빈자리 자동 추천 (같은 구역 · 저단 01~02단 우선) ---
+    function extractZoneNum(zCode) {
+      const m = String(zCode || '').toUpperCase().match(/^([A-Z]+)(\d+)$/);
+      if (!m) return { prefix: String(zCode || ''), num: -1 };
+      return { prefix: m[1], num: parseInt(m[2], 10) };
+    }
+
+    function computeRecommendedEmptyLocsForSku(matchedRows) {
+      const pureEmpties = allData.filter(d => getEffectiveListStatus(d) === '빈자리');
+      if (pureEmpties.length === 0) return [];
+
+      // 기존 SKU 보관 구역·열 정보 수집
+      const skuZoneBays = new Map(); // zone -> [bayNum, ...]
+      (matchedRows || []).forEach(r => {
+        const z = normalizeZone(r.zone);
+        if (!z) return;
+        if (!skuZoneBays.has(z)) skuZoneBays.set(z, []);
+        const bNum = parseInt(r.bay, 10);
+        if (!isNaN(bNum)) skuZoneBays.get(z).push(bNum);
+      });
+
+      const targetZones = Array.from(skuZoneBays.keys());
+      const hasTargetZones = targetZones.length > 0;
+      const fallbackZones = selectedZones.size > 0 ? Array.from(selectedZones) : [];
+
+      const scored = pureEmpties.map(item => {
+        const z = item.gLineNorm || normalizeZone(item.gLine);
+        const bayNum = parseInt(item.bay, 10);
+        const lvNum = parseInt(normalizeTier(item.level), 10);
+
+        let zoneDist = 9999;
+        let bayDist = 50;
+        let reasonTag = '';
+
+        if (hasTargetZones) {
+          if (skuZoneBays.has(z)) {
+            zoneDist = 0;
+            const bays = skuZoneBays.get(z);
+            if (!isNaN(bayNum) && bays.length > 0) {
+              bayDist = Math.min(...bays.map(b => Math.abs(b - bayNum)));
+            }
+            reasonTag = bayDist <= 3 ? '같은 구역 인접' : '같은 구역';
+          } else {
+            const zInfo = extractZoneNum(z);
+            let minZd = 999;
+            targetZones.forEach(tz => {
+              const tInfo = extractZoneNum(tz);
+              if (zInfo.prefix === tInfo.prefix && zInfo.num >= 0 && tInfo.num >= 0) {
+                const d = Math.abs(zInfo.num - tInfo.num);
+                if (d < minZd) minZd = d;
+              }
+            });
+            zoneDist = minZd * 100;
+            reasonTag = minZd <= 2 ? `인접 구역(${z})` : `${z} 구역`;
+          }
+        } else if (fallbackZones.length > 0) {
+          zoneDist = fallbackZones.includes(z) ? 0 : 500;
+          reasonTag = fallbackZones.includes(z) ? '선택 구역' : `${z} 구역`;
+        } else {
+          const zInfo = extractZoneNum(z);
+          zoneDist = zInfo.num >= 0 ? zInfo.num * 5 : 500;
+          reasonTag = `${z} 구역`;
+        }
+
+        // 저단(01~02단) 최우선 보너스
+        let tierPenalty = 40;
+        if (!isNaN(lvNum)) {
+          if (lvNum <= 2) tierPenalty = lvNum * 2;
+          else if (lvNum === 3) tierPenalty = 18;
+          else if (lvNum <= 5) tierPenalty = 35 + lvNum;
+          else tierPenalty = 60 + lvNum;
+        }
+
+        const totalScore = zoneDist + bayDist + tierPenalty;
+        return {
+          code: item.code,
+          zone: z,
+          tier: normalizeTier(item.level),
+          reasonTag: reasonTag,
+          score: totalScore
+        };
+      });
+
+      scored.sort((a, b) => a.score - b.score || a.code.localeCompare(b.code));
+      return scored.slice(0, 4);
+    }
+
+    function renderPutawayRecommendationsForSku(matchedRows) {
+      const box = document.getElementById('skuPutawayRecBox');
+      if (!box) return;
+      const recs = computeRecommendedEmptyLocsForSku(matchedRows);
+      if (recs.length === 0) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+
+      box.style.display = 'block';
+      box.innerHTML = `
+        <div class="putaway-rec-head">
+          <span>🎯 추천 적치 빈자리 (같은 구역 · 저단 우선)</span>
+          <span style="font-size:10.5px; font-weight:700; color:#15803d;">TOP ${recs.length}</span>
+        </div>
+        ${recs.map(r => {
+          const safeCode = r.code.replace(/'/g, "\\'");
+          const tierTxt = r.tier ? `${r.tier}단` : '';
+          return `
+            <div class="putaway-rec-row">
+              <div>
+                <div class="putaway-rec-code">${escapeHtml(r.code)}</div>
+                <div class="putaway-rec-sub">${escapeHtml(r.reasonTag)}${tierTxt ? ' · ' + tierTxt : ''}</div>
+              </div>
+              <div class="putaway-rec-btns">
+                <button type="button" class="btn-rec-mini btn-rec-copy" onclick="copyToClipboard('${safeCode}', '${safeCode} 복사됨')">복사</button>
+                <button type="button" class="btn-rec-mini btn-rec-res" onclick="reserveRecommendedEmpty('${safeCode}')">🏷️ 선점</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+    }
+
+    function reserveRecommendedEmpty(locCode) {
+      const cleanLoc = String(locCode || '').trim().toUpperCase();
+      if (!cleanLoc) return;
+      const skuHint = currentSkuLocsSkuId ? `[${currentSkuLocsSkuId}] 적치 예정` : '적치 예정';
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      showToast(`🏷️ ${cleanLoc} 선점 처리됨!`);
+
+      const existsInServer = serverData.some(d => String(d.code || '').toUpperCase() === cleanLoc);
+      if (existsInServer) {
+        enqueueTask({
+          id: 'resrec_' + Date.now(),
+          status: 'pending',
+          createdAt: Date.now(),
+          payload: { action: 'updateStatus', codes: [cleanLoc], floor: selectedFloor, newStatus: '선점중' }
+        });
+      } else {
+        // WMS 마스터 빈자리를 바로 선점할 때는 빈자리 시트에 등록 후 선점중 처리
+        enqueueTask({
+          id: 'addrec_' + Date.now(),
+          status: 'pending',
+          createdAt: Date.now(),
+          payload: { action: 'add', code: cleanLoc, floor: selectedFloor, worker: worker, memo: skuHint }
+        });
+        enqueueTask({
+          id: 'resrec_' + (Date.now() + 1),
+          status: 'pending',
+          createdAt: Date.now() + 1,
+          payload: { action: 'updateStatus', codes: [cleanLoc], floor: selectedFloor, newStatus: '선점중' }
+        });
+      }
+      renderSkuLocationsModalContent();
+    }
+
+    // --- 2E. 합적(파렛트 정리) 후보 자동 추천 모달 ---
+    let consolMaxBoxes = 10;
+
+    function computeConsolidationCandidates(maxBoxes, sameLotOnly) {
+      const skuMap = new Map();
+      const useZoneFilter = selectedZones.size > 0;
+
+      auditSysRows.forEach(r => {
+        if ((Number(r.sysQty) || 0) <= 0) return;
+        if (r.isHoldStatus) return; // 보류·불량 제외
+        if (r.holdQty > 0 || wmsAllocByLocMap.has(r.loc)) return; // 할당·비가용 제외
+        if (useZoneFilter && !selectedZones.has(r.zone)) return;
+
+        const pack = r.packQty > 0 ? r.packQty : 1;
+        const boxes = pack > 1 ? (r.sysQty / pack) : null;
+        const isSmall = (boxes !== null) ? (boxes <= maxBoxes) : (r.sysQty <= maxBoxes * 10);
+        if (!isSmall) return;
+
+        if (!skuMap.has(r.skuId)) {
+          skuMap.set(r.skuId, {
+            skuId: r.skuId,
+            skuName: r.skuName,
+            packQty: pack,
+            racks: [],
+            lotMap: new Map()
+          });
+        }
+        const entry = skuMap.get(r.skuId);
+        // Merge duplicate rows on the same loc
+        let existingRack = entry.racks.find(x => x.loc === r.loc);
+        if (!existingRack) {
+          existingRack = {
+            loc: r.loc,
+            zone: r.zone,
+            qty: r.sysQty,
+            lot: r.lot || '',
+            expDate: r.expDate || '',
+            boxes: pack > 1 ? Math.round((r.sysQty / pack) * 10) / 10 : r.sysQty
+          };
+          entry.racks.push(existingRack);
+        } else {
+          existingRack.qty += r.sysQty;
+          existingRack.boxes = pack > 1 ? Math.round((existingRack.qty / pack) * 10) / 10 : existingRack.qty;
+        }
+
+        const lotKey = r.lot || '-';
+        if (!entry.lotMap.has(lotKey)) entry.lotMap.set(lotKey, new Set());
+        entry.lotMap.get(lotKey).add(r.loc);
+      });
+
+      const candidates = [];
+      skuMap.forEach(entry => {
+        if (entry.racks.length < 2) return;
+
+        let maxSameLotRacks = 0;
+        let bestSameLot = '';
+        entry.lotMap.forEach((locSet, lotK) => {
+          if (locSet.size > maxSameLotRacks) {
+            maxSameLotRacks = locSet.size;
+            bestSameLot = lotK;
+          }
+        });
+
+        const hasSameLotPair = maxSameLotRacks >= 2;
+        if (sameLotOnly && !hasSameLotPair) return;
+
+        entry.racks.sort((a, b) => a.qty - b.qty || a.loc.localeCompare(b.loc));
+        const totalQty = entry.racks.reduce((acc, x) => acc + x.qty, 0);
+        candidates.push({
+          skuId: entry.skuId,
+          skuName: entry.skuName,
+          packQty: entry.packQty,
+          racks: entry.racks,
+          totalQty: totalQty,
+          freeableCount: entry.racks.length - 1,
+          hasSameLotPair: hasSameLotPair,
+          maxSameLotRacks: maxSameLotRacks,
+          bestSameLot: bestSameLot
+        });
+      });
+
+      // 동일 LOT 합적 가능 + 확보 가능 빈자리 많은 순 정렬
+      candidates.sort((a, b) => {
+        if (a.hasSameLotPair !== b.hasSameLotPair) return a.hasSameLotPair ? -1 : 1;
+        if (b.freeableCount !== a.freeableCount) return b.freeableCount - a.freeableCount;
+        return a.totalQty - b.totalQty;
+      });
+      return candidates;
+    }
+
+    function updateConsolBadgeCount() {
+      const el = document.getElementById('stConsolCount');
+      if (!el) return;
+      if (auditSysRows.length === 0) {
+        el.textContent = '';
+        return;
+      }
+      const list = computeConsolidationCandidates(consolMaxBoxes, false);
+      el.textContent = list.length > 0 ? `(${list.length})` : '';
+    }
+
+    function openConsolidationModal() {
+      isModalOpen = true;
+      document.querySelectorAll('#consolThreshSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.mb) === consolMaxBoxes);
+      });
+      renderConsolidationModal();
+      document.getElementById('consolidationModal').classList.add('open');
+    }
+
+    function closeConsolidationModal() {
+      document.getElementById('consolidationModal').classList.remove('open');
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => { isModalOpen = false; }, 250);
+      }
+    }
+
+    function setConsolMaxBoxes(mb) {
+      consolMaxBoxes = mb;
+      document.querySelectorAll('#consolThreshSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', Number(b.dataset.mb) === mb);
+      });
+      renderConsolidationModal();
+    }
+
+    function renderConsolidationModal() {
+      const sameLotOnly = !!(document.getElementById('chkConsolSameLot') && document.getElementById('chkConsolSameLot').checked);
+      const list = computeConsolidationCandidates(consolMaxBoxes, sameLotOnly);
+      const sumBar = document.getElementById('consolSummaryBar');
+      const container = document.getElementById('consolListContainer');
+
+      const totalFreeable = list.reduce((acc, c) => acc + c.freeableCount, 0);
+      const scopeTxt = selectedZones.size > 0
+        ? `선택 구역(${Array.from(selectedZones).sort(compareZoneCodes).join(',')})`
+        : `${selectedFloor} 전체`;
+
+      if (sumBar) {
+        sumBar.textContent = `${scopeTxt} · 합적 추천 ${list.length}품목 (정리 시 최대 +${totalFreeable}칸 빈자리 확보)`;
+      }
+
+      if (list.length === 0) {
+        container.innerHTML = `<div class="card" style="text-align:center; padding:26px; color:#64748b; font-size:13px;">
+          현재 기준(≤${consolMaxBoxes}박스${sameLotOnly ? ' · 동일 LOT' : ''})에 해당하는 합적 추천 품목이 없습니다.
+        </div>`;
+        return;
+      }
+
+      window._lastConsolList = list.slice(0, 60);
+      container.innerHTML = window._lastConsolList.map((c, idx) => {
+        const safeSku = String(c.skuId || '').replace(/'/g, "\\'");
+        const lotBadge = c.hasSameLotPair
+          ? `<span class="badge badge-ok" style="margin-left:0; margin-right:4px;">✓ 동일LOT ${c.maxSameLotRacks}칸</span>`
+          : `<span class="badge" style="margin-left:0; margin-right:4px; background:#f1f5f9; color:#475569;">LOT 상이</span>`;
+        const rackChips = c.racks.slice(0, 8).map(rk => {
+          const shortL = rk.loc.replace(FLOOR_PREFIX_REGEX, '');
+          const qtyLbl = c.packQty > 1 ? `${rk.boxes}박스` : `${rk.qty}EA`;
+          return `<span class="consol-rack-chip">${escapeHtml(shortL)} (${qtyLbl})</span>`;
+        }).join('') + (c.racks.length > 8 ? `<span class="consol-rack-chip">+${c.racks.length - 8}칸</span>` : '');
+
+        return `
+          <div class="consol-card${c.hasSameLotPair ? ' same-lot' : ''}">
+            <div class="consol-head">
+              <div>
+                <div style="margin-bottom:3px;">${lotBadge}<span style="font-size:11px; color:#64748b; font-weight:700;">입수 ${c.packQty} · 총 ${c.totalQty.toLocaleString()}EA</span></div>
+                <div class="consol-sku">[${escapeHtml(c.skuId)}] ${escapeHtml(c.skuName)}</div>
+              </div>
+              <span class="consol-save-badge">+${c.freeableCount}칸 확보</span>
+            </div>
+            <div class="consol-racks">${rackChips}</div>
+            <div class="consol-actions">
+              <button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1; background:#f0f9ff;" onclick="openSkuFromConsol('${safeSku}')">📍 전체 위치 보기 (잔량순)</button>
+              <button type="button" class="btn-xs" style="border-color:#7c3aed; color:#6d28d9; background:#faf5ff;" onclick="copyConsolOrder(${idx})">📋 합적 목록 복사</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function openSkuFromConsol(skuId) {
+      document.getElementById('consolidationModal').classList.remove('open');
+      openSkuLocationsModal(skuId, '', [], `🧩 합적 대상 [${skuId}] (잔량적은순)`, 'qty');
+    }
+
+    function copyConsolOrder(idx) {
+      const c = (window._lastConsolList || [])[idx];
+      if (!c) return;
+      const lines = [
+        `[합적 정리 대상] [${c.skuId}] ${c.skuName} (총 ${c.racks.length}칸 / ${c.totalQty.toLocaleString()}EA)`
+      ];
+      c.racks.forEach(rk => {
+        const boxTxt = c.packQty > 1 ? `${rk.boxes}박스 (${rk.qty}EA)` : `${rk.qty}EA`;
+        lines.push(`- ${rk.loc} | ${boxTxt} | LOT:${rk.lot || '-'}`);
+      });
+      copyToClipboard(lines.join('\n'), `📋 [${c.skuId}] 합적 목록 복사 완료!`);
     }
 
     function timeAgo(ts) {
