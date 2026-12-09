@@ -3,9 +3,17 @@
 <head>
   <meta charset="UTF-8">
   <meta name="google" content="notranslate">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="재고스캐너">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
+  <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-10-v27.1-final-pro-audit -->
+  <!-- Build: 2026-12-10-v27.2-pwa-fullscreen -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1480,6 +1488,33 @@
     }
     .recheck-opt-row input { width: 17px; height: 17px; accent-color: #7c3aed; flex-shrink: 0; }
 
+    /* ================= v27.2: 전체화면(Fullscreen API) + PWA 앱 설치 ================= */
+    .floor-top-tabs {
+      padding-top: calc(8px + env(safe-area-inset-top, 0px));
+    }
+    .top-act-btn.fs-btn {
+      flex: 0.42; background: #1e293b; color: #f8fafc; border-color: #334155;
+      font-size: 14px; padding: 9px 4px;
+    }
+    .top-act-btn.fs-btn.on {
+      background: #0284c7; color: #fff; border-color: #38bdf8;
+    }
+    .pwa-install-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 12px; background: #0f172a; color: #e0f2fe;
+      border-bottom: 1px solid #1e3a8a; font-size: 12px; font-weight: 700;
+    }
+    .pwa-install-bar.show { display: flex; }
+    .pwa-install-btn {
+      padding: 5px 10px; border: none; border-radius: 7px;
+      background: #38bdf8; color: #0f172a; font-size: 12px; font-weight: 900;
+      cursor: pointer; white-space: nowrap;
+    }
+    .pwa-dismiss-btn {
+      padding: 4px 6px; border: none; background: transparent;
+      color: #94a3b8; font-size: 13px; font-weight: 800; cursor: pointer;
+    }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -1514,6 +1549,18 @@
         📤 엑셀
         <input type="file" id="wmsExcelFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleWmsExcelUpload(event)">
       </label>
+      <button type="button" id="btnFullscreenToggle" class="top-act-btn fs-btn" title="전체화면 전환 (주소창 숨기기)" onclick="toggleFullscreenMode()">
+        ⛶
+      </button>
+    </div>
+
+    <!-- PWA 홈 화면 앱 설치 안내 바 (크롬 설치 가능 시 자동 표시) -->
+    <div id="pwaInstallBar" class="pwa-install-bar">
+      <span>📲 주소창 없는 전체화면 앱으로 설치</span>
+      <div style="display:flex; align-items:center; gap:4px;">
+        <button type="button" class="pwa-install-btn" onclick="triggerPwaInstall()">앱 설치</button>
+        <button type="button" class="pwa-dismiss-btn" onclick="dismissPwaInstallBar()">✕</button>
+      </div>
     </div>
 
     <!-- 백그라운드 전송 상태 표시 바 -->
@@ -2701,6 +2748,7 @@
       syncFlowOrderUI();
       syncBtScannerUI();
       initBtScannerListener();
+      initFullscreenAndPwa();
 
       loadCustom2FZones();
       loadSavedPcSyncMeta();
@@ -9563,6 +9611,103 @@ function onFallbackScanSuccess(decodedText) {
       const diffHr = Math.floor(diffMin / 60);
       if (diffHr < 24) return `${diffHr}시간 전`;
       return `${Math.floor(diffHr / 24)}일 전`;
+    }
+
+    // ================= v27.2: 전체화면(Fullscreen API) & PWA 앱 설치 =================
+    let deferredInstallPrompt = null;
+
+    function isStandalonePwa() {
+      return (window.matchMedia && (
+        window.matchMedia('(display-mode: standalone)').matches ||
+        window.matchMedia('(display-mode: fullscreen)').matches
+      )) || (window.navigator && window.navigator.standalone === true);
+    }
+
+    function isCurrentlyFullscreen() {
+      return !!(document.fullscreenElement || document.webkitFullscreenElement);
+    }
+
+    function syncFullscreenBtnUI() {
+      const btn = document.getElementById('btnFullscreenToggle');
+      if (!btn) return;
+      const on = isCurrentlyFullscreen();
+      btn.classList.toggle('on', on);
+      btn.textContent = on ? '🗗' : '⛶';
+      btn.title = on ? '전체화면 종료' : '전체화면 전환 (주소창 숨기기)';
+    }
+
+    async function toggleFullscreenMode() {
+      try {
+        if (isCurrentlyFullscreen()) {
+          if (document.exitFullscreen) await document.exitFullscreen();
+          else if (document.webkitExitFullscreen) await document.webkitExitFullscreen();
+          syncFullscreenBtnUI();
+          showToast('전체화면이 해제되었습니다.');
+          return;
+        }
+        const el = document.documentElement;
+        if (el.requestFullscreen) {
+          await el.requestFullscreen({ navigationUI: 'hide' });
+        } else if (el.webkitRequestFullscreen) {
+          await el.webkitRequestFullscreen();
+        } else {
+          showToast('이 브라우저는 홈 화면에 추가(PWA)로 전체화면을 사용해 주세요.');
+          return;
+        }
+        syncFullscreenBtnUI();
+        showToast('⛶ 전체화면 모드 ON (주소창 숨김)');
+      } catch (e) {
+        showToast('크롬 메뉴(⋮) → [홈 화면에 추가 / 앱 설치]로 전체화면 실행이 가능합니다.');
+      }
+    }
+
+    function initFullscreenAndPwa() {
+      document.addEventListener('fullscreenchange', syncFullscreenBtnUI);
+      document.addEventListener('webkitfullscreenchange', syncFullscreenBtnUI);
+      syncFullscreenBtnUI();
+
+      // 서비스 워커 등록 (GitHub Pages HTTPS 환경에서 PWA 앱 설치 활성화)
+      if ('serviceWorker' in navigator && window.isSecureContext) {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredInstallPrompt = e;
+        if (!isStandalonePwa() && sessionStorage.getItem('pwa_bar_dismissed') !== '1') {
+          const bar = document.getElementById('pwaInstallBar');
+          if (bar) bar.classList.add('show');
+        }
+      });
+
+      window.addEventListener('appinstalled', () => {
+        deferredInstallPrompt = null;
+        const bar = document.getElementById('pwaInstallBar');
+        if (bar) bar.classList.remove('show');
+        showToast('✅ 전체화면 앱 설치 완료! 홈 화면 아이콘으로 실행하세요.');
+      });
+    }
+
+    async function triggerPwaInstall() {
+      if (!deferredInstallPrompt) {
+        showToast('크롬 우측 상단 ⋮ → [홈 화면에 추가] → [설치]를 눌러주세요.');
+        return;
+      }
+      try {
+        deferredInstallPrompt.prompt();
+        const choice = await deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          const bar = document.getElementById('pwaInstallBar');
+          if (bar) bar.classList.remove('show');
+        }
+      } catch (e) {}
+      deferredInstallPrompt = null;
+    }
+
+    function dismissPwaInstallBar() {
+      try { sessionStorage.setItem('pwa_bar_dismissed', '1'); } catch (e) {}
+      const bar = document.getElementById('pwaInstallBar');
+      if (bar) bar.classList.remove('show');
     }
 
     function showToast(msg) {
