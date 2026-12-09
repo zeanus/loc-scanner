@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-09-v26-2d-rack-map-3f-layout -->
+  <!-- Build: 2026-12-09-v26.1-2d-rack-map-3f-layout-fixed -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -8101,55 +8101,55 @@ function onFallbackScanSuccess(decodedText) {
       copyToClipboard(lines.join('\n'), `📋 [${c.skuId}] 합적 목록 복사 완료!`);
     }
 
-    // ================= v26: 3F 실제 방화셔터 배치도 + 2D 랙 단면도 =================
-    // 사용자 제공 3F 실측 구조:
-    // ║ G1 , G2|G3 , G4|G5 , G6|G7 , G8|G9 , G10 , G11 , ║
-    //   G12 , G13|G14 , G15|G16 , G17|G18 , G19|G20 , G21|G22 , ║
-    //   G23 , G24|G25 , G26|G27 , G28|G29 , G30|G31 , G32|G33 (G33은 03-01부터 시작)
+    // ================= v26.1: 3F 실제 방화셔터 배치도 + 2D 랙 단면도 =================
+    // 현장 사진 & 실측 구조 기준 (등맞댐 | , 통로 · , 벽/방화셔터 ║):
+    // ║ G01|G02 · G03|G04 · G05|G06 · G07|G08 · G09|G10 · G11 ║
+    // ║ G12|G13 · G14|G15 · G16|G17 · G18|G19 · G20|G21 · G22 ║
+    // ║ G23|G24 · G25|G26 · G27|G28 · G29|G30 · G31|G32 · G33 (G33은 03-01부터 시작)
     const LAYOUT_3F_BLOCKS = [
       {
         id: 'B1',
         label: '1구획 (G01~G11)',
-        leftShutter: '벽/셔터',
+        leftShutter: '벽',
         rightShutter: '방화셔터',
-        units: [['G01'], ['G02','G03'], ['G04','G05'], ['G06','G07'], ['G08','G09'], ['G10'], ['G11']]
+        units: [['G01','G02'], ['G03','G04'], ['G05','G06'], ['G07','G08'], ['G09','G10'], ['G11']]
       },
       {
         id: 'B2',
         label: '2구획 (G12~G22)',
         leftShutter: '',
         rightShutter: '방화셔터',
-        units: [['G12'], ['G13','G14'], ['G15','G16'], ['G17','G18'], ['G19','G20'], ['G21','G22']]
+        units: [['G12','G13'], ['G14','G15'], ['G16','G17'], ['G18','G19'], ['G20','G21'], ['G22']]
       },
       {
         id: 'B3',
         label: '3구획 (G23~G33)',
         leftShutter: '',
         rightShutter: '',
-        units: [['G23'], ['G24','G25'], ['G26','G27'], ['G28','G29'], ['G30','G31'], ['G32','G33']]
+        units: [['G23','G24'], ['G25','G26'], ['G27','G28'], ['G29','G30'], ['G31','G32'], ['G33']]
       }
     ];
 
-    // 통로 맞은편 랙 매핑 (방화셔터 구획별 홀/짝 반전 정확 반영)
+    // 통로 맞은편 랙 매핑 (G01·G12·G23은 벽/방화셔터 앞 단면 통로)
     const FACING_AISLE_3F = {
-      'G01': 'G02', 'G02': 'G01',
-      'G03': 'G04', 'G04': 'G03',
-      'G05': 'G06', 'G06': 'G05',
-      'G07': 'G08', 'G08': 'G07',
-      'G09': 'G10', 'G10': 'G09',
-      'G11': 'G10', // G10과 통로 분리 후 우측 방화셔터
-      'G12': 'G13', 'G13': 'G12',
-      'G14': 'G15', 'G15': 'G14',
-      'G16': 'G17', 'G17': 'G16',
-      'G18': 'G19', 'G19': 'G18',
-      'G20': 'G21', 'G21': 'G20',
-      'G22': '',    // 우측 방화셔터 앞 단면
-      'G23': 'G24', 'G24': 'G23',
-      'G25': 'G26', 'G26': 'G25',
-      'G27': 'G28', 'G28': 'G27',
-      'G29': 'G30', 'G30': 'G29',
-      'G31': 'G32', 'G32': 'G31',
-      'G33': ''     // 끝 단면 (03-01부터 시작)
+      'G01': '',
+      'G02': 'G03', 'G03': 'G02',
+      'G04': 'G05', 'G05': 'G04',
+      'G06': 'G07', 'G07': 'G06',
+      'G08': 'G09', 'G09': 'G08',
+      'G10': 'G11', 'G11': 'G10',
+      'G12': '',
+      'G13': 'G14', 'G14': 'G13',
+      'G15': 'G16', 'G16': 'G15',
+      'G17': 'G18', 'G18': 'G17',
+      'G19': 'G20', 'G20': 'G19',
+      'G21': 'G22', 'G22': 'G21',
+      'G23': '',
+      'G24': 'G25', 'G25': 'G24',
+      'G26': 'G27', 'G27': 'G26',
+      'G28': 'G29', 'G29': 'G28',
+      'G30': 'G31', 'G31': 'G30',
+      'G32': 'G33', 'G33': 'G32'
     };
 
     const ZONE_MIN_BAY_3F = { 'G33': 3 };
@@ -8592,9 +8592,12 @@ function onFallbackScanSuccess(decodedText) {
             : `<div style="font-size:11.5px; color:#64748b; margin-bottom:8px;">현재 화면에 ${mapRunMin}칸 이상 나란히 비어 있는 연속 빈자리가 없습니다.</div>`)
         : '';
 
+      const singleLabel = (selectedFloor === '3F')
+        ? (curZone === 'G01' ? '단면 통로 (벽 앞)' : '단면 통로 (방화셔터 앞)')
+        : '단면 보기';
       const dualBtnHtml = partnerZone
         ? `<button type="button" class="rm-ctrl-btn ${mapDualAisle ? 'on-teal' : ''}" onclick="toggleMapDualAisle()">↔ 맞은편 ${partnerZone} ${mapDualAisle ? '함께' : '보기'}</button>`
-        : `<span style="font-size:11px; font-weight:700; color:#64748b; padding:4px 6px; background:#f1f5f9; border-radius:6px;">단면 랙 (${curZone === 'G22' ? '셔터 앞' : '끝 통로'})</span>`;
+        : `<span style="font-size:11px; font-weight:700; color:#64748b; padding:4px 6px; background:#f1f5f9; border-radius:6px;">${singleLabel}</span>`;
 
       container.innerHTML = `
         ${floorPlanHtml}
