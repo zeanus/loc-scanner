@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-09-v23-field-pro-sku-tier-hold-scan -->
+  <!-- Build: 2026-12-09-v24-unattended-stability-light-sync -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1025,6 +1025,35 @@
       margin-bottom: 9px;
     }
 
+    /* ================= v24 무인 운영 안정화 · PC 동기화 상태 · 장기선점 경고 ================= */
+    .pc-sync-pill {
+      display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap;
+      margin-top: 4px; padding: 3px 8px; border-radius: 7px;
+      font-size: 11px; font-weight: 800; line-height: 1.3;
+      background: rgba(255,255,255,0.08); color: #cbd5e1;
+      border: 1px solid rgba(255,255,255,0.14);
+    }
+    .pc-sync-pill.st-ok {
+      background: rgba(22, 163, 74, 0.22); color: #86efac; border-color: rgba(74, 222, 128, 0.40);
+    }
+    .pc-sync-pill.st-warn {
+      background: rgba(217, 119, 6, 0.28); color: #fde68a; border-color: rgba(251, 191, 36, 0.55);
+    }
+    .pc-sync-pill.st-danger {
+      background: rgba(220, 38, 38, 0.34); color: #fecaca; border-color: rgba(248, 113, 113, 0.65);
+      animation: pulseWarn 1.8s infinite;
+    }
+    @keyframes pulseWarn {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.72; }
+    }
+    .badge-res-stale {
+      background: #fee2e2; color: #991b1b; border: 1px solid #f87171;
+    }
+    .loc-item.reserved.res-stale {
+      border-left-color: #dc2626; background: #fff1f2;
+    }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -1120,6 +1149,7 @@
         <div>
           <div class="audit-sum-title" id="unifiedHeaderTitle">📦 3F 통합 현황</div>
           <div style="font-size:11px; color:#94a3b8; margin-top:1px;" id="auditSyncInfo">불러오는 중...</div>
+          <div class="pc-sync-pill" id="pcSyncBadge">⏳ PC 동기화 시각 확인 중...</div>
         </div>
         <div class="unified-worker-pill">
           <span style="font-size:12px;">👤</span>
@@ -1609,6 +1639,84 @@
     let allData = [];
     let wmsMasterEmptyByFloor = { '1F': [], '2F': [], '3F': [] };
     let wmsAllocByLocMap = new Map(); // FR_LOC -> { loc, toLoc, skuId, skuName, qty, reason, palletId, workDt, count }
+    const PC_SYNC_META_KEY = 'wms_pc_sync_meta_v1';
+    const PC_SYNC_WARN_MIN = 30;
+    const PC_SYNC_DANGER_MIN = 60;
+    const STALE_RESERVE_MS = 2 * 60 * 60 * 1000; // 2시간 이상 장기 선점 경고
+    let pcSyncMeta = null; // { syncStr, histStr, syncMs, histMs, host, summary, mode }
+
+    function parsePcDtToMs(dtStr) {
+      const s = String(dtStr || '').trim();
+      const m = s.match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})(?::(\d{2}))?/);
+      if (!m) return 0;
+      const d = new Date(+m[1], +m[2] - 1, +m[3], +m[4], +m[5], +(m[6] || 0));
+      return isNaN(d.getTime()) ? 0 : d.getTime();
+    }
+
+    function loadSavedPcSyncMeta() {
+      try {
+        const raw = localStorage.getItem(PC_SYNC_META_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && (parsed.syncMs || parsed.syncStr)) pcSyncMeta = parsed;
+        }
+      } catch (e) {}
+      renderPcSyncBadge();
+    }
+
+    function formatShortHHMM(dtStr, ms) {
+      const s = String(dtStr || '').trim();
+      const m = s.match(/(\d{2}):(\d{2})/);
+      if (m) return `${m[1]}:${m[2]}`;
+      if (ms > 0) {
+        const d = new Date(ms);
+        return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      }
+      return '';
+    }
+
+    function formatElapsedKor(diffMin) {
+      if (diffMin < 1) return '방금 전';
+      if (diffMin < 60) return `${diffMin}분 전`;
+      const h = Math.floor(diffMin / 60);
+      const m = diffMin % 60;
+      return m > 0 ? `${h}시간 ${m}분 전` : `${h}시간 전`;
+    }
+
+    function renderPcSyncBadge() {
+      const el = document.getElementById('pcSyncBadge');
+      if (!el) return;
+      if (!pcSyncMeta || (!pcSyncMeta.syncMs && !pcSyncMeta.syncStr)) {
+        el.className = 'pc-sync-pill';
+        el.textContent = 'ℹ️ PC 동기화 시각 대기 (2_sheet v2.6 실행 후 표시)';
+        return;
+      }
+
+      const syncMs = pcSyncMeta.syncMs || parsePcDtToMs(pcSyncMeta.syncStr);
+      const syncHHMM = formatShortHHMM(pcSyncMeta.syncStr, syncMs);
+      const histHHMM = formatShortHHMM(pcSyncMeta.histStr, pcSyncMeta.histMs);
+      const histPart = histHHMM ? ` · 30일이력 ${histHHMM}` : '';
+
+      if (!syncMs) {
+        el.className = 'pc-sync-pill st-ok';
+        el.textContent = `🟢 PC 동기화 ${syncHHMM || pcSyncMeta.syncStr}${histPart}`;
+        return;
+      }
+
+      const diffMin = Math.max(0, Math.floor((Date.now() - syncMs) / 60000));
+      const agoTxt = formatElapsedKor(diffMin);
+
+      if (diffMin >= PC_SYNC_DANGER_MIN) {
+        el.className = 'pc-sync-pill st-danger';
+        el.textContent = `🔴 PC 동기화 중단 의심 ${syncHHMM} (${agoTxt})${histPart}`;
+      } else if (diffMin >= PC_SYNC_WARN_MIN) {
+        el.className = 'pc-sync-pill st-warn';
+        el.textContent = `🟠 PC 동기화 지연 ${syncHHMM} (${agoTxt}) · PC 확인${histPart}`;
+      } else {
+        el.className = 'pc-sync-pill st-ok';
+        el.textContent = `🟢 PC ${syncHHMM} 동기화 (${agoTxt})${histPart}`;
+      }
+    }
 
     function hydrateAllocRows(allocRows) {
       wmsAllocByLocMap = new Map();
@@ -1617,6 +1725,27 @@
         // r: [frLoc, toLoc, skuId, skuName, moveQty, confQty, rmk, palletNo, workDt, stat]
         const loc = String(r[0] || '').trim().toUpperCase();
         if (!loc) return;
+        if (loc === '__SYNC_META__') {
+          const syncStr = String(r[1] || r[8] || '').trim();
+          const histStr = String(r[2] || '').trim();
+          const host = String(r[3] || '').trim();
+          const rawSyncMs = Number(r[4]) || 0;
+          const rawHistMs = Number(r[5]) || 0;
+          const syncMs = rawSyncMs > 1000000000000 ? rawSyncMs : parsePcDtToMs(syncStr);
+          const histMs = rawHistMs > 1000000000000 ? rawHistMs : parsePcDtToMs(histStr);
+          pcSyncMeta = {
+            syncStr: syncStr,
+            histStr: histStr,
+            syncMs: syncMs,
+            histMs: histMs,
+            host: host,
+            summary: String(r[6] || '').trim(),
+            mode: String(r[7] || '').trim()
+          };
+          try { localStorage.setItem(PC_SYNC_META_KEY, JSON.stringify(pcSyncMeta)); } catch (e) {}
+          renderPcSyncBadge();
+          return;
+        }
         const toLoc = String(r[1] || '').trim();
         const skuId = String(r[2] || '').trim();
         const skuName = String(r[3] || '').trim();
@@ -2056,6 +2185,7 @@
       }
 
       loadCustom2FZones();
+      loadSavedPcSyncMeta();
       syncFloorUI();
       restoreQueueFromStorage();
       renderZonePanel();
@@ -3985,6 +4115,11 @@ function onFallbackScanSuccess(decodedText) {
     }
     window.addEventListener('scroll', updateScrollTopBtn, { passive: true });
 
+    let lastListPollTs = 0;
+    let lastAuditFetchTs = 0;
+    let lastAuditSyncedPcMs = 0;
+    const FULL_AUDIT_POLL_INTERVAL_MS = 120000; // 동료 실사 내역 전체 동기화 주기: 2분 (PC 갱신 감지 시 즉시)
+
     async function loadList(silent) {
       if (!GAS_API_URL) return;
       const reqFloor = selectedFloor;
@@ -4005,6 +4140,14 @@ function onFallbackScanSuccess(decodedText) {
         const auditJson = await auditRes.json().catch(() => null);
         if (reqFloor !== selectedFloor) return;
 
+        lastListPollTs = Date.now();
+
+        if (Array.isArray(json.allocRows)) {
+          hydrateAllocRows(json.allocRows);
+        } else if (auditJson && Array.isArray(auditJson.allocRows)) {
+          hydrateAllocRows(auditJson.allocRows);
+        }
+
         const newlyCompletedLocs = new Set();
         if (auditJson && auditJson.success && Array.isArray(auditJson.sysRows)) {
           if (Array.isArray(auditJson.masterEmpty)) {
@@ -4022,19 +4165,16 @@ function onFallbackScanSuccess(decodedText) {
           });
           buildAuditLookupIndexes();
           auditLoadedFloor = reqFloor;
+          lastAuditFetchTs = Date.now();
+          if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || []);
-          if (syncEl) syncEl.textContent = `🟢 실시간 전산 ${auditSysRows.length.toLocaleString()}건`;
-        }
-
-        if (Array.isArray(json.allocRows)) {
-          hydrateAllocRows(json.allocRows);
-        } else if (auditJson && Array.isArray(auditJson.allocRows)) {
-          hydrateAllocRows(auditJson.allocRows);
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · 자동절전 동기화`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
         serverFloorCounts = (json.success && json.counts) ? json.counts : null;
         rebuildMergedData();
+        renderPcSyncBadge();
 
         if (silent && newlyCompletedLocs.size > 0) {
           showToast(`🔄 동료 실사 내역 +${newlyCompletedLocs.size}칸 반영됨`);
@@ -4049,6 +4189,41 @@ function onFallbackScanSuccess(decodedText) {
               `<div class="card" style="text-align:center; color:#dc2626;">목록을 불러오지 못했습니다. 네트워크를 확인한 뒤 새로고침을 눌러주세요.</div>`;
           }
         }
+      }
+    }
+
+    // 경량 백그라운드 폴링: 가벼운 action=list만 먼저 확인하고, PC가 새로 동기화했거나 2분이 지났을 때만 전체 전산재고 수신
+    async function loadListLight() {
+      if (!GAS_API_URL) return;
+      const reqFloor = selectedFloor;
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=list&floor=${encodeURIComponent(reqFloor)}&t=${Date.now()}`);
+        const json = await res.json();
+        if (reqFloor !== selectedFloor || !json || !json.success) return;
+
+        lastListPollTs = Date.now();
+        const prevPcMs = (pcSyncMeta && pcSyncMeta.syncMs) ? pcSyncMeta.syncMs : 0;
+        if (Array.isArray(json.allocRows)) {
+          hydrateAllocRows(json.allocRows);
+        }
+        serverData = Array.isArray(json.data) ? json.data : [];
+        serverFloorCounts = json.counts || null;
+
+        const newPcMs = (pcSyncMeta && pcSyncMeta.syncMs) ? pcSyncMeta.syncMs : 0;
+        const pcJustUpdated = (newPcMs > 0 && newPcMs !== lastAuditSyncedPcMs);
+        const auditDue = (Date.now() - lastAuditFetchTs) >= FULL_AUDIT_POLL_INTERVAL_MS;
+
+        if (pcJustUpdated || auditDue || auditSysRows.length === 0) {
+          await loadList(true);
+          if (pcJustUpdated && prevPcMs > 0) {
+            showToast(`🔄 PC 최신 재고·할당 반영 완료 (${formatShortHHMM(pcSyncMeta.syncStr, newPcMs)})`);
+          }
+        } else {
+          rebuildMergedData();
+          renderPcSyncBadge();
+        }
+      } catch (e) {
+        renderPcSyncBadge();
       }
     }
 
@@ -4399,9 +4574,14 @@ function onFallbackScanSuccess(decodedText) {
           auditStateCls = ' st-extra';
         }
 
+        const resElapsedMs = (isRes && item.timestamp > 0) ? (Date.now() - item.timestamp) : 0;
+        const isStaleRes = isRes && resElapsedMs >= STALE_RESERVE_MS;
+        const staleResBadge = isStaleRes
+          ? `<span class="badge badge-res-stale">⏳ 장기선점 ${Math.floor(resElapsedMs / 3600000)}시간+</span>`
+          : '';
         const pendingClass = item.isPending ? ' pending-item' : '';
         const checkedClass = isChk ? ' checked' : '';
-        const cardStateCls = isRes ? 'reserved' : (isAlloc ? 'allocated' : '');
+        const cardStateCls = isRes ? (isStaleRes ? 'reserved res-stale' : 'reserved') : (isAlloc ? 'allocated' : '');
         const borderStyle = (!auditStateCls && !isEmptyLoc && !isRes && !isAlloc) ? 'border-left-color:#0284c7;' : '';
         const pendingBadge = item.isPending ? '<span class="badge badge-sync">저장중</span>' : '';
 
@@ -4464,6 +4644,7 @@ function onFallbackScanSuccess(decodedText) {
                 ${escapeHtml(item.code)}
                 <span class="badge ${statusBadgeCls}">${statusLabel}</span>
                 ${auditBadgeHtml}
+                ${staleResBadge}
                 ${holdStatusBadge}
                 ${expBadge}
                 ${allocDetailBadge}
@@ -4541,6 +4722,21 @@ function onFallbackScanSuccess(decodedText) {
           strip.classList.add('has-sel');
           statusTxt.textContent = `✅ ${checkedCount}건 선택됨 (선점 · 입고완료 · 복사)`;
           if (copyBtn) copyBtn.textContent = `📋 선택 복사 (${checkedCount})`;
+          const resBtn = document.getElementById('btnReserveSel');
+          if (resBtn) {
+            const checkedCodes = getCheckedCodes();
+            const allReserved = checkedCodes.length > 0 && checkedCodes.every(c => {
+              const found = allData.find(d => d.code === c);
+              return found && found.status === '선점중';
+            });
+            if (allReserved) {
+              resBtn.textContent = '🔓 선점해제';
+              resBtn.setAttribute('onclick', "batchUpdate('빈자리')");
+            } else {
+              resBtn.textContent = '🏷️ 선점';
+              resBtn.setAttribute('onclick', "batchUpdate('선점중')");
+            }
+          }
           defBar.style.display = 'none';
           selBar.style.display = 'flex';
         } else {
@@ -4614,18 +4810,30 @@ function onFallbackScanSuccess(decodedText) {
       });
     }
 
-    // ================= 다중 작업자 실시간 자동 동기화 =================
+    // ================= 다중 작업자 경량 자동 동기화 (화면 꺼짐 시 자동 절전) =================
     let multiWorkerSyncTimer = null;
 
     function startMultiWorkerAutoSync() {
       if (multiWorkerSyncTimer) clearInterval(multiWorkerSyncTimer);
       multiWorkerSyncTimer = setInterval(() => {
+        renderPcSyncBadge();
+        if (typeof document !== 'undefined' && document.hidden) return;
         if (isModalOpen || isQueueProcessing || syncQueue.length > 0) return;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         if (getCheckedCodes().length > 0) return;
-        loadList(true);
-      }, 25000);
+        loadListLight();
+      }, 30000);
     }
+
+    document.addEventListener('visibilitychange', function() {
+      if (document.hidden) return;
+      renderPcSyncBadge();
+      if (isModalOpen || isQueueProcessing || syncQueue.length > 0) return;
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+      if ((Date.now() - lastListPollTs) >= 20000) {
+        loadListLight();
+      }
+    });
 
     // 브라우저에서 직접 WMS 엑셀(.xlsx) 업로드 -> Google Sheet '전산재고' 탭 일괄 반영
     async function handleWmsExcelUpload(evt) {
@@ -4995,7 +5203,12 @@ function onFallbackScanSuccess(decodedText) {
             <input type="hidden" id="auditAct_0" value="${initQty}">
             <div class="empty-modal-quick-bar">
               <button type="button" class="btn btn-primary" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '빈자리등록')">📋 빈자리 등록</button>
-              <button type="button" class="btn btn-amber" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '선점중')">🏷️ 선점</button>
+              ${(() => {
+                const curItem = allData.find(d => String(d.code || '').toUpperCase() === loc);
+                return (curItem && curItem.status === '선점중')
+                  ? `<button type="button" class="btn btn-amber" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '빈자리')">🔓 선점 해제</button>`
+                  : `<button type="button" class="btn btn-amber" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '선점중')">🏷️ 선점</button>`;
+              })()}
               <button type="button" class="btn btn-green" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '입고완료')">✅ 입고완료</button>
             </div>
           </div>
