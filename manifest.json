@@ -1,7 +1,7 @@
 {
   "name": "빈 로케이션 · 재고조사 스캐너",
   "short_name": "재고스캐너",
-  "description": "물류센터 빈 로케이션 등록 · 재고조사 · 2D 랙 지도 스캐너",
+  "description": "물류센터 빈 로케이션 · 입고검수 · 재고조사 · 2D 랙 지도 스캐너",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

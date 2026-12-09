@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-10-v27.2-pwa-fullscreen -->
+  <!-- Build: 2026-12-10-v29-inbound-cloud-sync -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1515,6 +1515,207 @@
       color: #94a3b8; font-size: 13px; font-weight: 800; cursor: pointer;
     }
 
+    /* ================= v28: 입고검수 (ASN 대조 · 파렛트 누적 · 완박스/잔량박스 구분 · 사진 보고서 · 적치 선점) ================= */
+    .summary-tools-row {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-top: 8px;
+    }
+    .sum-tool-btn.t-inbound {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.44), rgba(5, 150, 105, 0.56));
+      border-color: rgba(110, 231, 183, 0.65); color: #ecfdf5;
+    }
+
+    .ib-session-bar {
+      display: flex; gap: 6px; align-items: center; flex-wrap: wrap;
+      background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 10px;
+      padding: 8px; margin-bottom: 8px;
+    }
+    .ib-session-bar select {
+      flex: 1; min-width: 130px; padding: 7px 8px; border: 1px solid #cbd5e1;
+      border-radius: 7px; font-size: 12.5px; font-weight: 800; background: #fff; color: #0f172a;
+    }
+    .ib-type-seg {
+      display: flex; background: #e2e8f0; padding: 2px; border-radius: 8px; gap: 2px;
+      width: 100%; margin-top: 4px;
+    }
+    .ib-type-seg .seg-btn { flex: 1; padding: 6px 4px; font-size: 12px; font-weight: 800; }
+
+    .ib-stats-grid {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 9px;
+    }
+    .ib-stat-box {
+      background: #0f172a; color: #f8fafc; border-radius: 9px; padding: 7px 4px; text-align: center;
+    }
+    .ib-stat-num { font-size: 13.5px; font-weight: 900; line-height: 1.2; }
+    .ib-stat-lbl { font-size: 10px; color: #94a3b8; margin-top: 2px; font-weight: 700; }
+
+    .ib-quick-add {
+      background: #f0fdfa; border: 1.5px solid #5eead4; border-radius: 11px;
+      padding: 9px; margin-bottom: 9px;
+    }
+    .ib-quick-btns {
+      display: flex; gap: 5px; margin-bottom: 7px; flex-wrap: wrap;
+    }
+    .ib-quick-btns .btn { padding: 8px 6px; font-size: 12px; }
+
+    .ib-item-card {
+      background: #fff; border: 1px solid #cbd5e1; border-left: 5px solid #64748b;
+      border-radius: 10px; padding: 10px 11px; margin-bottom: 8px; cursor: pointer;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .ib-item-card:active { background: #f8fafc; }
+    .ib-item-card.st-ok { border-left-color: #16a34a; background: #f0fdf4; }
+    .ib-item-card.st-issue { border-left-color: #dc2626; background: #fef2f2; }
+    .ib-item-card.st-unreg { border-left-color: #7c3aed; background: #faf5ff; }
+    .ib-item-card.st-pending { border-left-color: #94a3b8; background: #fff; }
+    .ib-card-head {
+      display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 4px;
+    }
+    .ib-card-sku { font-size: 13.5px; font-weight: 900; color: #0f172a; line-height: 1.3; }
+    .ib-box-pill-row {
+      display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin: 5px 0 4px 0;
+    }
+    .ib-pill-full {
+      background: #dbeafe; color: #1e40af; padding: 2px 7px; border-radius: 6px;
+      font-size: 11px; font-weight: 800;
+    }
+    .ib-pill-partial {
+      background: #ffedd5; color: #c2410c; border: 1px solid #fdba74;
+      padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 900;
+    }
+    .ib-pill-total {
+      background: #0f172a; color: #38bdf8; padding: 2px 7px; border-radius: 6px;
+      font-size: 11px; font-weight: 900;
+    }
+
+    /* 품목 상세 모달: 교차검증 + 완박스/잔량박스 구분 에디터 */
+    .ib-cross-box {
+      border-radius: 10px; padding: 8px 10px; margin-bottom: 9px;
+      font-size: 11.5px; font-weight: 700; line-height: 1.45;
+      background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1;
+    }
+    .ib-cross-warn {
+      margin-top: 4px; padding: 5px 8px; border-radius: 7px;
+      background: #fef2f2; border: 1px solid #fca5a5; color: #b91c1c; font-weight: 800;
+    }
+    .ib-live-summary {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px;
+      background: #0f172a; color: #fff; border-radius: 11px; padding: 8px 6px;
+      margin-bottom: 10px; text-align: center;
+    }
+    .ib-live-summary .num { font-size: 13.5px; font-weight: 900; }
+    .ib-live-summary .lbl { font-size: 10px; color: #94a3b8; margin-top: 2px; }
+
+    .ib-plt-editor {
+      border: 1.5px solid #cbd5e1; border-radius: 12px; padding: 10px;
+      background: #f8fafc; margin-bottom: 10px;
+    }
+    .ib-zone-full {
+      background: #eff6ff; border: 1.5px solid #93c5fd; border-radius: 9px;
+      padding: 8px; margin-bottom: 8px;
+    }
+    .ib-zone-partial {
+      background: #fff7ed; border: 1.5px solid #fb923c; border-radius: 9px;
+      padding: 8px; margin-bottom: 8px;
+    }
+    .ib-sub-title {
+      font-size: 11.5px; font-weight: 900; margin-bottom: 6px;
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .ib-full-grid {
+      display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto 1.15fr;
+      gap: 4px; align-items: end;
+    }
+    .ib-full-grid label, .ib-partial-grid label {
+      display: block; font-size: 10px; font-weight: 800; margin-bottom: 2px; text-align: center;
+    }
+    .ib-full-grid input, .ib-partial-grid input {
+      padding: 7px 4px !important; text-align: center; font-size: 14px !important; font-weight: 800;
+    }
+    .ib-partial-grid {
+      display: grid; grid-template-columns: 0.9fr 1.1fr 1.1fr; gap: 6px; align-items: end;
+    }
+    .ib-plt-preview {
+      background: #0f172a; color: #f8fafc; border-radius: 8px; padding: 7px 10px;
+      font-size: 12px; font-weight: 800; margin-bottom: 8px;
+      display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px;
+    }
+
+    .ib-plt-row {
+      background: #fff; border: 1px solid #cbd5e1; border-left: 4px solid #0284c7;
+      border-radius: 9px; padding: 8px 9px; margin-bottom: 6px;
+    }
+    .ib-plt-row.has-partial { border-left-color: #ea580c; }
+    .ib-plt-row-top {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px; margin-bottom: 3px;
+    }
+    .ib-plt-row-acts { display: flex; gap: 4px; flex-wrap: wrap; }
+
+    .ib-section-box {
+      border: 1px solid #cbd5e1; border-radius: 11px; padding: 10px;
+      background: #fff; margin-bottom: 10px;
+    }
+    .ib-photo-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; margin-top: 8px;
+    }
+    .ib-photo-card {
+      border: 1px solid #cbd5e1; border-radius: 8px; overflow: hidden; background: #f8fafc;
+    }
+    .ib-photo-card img {
+      width: 100%; height: 112px; object-fit: cover; display: block; cursor: pointer;
+    }
+    .ib-photo-foot {
+      padding: 5px; display: flex; gap: 4px; align-items: center;
+    }
+    .ib-photo-foot input {
+      padding: 4px 6px !important; font-size: 11px !important;
+    }
+
+    /* 사진 포함 인쇄/PDF 보고서 */
+    .ib-report-table {
+      width: 100%; border-collapse: collapse; font-size: 11px; margin-bottom: 12px;
+    }
+    .ib-report-table th, .ib-report-table td {
+      border: 1px solid #94a3b8; padding: 5px 4px; text-align: center;
+    }
+    .ib-report-table th { background: #e2e8f0; font-weight: 800; color: #0f172a; }
+    .ib-report-table td.left { text-align: left; }
+    .ib-report-photo-block {
+      border: 1px solid #cbd5e1; border-radius: 9px; padding: 9px; margin-bottom: 10px;
+      page-break-inside: avoid; background: #fff;
+    }
+    .ib-report-photo-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 6px;
+    }
+    .ib-report-photo-grid img {
+      width: 100%; max-height: 220px; object-fit: contain;
+      border: 1px solid #e2e8f0; border-radius: 6px; background: #0f172a;
+    }
+
+    @media print {
+      body * { visibility: hidden !important; }
+      #inboundReportModal, #inboundReportModal * { visibility: visible !important; }
+      #inboundReportModal {
+        position: static !important; inset: auto !important;
+        background: #fff !important; padding: 0 !important; display: block !important;
+      }
+      #inboundReportModal .modal-sheet {
+        max-width: 100% !important; max-height: none !important;
+        box-shadow: none !important; border-radius: 0 !important; padding: 8px !important;
+        overflow: visible !important;
+      }
+      .no-print { display: none !important; }
+    }
+
+    .ib-cloud-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      padding: 6px 9px; border-radius: 8px; margin-bottom: 8px;
+      font-size: 11.5px; font-weight: 800;
+      background: #f0f9ff; border: 1px solid #bae6fd; color: #0369a1;
+    }
+    .ib-cloud-bar.ok { background: #ecfdf5; border-color: #6ee7b7; color: #065f46; }
+    .ib-cloud-bar.warn { background: #fffbeb; border-color: #fcd34d; color: #92400e; }
+    .ib-cloud-bar.err { background: #fef2f2; border-color: #fca5a5; color: #991b1b; }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -1655,6 +1856,9 @@
         <div class="audit-progress-fill" id="auditProgressFill"></div>
       </div>
       <div class="summary-tools-row">
+        <button type="button" id="btnSumInbound" class="sum-tool-btn t-inbound" onclick="openInboundModal()">
+          📥 입고검수 <span id="stInboundBadge" style="opacity:0.9;"></span>
+        </button>
         <button type="button" id="btnSumRackMap" class="sum-tool-btn t-map" onclick="toggleViewMode()">
           🗺️ 2D 랙 지도
         </button>
@@ -2086,6 +2290,378 @@
       </div>
 
       <div id="consolListContainer" style="max-height:56vh; overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 6: 입고검수 워크스페이스 (ASN 대조 · 누적 · 이상보고 · 적치연동) ================= -->
+  <div id="inboundModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:94vh; padding:13px;">
+      <div class="modal-header">
+        <span class="modal-badge" style="background:#d1fae5; color:#065f46;">📥 입고검수 · 실시간 시트연동</span>
+        <div style="display:flex; gap:5px; align-items:center;">
+          <button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1;" onclick="syncInboundFromCloud(false)">🔄 동기화</button>
+          <button type="button" class="btn-xs" style="border-color:#059669; color:#065f46;" onclick="createNewInboundSessionPrompt()">+ 새 입고</button>
+          <button type="button" class="btn-xs" onclick="closeInboundModal()">닫기 ✕</button>
+        </div>
+      </div>
+
+      <!-- 구글 시트 [입고검수] 다중작업자 동기화 상태 바 -->
+      <div id="ibCloudSyncBar" class="ib-cloud-bar">
+        <span id="ibCloudSyncText">☁️ 구글 시트 [입고검수] 연결 확인 중...</span>
+      </div>
+
+      <!-- 세션 선택 · 입고 구분 · ASN 엑셀 업로드 -->
+      <div class="ib-session-bar">
+        <select id="ibSessionSelect" onchange="switchInboundSession(this.value)"></select>
+        <label class="btn-xs" style="background:#0d9488; color:#fff; border-color:#0d9488; cursor:pointer; padding:6px 9px;">
+          📤 ASN 엑셀
+          <input type="file" id="ibAsnFileInput" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleInboundAsnUpload(event)">
+        </label>
+        <div class="ib-type-seg" id="ibSessionTypeSeg">
+          <button type="button" class="seg-btn active" data-ibt="일반입고" onclick="setInboundSessionType('일반입고')">일반입고</button>
+          <button type="button" class="seg-btn" data-ibt="재고이관" onclick="setInboundSessionType('재고이관')">재고이관</button>
+          <button type="button" class="seg-btn" data-ibt="회수" onclick="setInboundSessionType('회수')">회수</button>
+        </div>
+        <input type="text" id="ibSessionMemo" placeholder="입고처 · 차량 · 전표 메모 (예: 본사 5톤 1차)" style="padding:7px 9px; font-size:12.5px; margin-top:4px;" onchange="saveInboundSessionMemo(this.value)">
+      </div>
+
+      <!-- 실시간 요약 통계 -->
+      <div class="ib-stats-grid">
+        <div class="ib-stat-box">
+          <div class="ib-stat-num" id="ibStatItems" style="color:#38bdf8;">0</div>
+          <div class="ib-stat-lbl">검수/전체품목</div>
+        </div>
+        <div class="ib-stat-box">
+          <div class="ib-stat-num" id="ibStatPlts" style="color:#5eead4;">0 PLT</div>
+          <div class="ib-stat-lbl">누적 파렛트</div>
+        </div>
+        <div class="ib-stat-box">
+          <div class="ib-stat-num" id="ibStatBoxes" style="color:#fde68a;">완0+잔0</div>
+          <div class="ib-stat-lbl">완박스·잔량</div>
+        </div>
+        <div class="ib-stat-box">
+          <div class="ib-stat-num" id="ibStatIssues" style="color:#f87171;">0</div>
+          <div class="ib-stat-lbl">이상·오류</div>
+        </div>
+      </div>
+
+      <!-- 바코드 스캔 · 글자 라벨 판독 · SKU 검색 빠른 추가 -->
+      <div class="ib-quick-add">
+        <div class="ib-quick-btns">
+          <button type="button" id="btnIbScanToggle" class="btn" style="background:#4f46e5;" onclick="toggleInboundScanner(false)">📷 바코드 스캔</button>
+          <button type="button" class="btn" style="background:#0d9488;" onclick="toggleInboundScanner(true)">🔤 라벨 글자읽기</button>
+          <button type="button" class="btn" style="background:#7c3aed; flex:0.85;" onclick="openNewInboundItemManual()">➕ 미등록 추가</button>
+        </div>
+
+        <div id="inlineInboundScannerSlot"></div>
+        <div id="ibInlineCamTools" class="inline-cam-tools" style="display:none;">
+          <button type="button" id="btnIbInlineZoom" class="btn btn-dark" onclick="cycleIbInlineZoom()">🔍 1.0x (넓게)</button>
+          <button type="button" class="btn btn-dark" onclick="toggleTorch()">🔦 라이트</button>
+        </div>
+        <div id="ibOcrCaptureBar" class="ocr-capture-bar" style="display:none;">
+          <button type="button" id="btnIbRunOcrSnap" class="btn btn-audit" style="padding:10px 8px; font-size:13.5px;" onclick="captureInboundLabelOcr()">📸 지금 라벨 판독</button>
+          <button type="button" class="btn btn-outline" style="flex:0.32; padding:10px 6px;" onclick="stopInboundScanner()">취소</button>
+        </div>
+        <div id="ibOcrStatusBox" class="ocr-status-box"></div>
+
+        <div class="ac-wrap" style="margin-bottom:0;">
+          <div class="row-flex" style="gap:5px;">
+            <input type="text" id="ibQuickSearchInput" placeholder="SKU · 상품명 · 바코드 검색 (BT 스캐너 바로 스캔 가능)"
+                   style="padding:8px 10px; font-size:13px;"
+                   oninput="onIbQuickSearchInput(this.value)"
+                   onkeydown="if(event.key==='Enter') onIbQuickSearchEnter()">
+            <button type="button" class="btn-xs" style="padding:8px 10px; background:#0284c7; color:#fff; border-color:#0284c7;" onclick="onIbQuickSearchEnter()">열기</button>
+          </div>
+          <div id="ibQuickAcDropdown" class="ac-dropdown"></div>
+        </div>
+      </div>
+
+      <!-- 필터 칩 -->
+      <div class="filter-scroll-wrap" id="ibFilterSeg" style="margin-bottom:7px;">
+        <button type="button" class="f-chip-btn active" data-ibf="ALL" onclick="setInboundFilter('ALL')">전체</button>
+        <button type="button" class="f-chip-btn" data-ibf="PENDING" onclick="setInboundFilter('PENDING')">미검수</button>
+        <button type="button" class="f-chip-btn f-empty" data-ibf="OK" onclick="setInboundFilter('OK')">✓ 정상</button>
+        <button type="button" class="f-chip-btn f-diff" data-ibf="ISSUE" onclick="setInboundFilter('ISSUE')">⚠️ 이상·오류</button>
+        <button type="button" class="f-chip-btn f-alloc" data-ibf="PARTIAL" onclick="setInboundFilter('PARTIAL')">🔸 잔량포함</button>
+      </div>
+
+      <!-- 검수 품목 리스트 -->
+      <div id="ibItemsList" style="max-height:38vh; overflow-y:auto; margin-bottom:10px;"></div>
+
+      <!-- 하단 마감 보고 액션 바 -->
+      <div class="row-flex" style="gap:5px; margin-bottom:6px;">
+        <button type="button" class="btn btn-amber" style="padding:10px 4px; font-size:12px;" onclick="copyInboundKakaoReport(false)">💬 전체 카톡복사</button>
+        <button type="button" class="btn btn-danger" style="padding:10px 4px; font-size:12px;" onclick="copyInboundKakaoReport(true)">⚠️ 오류만 복사</button>
+      </div>
+      <div class="row-flex" style="gap:5px;">
+        <button type="button" class="btn btn-green" style="padding:10px 4px; font-size:12.5px;" onclick="downloadInboundExcel()">📥 엑셀(.xlsx)</button>
+        <button type="button" class="btn btn-primary" style="padding:10px 4px; font-size:12.5px;" onclick="openInboundReportModal()">📸 사진 보고서</button>
+        <button type="button" class="btn btn-outline" style="flex:0.35; padding:10px 4px; font-size:12px; color:#dc2626;" onclick="clearCurrentInboundSession()">비우기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 7: 입고 품목 상세 (파렛트 누적 · 완박스/잔량박스 구분 · 사진 · 적치선점) ================= -->
+  <div id="inboundItemModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:94vh; padding:13px;">
+      <div class="modal-header">
+        <span class="modal-badge" style="background:#dbeafe; color:#1d4ed8;" id="ibItemModalBadge">📦 입고 품목 검수</span>
+        <div style="display:flex; gap:5px; align-items:center;">
+          <select id="ibEditType" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:800;">
+            <option value="일반입고">일반입고</option>
+            <option value="재고이관">재고이관</option>
+            <option value="회수">회수</option>
+          </select>
+          <button type="button" class="btn-xs" onclick="closeInboundItemModal()">닫기 ✕</button>
+        </div>
+      </div>
+
+      <!-- 품목 기본 정보 -->
+      <div class="ib-section-box" style="padding:9px; background:#f8fafc;">
+        <div class="row-flex" style="gap:6px; margin-bottom:6px;">
+          <div style="flex:0.9;">
+            <label style="display:block; font-size:10.5px; font-weight:800; color:#475569; margin-bottom:2px;">SKU ID</label>
+            <input type="text" id="ibEditSkuId" placeholder="예: GLMX124_V02" style="padding:7px 8px; font-size:13px; font-weight:800; text-transform:uppercase;" oninput="refreshInboundItemCrossCheck()">
+          </div>
+          <div style="flex:1.1;">
+            <label style="display:block; font-size:10.5px; font-weight:800; color:#475569; margin-bottom:2px;">바코드 (선택)</label>
+            <input type="text" id="ibEditBarcode" placeholder="880..." style="padding:7px 8px; font-size:12.5px;">
+          </div>
+        </div>
+        <div style="margin-bottom:6px;">
+          <label style="display:block; font-size:10.5px; font-weight:800; color:#475569; margin-bottom:2px;">SKU명 (상품명)</label>
+          <input type="text" id="ibEditSkuName" placeholder="상품명 입력" style="padding:7px 8px; font-size:13px; font-weight:700;">
+        </div>
+        <div class="row-flex" style="gap:6px;">
+          <div style="flex:1;">
+            <label style="display:block; font-size:10.5px; font-weight:800; color:#1d4ed8; margin-bottom:2px;">박스 입수 (EA/박스)</label>
+            <input type="number" id="ibEditPack" min="1" value="1" style="padding:7px 8px; font-size:14px; font-weight:900; text-align:center;" oninput="onIbItemSpecChanged()">
+          </div>
+          <div style="flex:1;">
+            <label style="display:block; font-size:10.5px; font-weight:800; color:#0f766e; margin-bottom:2px;">ASN 등록수량 (EA · 0=미등록)</label>
+            <input type="number" id="ibEditAsnQty" min="0" value="0" style="padding:7px 8px; font-size:14px; font-weight:900; text-align:center;" oninput="onIbItemSpecChanged()">
+          </div>
+        </div>
+      </div>
+
+      <!-- 기존 창고 전산재고 교차 확인 (입수 불일치 · 유통기한 역전 FEFO 경고) -->
+      <div id="ibCrossCheckBox" class="ib-cross-box"></div>
+
+      <!-- 실시간 누적 집계 바 (완박스 vs 잔량박스 구분) -->
+      <div class="ib-live-summary" id="ibItemLiveSummary">
+        <div>
+          <div class="num" id="ibSumPlt" style="color:#5eead4;">0 PLT</div>
+          <div class="lbl">누적 파렛트</div>
+        </div>
+        <div>
+          <div class="num" id="ibSumFull" style="color:#93c5fd;">0박스</div>
+          <div class="lbl" id="ibSumFullEa">완박스 0EA</div>
+        </div>
+        <div>
+          <div class="num" id="ibSumPartial" style="color:#fdba74;">0박스</div>
+          <div class="lbl" id="ibSumPartialEa">잔량 0EA</div>
+        </div>
+        <div>
+          <div class="num" id="ibSumDiff" style="color:#4ade80;">0 EA</div>
+          <div class="lbl" id="ibSumDiffLbl">총 실입고</div>
+        </div>
+      </div>
+
+      <!-- 파렛트 1개 추가/수정 입력 카드 -->
+      <div class="ib-plt-editor" id="ibPalletEditorCard">
+        <div class="ib-sub-title" style="color:#0f172a; margin-bottom:8px;">
+          <span id="ibPltFormTitle">➕ 1번 파렛트 입력</span>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="btn-xs" style="border-color:#0d9488; color:#0f766e;" onclick="startIbItemLabelOcr()">🔤 라벨읽기</button>
+            <button type="button" id="btnIbPltCancelEdit" class="btn-xs" style="display:none;" onclick="resetIbPalletForm()">수정 취소</button>
+          </div>
+        </div>
+
+        <!-- 인라인 OCR 슬롯 (품목 상세 모달 내부) -->
+        <div id="inlineIbItemScannerSlot"></div>
+        <div id="ibItemOcrBar" class="ocr-capture-bar" style="display:none;">
+          <button type="button" id="btnIbItemRunOcr" class="btn btn-audit" style="padding:9px 6px; font-size:13px;" onclick="captureIbItemPalletOcr()">📸 라벨 LOT·유통기한 판독</button>
+          <button type="button" class="btn btn-outline" style="flex:0.32; padding:9px 6px;" onclick="stopInboundScanner()">취소</button>
+        </div>
+
+        <!-- ① 완박스 입력 영역 -->
+        <div class="ib-zone-full">
+          <div class="ib-sub-title" style="color:#1e40af;">
+            <span>📦 완박스 수량 (한 층 × 단수 + 상단 완박스)</span>
+            <span id="ibPltFullCalcLbl" style="font-size:11px;">0 완박스</span>
+          </div>
+          <div class="ib-full-grid">
+            <div>
+              <label style="color:#1e40af;">한 층</label>
+              <input type="number" id="ibPltLayers" min="0" placeholder="8" oninput="recalcIbPalletFromGrid()">
+            </div>
+            <div class="pcalc-op">×</div>
+            <div>
+              <label style="color:#1e40af;">단수</label>
+              <input type="number" id="ibPltTiers" min="0" placeholder="5" oninput="recalcIbPalletFromGrid()">
+            </div>
+            <div class="pcalc-op">+</div>
+            <div>
+              <label style="color:#1e40af;">상단완박스</label>
+              <input type="number" id="ibPltTopFull" min="0" value="0" oninput="recalcIbPalletFromGrid()">
+            </div>
+            <div class="pcalc-op">=</div>
+            <div>
+              <label style="color:#1d4ed8;">완박스(직접)</label>
+              <input type="number" id="ibPltFullBoxes" min="0" value="0" oninput="updateIbPalletPreview()">
+            </div>
+          </div>
+        </div>
+
+        <!-- ② 상단 잔량박스(완박스 아님) 별도 구분 입력 영역 -->
+        <div class="ib-zone-partial">
+          <div class="ib-sub-title" style="color:#c2410c;">
+            <span>🔸 상단 잔량박스 (완박스 아닌 끝수/오픈박스)</span>
+            <button type="button" class="btn-xs" style="border-color:#fdba74; color:#c2410c; background:#fff;" onclick="clearIbPartialInputs()">잔량 없음</button>
+          </div>
+          <div class="ib-partial-grid">
+            <div>
+              <label style="color:#c2410c;">잔량박스 수</label>
+              <input type="number" id="ibPltPartialBoxes" min="0" value="0" oninput="updateIbPalletPreview()">
+            </div>
+            <div>
+              <label style="color:#c2410c;">잔량 내 EA 합계</label>
+              <input type="number" id="ibPltPartialEa" min="0" value="0" placeholder="예: 19" oninput="onIbPartialEaInput()">
+            </div>
+            <div>
+              <label style="color:#9a3412;">잔량 메모</label>
+              <input type="text" id="ibPltPartialNote" placeholder="예: 상단19EA" style="font-size:12px !important; font-weight:700;">
+            </div>
+          </div>
+          <div id="ibPartialWarnMsg" style="display:none; font-size:11px; color:#b91c1c; font-weight:800; margin-top:5px;"></div>
+        </div>
+
+        <!-- ③ 제조 LOT (파렛트ID) & 유통기한 -->
+        <div class="row-flex" style="gap:6px; margin-bottom:8px;">
+          <div style="flex:1;">
+            <label style="display:block; font-size:10.5px; font-weight:800; color:#0369a1; margin-bottom:2px;">제조 LOT (파렛트ID)</label>
+            <input type="text" id="ibPltLot" placeholder="예: CGG011" style="padding:7px 8px; font-size:13px; font-weight:800; text-transform:uppercase;">
+          </div>
+          <div style="flex:1;">
+            <label style="display:block; font-size:10.5px; font-weight:800; color:#0369a1; margin-bottom:2px;">유통기한 (8자리 자동변환)</label>
+            <input type="text" id="ibPltExp" placeholder="2029-07-09" style="padding:7px 8px; font-size:13px; font-weight:800;" oninput="onIbExpInputFormat(this)">
+          </div>
+        </div>
+
+        <!-- 이번 파렛트 미리보기 + 추가 버튼 -->
+        <div class="ib-plt-preview" id="ibPltPreviewBar">
+          <span>이번 파렛트: 완 0박스 + 잔량 0박스(0EA)</span>
+          <strong style="color:#38bdf8;">합계 0 EA</strong>
+        </div>
+        <button type="button" id="btnIbAddPallet" class="btn btn-primary" style="width:100%; padding:10px; font-size:13.5px;" onclick="commitIbPalletEntry()">
+          ➕ 이 파렛트 누적 추가
+        </button>
+      </div>
+
+      <!-- 누적 파렛트 목록 -->
+      <div style="margin-bottom:10px;">
+        <div class="card-title" style="margin-bottom:5px;">
+          <span>📋 누적 파렛트 내역 (<span id="ibPltListCount">0</span> PLT)</span>
+          <span style="font-size:11px; color:#64748b;">동일 스펙은 [📋 복제]로 1초 누적</span>
+        </div>
+        <div id="ibPalletList"></div>
+      </div>
+
+      <!-- ⚠️ 입고 이상 · 파손 · 처리상태 -->
+      <div class="ib-section-box">
+        <div class="card-title" style="margin-bottom:6px;">
+          <span>⚠️ 입고 이상 · 파손 · 처리상태</span>
+          <select id="ibEditProcStatus" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:800;">
+            <option value="검수완료">검수완료</option>
+            <option value="전산반영 요청">전산반영 요청</option>
+            <option value="화주보고 대기">화주보고 대기</option>
+            <option value="확인중">확인중</option>
+            <option value="보류">보류</option>
+            <option value="반품/회수 대기">반품/회수 대기</option>
+            <option value="처리완료">처리완료</option>
+          </select>
+        </div>
+
+        <div class="chip-wrap" id="ibIssueChips">
+          <span class="chip" data-iss="정상" onclick="toggleIbIssueChip('정상')">✓ 정상</span>
+          <span class="chip" data-iss="과입고" onclick="toggleIbIssueChip('과입고')">과입고</span>
+          <span class="chip" data-iss="부족" onclick="toggleIbIssueChip('부족')">부족</span>
+          <span class="chip" data-iss="파손(외관이상)" onclick="toggleIbIssueChip('파손(외관이상)')">파손(외관이상)</span>
+          <span class="chip" data-iss="센터파손" onclick="toggleIbIssueChip('센터파손')">센터파손</span>
+          <span class="chip" data-iss="미등록 제품" onclick="toggleIbIssueChip('미등록 제품')">미등록 제품</span>
+          <span class="chip" data-iss="전산문제" onclick="toggleIbIssueChip('전산문제')">전산문제</span>
+          <span class="chip" data-iss="유통기한이상" onclick="toggleIbIssueChip('유통기한이상')">유통기한이상</span>
+        </div>
+
+        <div class="row-flex" style="gap:6px; margin-bottom:8px;">
+          <div style="flex:1;">
+            <label style="display:block; font-size:10.5px; font-weight:800; color:#b91c1c; margin-bottom:2px;">파손/불량 박스</label>
+            <input type="number" id="ibEditDmgBox" min="0" value="0" style="padding:6px; text-align:center; font-weight:800;" oninput="recalcIbDamageEa()">
+          </div>
+          <div style="flex:1;">
+            <label style="display:block; font-size:10.5px; font-weight:800; color:#b91c1c; margin-bottom:2px;">파손/불량 낱개(EA)</label>
+            <input type="number" id="ibEditDmgEa" min="0" value="0" style="padding:6px; text-align:center; font-weight:800;">
+          </div>
+        </div>
+
+        <div class="chip-wrap" style="margin-bottom:6px;">
+          <span class="chip" onclick="appendIbMemoChip('상단 잔량박스 확인')">상단 잔량박스 확인</span>
+          <span class="chip" onclick="appendIbMemoChip('정상카톤 여유마진 참고')">정상카톤 여유마진 참고</span>
+          <span class="chip" onclick="appendIbMemoChip('외관 파손')">외관 파손</span>
+          <span class="chip" onclick="appendIbMemoChip('라벨 미부착')">라벨 미부착</span>
+          <span class="chip" onclick="appendIbMemoChip('샘플 회수')">샘플 회수</span>
+        </div>
+        <input type="text" id="ibEditMemo" placeholder="상세 특이사항 메모 (선택)" style="padding:8px 10px; font-size:12.5px;">
+      </div>
+
+      <!-- 📸 현장 사진 첨부 -->
+      <div class="ib-section-box">
+        <div class="card-title" style="margin-bottom:6px;">
+          <span>📸 현장 사진 첨부 (<span id="ibPhotoCount">0</span>/4장)</span>
+          <div style="display:flex; gap:5px;">
+            <label class="btn-xs" style="background:#2563eb; color:#fff; border-color:#2563eb; cursor:pointer;">
+              📷 촬영
+              <input type="file" id="ibPhotoCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleIbPhotoSelect(event)">
+            </label>
+            <label class="btn-xs" style="cursor:pointer;">
+              🖼️ 앨범
+              <input type="file" id="ibPhotoGalInput" accept="image/*" multiple style="display:none;" onchange="handleIbPhotoSelect(event)">
+            </label>
+          </div>
+        </div>
+        <div id="ibPhotoGrid" class="ib-photo-grid"></div>
+      </div>
+
+      <!-- 🎯 적치 빈자리 자동 추천 & 지게차 실시간 선점 연동 -->
+      <div class="putaway-rec-box" id="ibPutawaySection" style="margin-bottom:11px;"></div>
+
+      <!-- 하단 저장 버튼 -->
+      <div class="row-flex" style="gap:6px;">
+        <button type="button" class="btn btn-outline" style="flex:0.28; padding:11px 4px; color:#dc2626;" onclick="deleteCurrentInboundItem()">삭제</button>
+        <button type="button" class="btn btn-outline" style="flex:0.32; padding:11px 4px;" onclick="closeInboundItemModal()">닫기</button>
+        <button type="button" class="btn btn-green" style="flex:0.85; padding:11px 6px;" onclick="saveCurrentInboundItem()">⚡ 검수 저장 완료</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 8: 현장사진 포함 입고오류·검수 보고서 (PDF 인쇄 / 카톡 공유) ================= -->
+  <div id="inboundReportModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:94vh; max-width:680px; padding:14px;">
+      <div class="modal-header no-print">
+        <span class="modal-badge" style="background:#dbeafe; color:#1d4ed8;">📸 입고검수 · 현장사진 보고서</span>
+        <button type="button" class="btn-xs" onclick="closeInboundReportModal()">닫기 ✕</button>
+      </div>
+
+      <div class="row-flex no-print" style="gap:6px; margin-bottom:10px; flex-wrap:wrap;">
+        <div class="status-seg" id="ibReportScopeSeg" style="flex:1;">
+          <button type="button" class="seg-btn active" data-rs="ISSUE" onclick="setIbReportScope('ISSUE')">⚠️ 이상·오류 건만</button>
+          <button type="button" class="seg-btn" data-rs="ALL" onclick="setIbReportScope('ALL')">📋 전체 품목</button>
+        </div>
+        <button type="button" class="btn-xs" style="background:#2563eb; color:#fff; border-color:#2563eb; padding:7px 11px;" onclick="window.print()">🖨️ PDF 저장 / 인쇄</button>
+        <button type="button" class="btn-xs" style="background:#0d9488; color:#fff; border-color:#0d9488; padding:7px 10px;" onclick="copyInboundKakaoReport(ibReportScope === 'ISSUE')">💬 카톡 복사</button>
+      </div>
+
+      <div id="inboundReportPrintArea"></div>
     </div>
   </div>
 
@@ -2749,6 +3325,7 @@
       syncBtScannerUI();
       initBtScannerListener();
       initFullscreenAndPwa();
+      initInboundModule();
 
       loadCustom2FZones();
       loadSavedPcSyncMeta();
@@ -3910,7 +4487,7 @@
       if (!isScanning || activeEngine !== 'native') return;
 
       const video = document.getElementById('nativeVideo');
-      const canScanNow = (!isModalOpen || scanTargetMode === 'physical');
+      const canScanNow = (!isModalOpen || scanTargetMode === 'physical' || scanTargetMode === 'inbound');
       if (canScanNow && !isDetecting && video.readyState >= 2 && video.videoWidth > 0) {
         isDetecting = true;
         try {
@@ -4197,7 +4774,7 @@
     async function runIosFrameScanTick() {
       if (!isScanning || activeEngine !== 'ios-stream') return;
       const video = document.getElementById('nativeVideo');
-      const canScanNow = (!isModalOpen || scanTargetMode === 'physical') && !isOcrWideMode;
+      const canScanNow = (!isModalOpen || scanTargetMode === 'physical' || scanTargetMode === 'inbound') && !isOcrWideMode;
       if (canScanNow && !isDetecting && video && video.readyState >= 2 && video.videoWidth > 0 && window._iosFileScanner) {
         isDetecting = true;
         try {
@@ -4229,7 +4806,7 @@
     }
 
 function onFallbackScanSuccess(decodedText) {
-      if (isModalOpen && scanTargetMode !== 'physical') return;
+      if (isModalOpen && scanTargetMode !== 'physical' && scanTargetMode !== 'inbound') return;
       const code = decodedText.trim().toUpperCase();
       const strict = (scanTargetMode === 'location') && (scanMode !== 'item') && document.getElementById('chkStrictFormat').checked;
       if (strict && !LOCATION_REGEX.test(code)) {
@@ -4377,6 +4954,13 @@ function onFallbackScanSuccess(decodedText) {
 
 
     function handleValidScan(code) {
+      if (scanTargetMode === 'inbound') {
+        if (isOcrWideMode) return;
+        if (navigator.vibrate) navigator.vibrate(60);
+        playBeep(1480, 0.08);
+        handleInboundBarcodeScanned(code);
+        return;
+      }
       if (scanTargetMode === 'physical') {
         if (isOcrWideMode) return;
         if (navigator.vibrate) navigator.vibrate(60);
@@ -4755,6 +5339,17 @@ function onFallbackScanSuccess(decodedText) {
       if (!code) return;
       initAudio();
       playBeep(1480, 0.06);
+
+      const ibItemOpen = document.getElementById('inboundItemModal').classList.contains('open');
+      const ibMainOpen = document.getElementById('inboundModal').classList.contains('open');
+      if (ibItemOpen) {
+        handleInboundItemBtScan(code);
+        return;
+      }
+      if (ibMainOpen) {
+        handleInboundBarcodeScanned(code);
+        return;
+      }
 
       const auditOpen = document.getElementById('auditModal').classList.contains('open');
       if (auditOpen) {
@@ -8472,7 +9067,7 @@ function onFallbackScanSuccess(decodedText) {
 
     // ================= v25 2단계: 합적 추천 · 적치 빈자리 추천 · 연속 실사 · 카톡 보고 =================
     function hasAnyOpenModal() {
-      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal'];
+      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal'];
       return ids.some(id => {
         const el = document.getElementById(id);
         return !!(el && el.classList.contains('open'));
@@ -9708,6 +10303,2087 @@ function onFallbackScanSuccess(decodedText) {
       try { sessionStorage.setItem('pwa_bar_dismissed', '1'); } catch (e) {}
       const bar = document.getElementById('pwaInstallBar');
       if (bar) bar.classList.remove('show');
+    }
+
+    // ================= v28: 입고검수 풀 패키지 (ASN 대조 · 완박스/잔량박스 구분 · 사진 보고서 · 2D 적치선점) =================
+    const InboundDB = {
+      _dbPromise: null,
+      open() {
+        if (this._dbPromise) return this._dbPromise;
+        this._dbPromise = new Promise((resolve) => {
+          if (!('indexedDB' in window)) { resolve(null); return; }
+          try {
+            const req = indexedDB.open('WmsInboundInspectionDB_v1', 1);
+            req.onupgradeneeded = (e) => {
+              const db = e.target.result;
+              if (!db.objectStoreNames.contains('sessions')) {
+                db.createObjectStore('sessions', { keyPath: 'id' });
+              }
+            };
+            req.onsuccess = (e) => resolve(e.target.result);
+            req.onerror = () => resolve(null);
+          } catch (e) { resolve(null); }
+        });
+        return this._dbPromise;
+      },
+      async saveSession(sessionObj) {
+        const db = await this.open();
+        if (!db) {
+          try { localStorage.setItem('wms_ib_fallback_' + sessionObj.id, JSON.stringify(sessionObj)); } catch (e) {}
+          return;
+        }
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction('sessions', 'readwrite');
+            tx.objectStore('sessions').put(sessionObj);
+            tx.oncomplete = () => resolve(true);
+            tx.onerror = () => resolve(false);
+          } catch (e) { resolve(false); }
+        });
+      },
+      async loadAllSessions() {
+        const db = await this.open();
+        if (!db) return [];
+        return new Promise((resolve) => {
+          try {
+            const tx = db.transaction('sessions', 'readonly');
+            const req = tx.objectStore('sessions').getAll();
+            req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+            req.onerror = () => resolve([]);
+          } catch (e) { resolve([]); }
+        });
+      }
+    };
+
+    let ibSessions = [];
+    let ibActiveSessionId = '';
+    let ibFilter = 'ALL'; // 'ALL' | 'PENDING' | 'OK' | 'ISSUE' | 'PARTIAL'
+    let ibEditingItemId = '';
+    let ibEditPallets = [];
+    let ibEditDeletedPids = [];
+    let ibEditIssues = new Set();
+    let ibEditPhotos = [];
+    let ibEditDeletedPhotoIds = [];
+    let ibEditAssignedLocs = [];
+    let ibEditingPltIdx = -1;
+    let ibReportScope = 'ISSUE';
+    let ibCloudStatus = 'idle'; // 'idle' | 'ok' | 'not_installed' | 'error'
+    let ibLastCloudSyncTs = 0;
+    let ibAutoSyncTimer = null;
+
+    function getTodayYmd() {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    }
+
+    function createBlankInboundSession(labelSuffix) {
+      const ymd = getTodayYmd();
+      const id = `IB_${ymd}_${Date.now().toString(36).slice(-4)}`;
+      const title = labelSuffix ? `${ymd} ${labelSuffix}` : `${ymd} 입고검수`;
+      return {
+        id: id,
+        date: ymd,
+        title: title,
+        inType: '일반입고',
+        memo: '',
+        createdAt: Date.now(),
+        items: []
+      };
+    }
+
+    function getActiveInboundSession() {
+      let s = ibSessions.find(x => x.id === ibActiveSessionId);
+      if (!s) {
+        if (ibSessions.length === 0) {
+          s = createBlankInboundSession('');
+          ibSessions.push(s);
+          InboundDB.saveSession(s);
+        } else {
+          s = ibSessions[0];
+        }
+        ibActiveSessionId = s.id;
+      }
+      return s;
+    }
+
+    async function persistActiveInboundSession() {
+      const s = getActiveInboundSession();
+      s.updatedAt = Date.now();
+      await InboundDB.saveSession(s);
+      updateInboundMainBadge();
+    }
+
+    async function initInboundModule() {
+      const loaded = await InboundDB.loadAllSessions();
+      loaded.sort((a, b) => (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0));
+      ibSessions = loaded;
+      const today = getTodayYmd();
+      const todaySess = ibSessions.find(s => s.date === today);
+      if (todaySess) {
+        ibActiveSessionId = todaySess.id;
+      } else {
+        const fresh = createBlankInboundSession('');
+        ibSessions.unshift(fresh);
+        ibActiveSessionId = fresh.id;
+        await InboundDB.saveSession(fresh);
+      }
+      updateInboundMainBadge();
+      // 앱 시작 시 구글 시트 [입고검수] 탭에서 동료 작업자 내역 자동 수신
+      syncInboundFromCloud(true);
+    }
+
+    function updateIbCloudBarUI(state, msg) {
+      ibCloudStatus = state;
+      const bar = document.getElementById('ibCloudSyncBar');
+      const txt = document.getElementById('ibCloudSyncText');
+      if (!bar || !txt) return;
+      bar.className = 'ib-cloud-bar' + (state === 'ok' ? ' ok' : (state === 'not_installed' ? ' warn' : (state === 'error' ? ' err' : '')));
+      txt.textContent = msg;
+    }
+
+    function mergeInboundSessionsFromServer(serverSessions) {
+      if (!Array.isArray(serverSessions)) return false;
+      let changed = false;
+      const localMap = new Map(ibSessions.map(s => [s.id, s]));
+
+      serverSessions.forEach(ss => {
+        if (!ss || !ss.id) return;
+        const localSess = localMap.get(ss.id);
+        if (!localSess) {
+          ibSessions.push(ss);
+          InboundDB.saveSession(ss);
+          changed = true;
+          return;
+        }
+        // 세션 메타 병합
+        if (ss.title && ss.title !== localSess.title) { localSess.title = ss.title; changed = true; }
+        if (ss.inType && ss.inType !== localSess.inType) { localSess.inType = ss.inType; changed = true; }
+        if (ss.memo && ss.memo !== localSess.memo) { localSess.memo = ss.memo; changed = true; }
+
+        // 품목 단위 병합 (서버 사진 URL 보존 + 로컬 캐시 dataUrl 유지)
+        const localItemMap = new Map((localSess.items || []).map(it => [it.id, it]));
+        (ss.items || []).forEach(srvIt => {
+          const locIt = localItemMap.get(srvIt.id);
+          if (!locIt) {
+            localSess.items.push(srvIt);
+            changed = true;
+          } else {
+            const locPhotoById = new Map((locIt.photos || []).map(p => [String(p.id), p]));
+            const mergedPhotos = (srvIt.photos || []).map(sp => {
+              const lp = locPhotoById.get(String(sp.id));
+              return Object.assign({}, lp || {}, sp);
+            });
+            // 아직 서버 업로드 안 된 로컬 사진이 있으면 유지
+            (locIt.photos || []).forEach(lp => {
+              if (!lp.url && lp.dataUrl && !mergedPhotos.some(mp => String(mp.id) === String(lp.id))) {
+                mergedPhotos.push(lp);
+              }
+            });
+
+            if ((srvIt.updatedAt || 0) >= (locIt.updatedAt || 0) || (srvIt.pallets || []).length !== (locIt.pallets || []).length) {
+              Object.assign(locIt, srvIt, { photos: mergedPhotos });
+              changed = true;
+            }
+          }
+        });
+
+        localSess.updatedAt = Math.max(localSess.updatedAt || 0, ss.updatedAt || 0);
+        InboundDB.saveSession(localSess);
+      });
+
+      ibSessions.sort((a, b) => {
+        if (a.date !== b.date) return String(b.date || '').localeCompare(String(a.date || ''));
+        return (b.updatedAt || b.createdAt || 0) - (a.updatedAt || a.createdAt || 0);
+      });
+
+      // 현재 선택된 세션이 비어 있고 서버에 오늘 세션이 있으면 자동으로 오늘 공유 세션 선택
+      const cur = ibSessions.find(s => s.id === ibActiveSessionId);
+      if (cur && (!cur.items || cur.items.length === 0)) {
+        const today = getTodayYmd();
+        const richer = ibSessions.find(s => s.date === today && s.items && s.items.length > 0);
+        if (richer && richer.id !== cur.id) {
+          ibActiveSessionId = richer.id;
+          changed = true;
+        }
+      }
+      return changed;
+    }
+
+    async function syncInboundFromCloud(silent) {
+      if (!GAS_API_URL) return false;
+      if (!silent) updateIbCloudBarUI('idle', '⏳ 구글 시트 [입고검수] 동기화 중...');
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=inboundData&days=14&t=${Date.now()}`);
+        const json = await res.json();
+        if (!json || !json.success) {
+          // 기존 Code.gs에 입고검수 1줄 연결 전인 경우 안내
+          updateIbCloudBarUI('not_installed', '⚠️ 시트 미연결 (Apps Script 입고검수 연동 추가 후 실시간 공유)');
+          return false;
+        }
+        ibLastCloudSyncTs = Date.now();
+        const changed = mergeInboundSessionsFromServer(json.sessions || []);
+        const hhmm = formatShortHHMM('', ibLastCloudSyncTs);
+        const totalSrvItems = (json.sessions || []).reduce((acc, s) => acc + ((s.items || []).length), 0);
+        updateIbCloudBarUI('ok', `☁️ 구글 시트 [입고검수] 실시간 공유중 · ${hhmm} (최근 14일 ${totalSrvItems}건)`);
+        updateInboundMainBadge();
+
+        const modalOpen = document.getElementById('inboundModal').classList.contains('open');
+        const itemOpen = document.getElementById('inboundItemModal').classList.contains('open');
+        if (modalOpen && !itemOpen) {
+          renderInboundModal();
+        }
+        if (!silent) {
+          showToast(changed ? '🔄 동료 입고검수 내역이 반영되었습니다!' : '✅ 최신 구글 시트 상태입니다.');
+        }
+        return true;
+      } catch (err) {
+        updateIbCloudBarUI('error', '📴 오프라인 모드 (폰에 자동 저장됨 · 연결 시 재동기화)');
+        return false;
+      }
+    }
+
+    function startInboundAutoSync() {
+      stopInboundAutoSync();
+      ibAutoSyncTimer = setInterval(() => {
+        if (document.hidden) return;
+        const modalOpen = document.getElementById('inboundModal').classList.contains('open');
+        const itemOpen = document.getElementById('inboundItemModal').classList.contains('open');
+        if (!modalOpen || itemOpen) return;
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        syncInboundFromCloud(true);
+      }, 20000);
+    }
+
+    function stopInboundAutoSync() {
+      if (ibAutoSyncTimer) {
+        clearInterval(ibAutoSyncTimer);
+        ibAutoSyncTimer = null;
+      }
+    }
+
+    async function pushInboundItemToCloud(sess, item, deletedPids, deletedPhotoIds) {
+      if (!GAS_API_URL) return;
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const payload = {
+        action: 'saveInboundItem',
+        worker: worker,
+        deletedPids: deletedPids || [],
+        deletedPhotoIds: deletedPhotoIds || [],
+        session: {
+          id: sess.id,
+          date: sess.date,
+          title: sess.title,
+          inType: sess.inType || '일반입고',
+          memo: sess.memo || ''
+        },
+        item: {
+          id: item.id,
+          inType: item.inType || sess.inType || '일반입고',
+          skuId: item.skuId,
+          skuName: item.skuName,
+          barcode: item.barcode || '',
+          packQty: item.packQty || 1,
+          asnQty: item.asnQty || 0,
+          pallets: item.pallets || [],
+          issues: item.issues || [],
+          damageBox: item.damageBox || 0,
+          damageEa: item.damageEa || 0,
+          procStatus: item.procStatus || '검수완료',
+          assignedLocs: item.assignedLocs || [],
+          memo: item.memo || '',
+          worker: worker,
+          photos: (item.photos || []).map(ph => ({
+            id: ph.id,
+            caption: ph.caption || '',
+            url: ph.url || '',
+            thumbUrl: ph.thumbUrl || '',
+            fileId: ph.fileId || '',
+            dataUrl: ph.url ? '' : (ph.dataUrl || '')
+          }))
+        }
+      };
+
+      updateIbCloudBarUI('idle', `⏳ [${item.skuId}] 구글 시트 저장 중...`);
+      try {
+        const res = await apiPost(payload);
+        if (res && res.success) {
+          // 서버에서 병합된 동료 파렛트 + 업로드된 드라이브 사진 링크 반영
+          if (Array.isArray(res.pallets)) item.pallets = res.pallets;
+          if (Array.isArray(res.photos)) {
+            const locMap = new Map((item.photos || []).map(p => [String(p.id), p]));
+            item.photos = res.photos.map(sp => {
+              const lp = locMap.get(String(sp.id));
+              return Object.assign({}, lp || {}, sp);
+            });
+          }
+          await persistActiveInboundSession();
+          renderInboundItemsList();
+          const hhmm = formatShortHHMM('', Date.now());
+          updateIbCloudBarUI('ok', `☁️ 구글 시트 [입고검수] 저장 완료 · ${hhmm}`);
+        } else {
+          updateIbCloudBarUI('not_installed', '⚠️ 폰에만 저장됨 (Apps Script 입고검수 연동 추가 필요)');
+        }
+      } catch (err) {
+        // 네트워크 단절 시 사진 제외 경량 본문은 백그라운드 대기열에 넣어 자동 재전송
+        const litePayload = Object.assign({}, payload, {
+          item: Object.assign({}, payload.item, {
+            photos: (payload.item.photos || []).map(ph => Object.assign({}, ph, { dataUrl: '' }))
+          })
+        });
+        enqueueTask({
+          id: 'ibsave_' + Date.now(),
+          status: 'pending',
+          createdAt: Date.now(),
+          payload: litePayload
+        });
+        updateIbCloudBarUI('error', '📴 오프라인 대기열 저장됨 · 연결 시 자동 시트 전송');
+      }
+    }
+
+    function computeInboundItemMetrics(item) {
+      const pack = Math.max(1, Number(item.packQty) || 1);
+      const asnQty = Math.max(0, Number(item.asnQty) || 0);
+      const pallets = Array.isArray(item.pallets) ? item.pallets : [];
+
+      let fullBoxes = 0;
+      let partialBoxes = 0;
+      let partialEa = 0;
+      let totalEa = 0;
+      const lotSet = new Set();
+      let minExp = '';
+
+      pallets.forEach(p => {
+        const fb = Math.max(0, Number(p.fullBoxes) || 0);
+        const pb = Math.max(0, Number(p.partialBoxes) || 0);
+        const pe = Math.max(0, Number(p.partialEa) || 0);
+        fullBoxes += fb;
+        partialBoxes += pb;
+        partialEa += pe;
+        totalEa += (fb * pack) + pe;
+        if (p.prodLot) lotSet.add(p.prodLot);
+        if (p.expDate) {
+          if (!minExp || p.expDate < minExp) minExp = p.expDate;
+        }
+      });
+
+      const fullEa = fullBoxes * pack;
+      const totalBoxes = fullBoxes + partialBoxes;
+      const diffQty = asnQty > 0 ? (totalEa - asnQty) : 0;
+      const hasCounted = pallets.length > 0 || totalEa > 0;
+      const manualIssues = (Array.isArray(item.issues) ? item.issues : []).filter(x => x && x !== '정상');
+      const dmgEa = Math.max(0, Number(item.damageEa) || 0);
+
+      let judge = '미검수';
+      let isIssue = false;
+
+      if (!hasCounted && manualIssues.length === 0 && dmgEa === 0) {
+        judge = '미검수';
+      } else if (asnQty === 0) {
+        judge = manualIssues.includes('미등록 제품') ? '미등록' : (manualIssues.length > 0 || dmgEa > 0 ? manualIssues[0] || '파손' : '자율검수');
+        isIssue = manualIssues.length > 0 || dmgEa > 0;
+      } else if (diffQty > 0) {
+        judge = `과입고 (+${diffQty.toLocaleString()})`;
+        isIssue = true;
+      } else if (diffQty < 0) {
+        judge = `부족 (${diffQty.toLocaleString()})`;
+        isIssue = true;
+      } else if (manualIssues.length > 0 || dmgEa > 0) {
+        judge = manualIssues[0] || '파손/이상';
+        isIssue = true;
+      } else {
+        judge = '정상';
+      }
+
+      const boxSummaryText = partialBoxes > 0 || partialEa > 0
+        ? `완${fullBoxes} + 잔${partialBoxes}(${partialEa}EA)`
+        : `완${fullBoxes}박스`;
+
+      return {
+        pack, asnQty, palletCount: pallets.length,
+        fullBoxes, fullEa, partialBoxes, partialEa,
+        totalBoxes, totalEa, diffQty, hasCounted,
+        lots: Array.from(lotSet), minExp, judge, isIssue,
+        manualIssues, dmgEa, boxSummaryText
+      };
+    }
+
+    function updateInboundMainBadge() {
+      const el = document.getElementById('stInboundBadge');
+      if (!el) return;
+      const s = ibSessions.find(x => x.id === ibActiveSessionId);
+      if (!s || !Array.isArray(s.items) || s.items.length === 0) {
+        el.textContent = '';
+        return;
+      }
+      let issues = 0;
+      s.items.forEach(it => { if (computeInboundItemMetrics(it).isIssue) issues++; });
+      el.textContent = issues > 0 ? `(${s.items.length}·⚠️${issues})` : `(${s.items.length})`;
+    }
+
+    function openInboundModal() {
+      isModalOpen = true;
+      renderInboundModal();
+      document.getElementById('inboundModal').classList.add('open');
+      syncInboundFromCloud(true);
+      startInboundAutoSync();
+    }
+
+    function closeInboundModal() {
+      stopInboundScanner();
+      stopInboundAutoSync();
+      document.getElementById('inboundModal').classList.remove('open');
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => { if (!hasAnyOpenModal()) isModalOpen = false; }, 250);
+      }
+    }
+
+    async function createNewInboundSessionPrompt() {
+      const label = prompt('새 입고 검수 세션 이름을 입력하세요.\n예: 2차 화물 / 닥터멜락신 본사 / 회수건', '2차');
+      if (label === null) return;
+      const fresh = createBlankInboundSession(label.trim());
+      ibSessions.unshift(fresh);
+      ibActiveSessionId = fresh.id;
+      await InboundDB.saveSession(fresh);
+      renderInboundModal();
+      showToast(`✅ 새 입고 세션 [${fresh.title}] 생성됨`);
+    }
+
+    function switchInboundSession(sid) {
+      ibActiveSessionId = sid;
+      renderInboundModal();
+    }
+
+    async function setInboundSessionType(t) {
+      const s = getActiveInboundSession();
+      s.inType = t;
+      await persistActiveInboundSession();
+      renderInboundModal();
+      apiPost({ action: 'saveInboundSessionMeta', session: { id: s.id, title: s.title, inType: s.inType, memo: s.memo || '' } }).catch(() => {});
+    }
+
+    async function saveInboundSessionMemo(val) {
+      const s = getActiveInboundSession();
+      s.memo = String(val || '').trim();
+      await persistActiveInboundSession();
+      apiPost({ action: 'saveInboundSessionMeta', session: { id: s.id, title: s.title, inType: s.inType, memo: s.memo || '' } }).catch(() => {});
+    }
+
+    function setInboundFilter(f) {
+      ibFilter = f;
+      document.querySelectorAll('#ibFilterSeg .f-chip-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.ibf === f);
+      });
+      renderInboundItemsList();
+    }
+
+    function renderInboundModal() {
+      const s = getActiveInboundSession();
+      const sel = document.getElementById('ibSessionSelect');
+      if (sel) {
+        sel.innerHTML = ibSessions.map(x =>
+          `<option value="${escapeHtml(x.id)}" ${x.id === s.id ? 'selected' : ''}>${escapeHtml(x.title)} (${(x.items || []).length}건)</option>`
+        ).join('');
+      }
+      document.querySelectorAll('#ibSessionTypeSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.ibt === (s.inType || '일반입고'));
+      });
+      const memoEl = document.getElementById('ibSessionMemo');
+      if (memoEl) memoEl.value = s.memo || '';
+
+      renderInboundItemsList();
+    }
+
+    function renderInboundItemsList() {
+      const s = getActiveInboundSession();
+      const items = Array.isArray(s.items) ? s.items : [];
+
+      let countedCnt = 0, totalPlts = 0, sumFull = 0, sumPartial = 0, issueCnt = 0;
+      items.forEach(it => {
+        const m = computeInboundItemMetrics(it);
+        if (m.hasCounted) countedCnt++;
+        totalPlts += m.palletCount;
+        sumFull += m.fullBoxes;
+        sumPartial += m.partialBoxes;
+        if (m.isIssue) issueCnt++;
+      });
+
+      const elItems = document.getElementById('ibStatItems');
+      const elPlts = document.getElementById('ibStatPlts');
+      const elBoxes = document.getElementById('ibStatBoxes');
+      const elIssues = document.getElementById('ibStatIssues');
+      if (elItems) elItems.textContent = `${countedCnt}/${items.length}`;
+      if (elPlts) elPlts.textContent = `${totalPlts} PLT`;
+      if (elBoxes) elBoxes.textContent = `완${sumFull}+잔${sumPartial}`;
+      if (elIssues) elIssues.textContent = `${issueCnt}건`;
+
+      const filtered = items.filter(it => {
+        const m = computeInboundItemMetrics(it);
+        if (ibFilter === 'PENDING') return !m.hasCounted;
+        if (ibFilter === 'OK') return m.hasCounted && !m.isIssue;
+        if (ibFilter === 'ISSUE') return m.isIssue;
+        if (ibFilter === 'PARTIAL') return m.partialBoxes > 0 || m.partialEa > 0;
+        return true;
+      });
+
+      const box = document.getElementById('ibItemsList');
+      if (!box) return;
+      if (filtered.length === 0) {
+        box.innerHTML = `<div class="card" style="text-align:center; padding:22px; color:#64748b; font-size:12.5px;">
+          ${items.length === 0
+            ? '위 <b>[📤 ASN 엑셀]</b>을 올리거나 <b>[📷 바코드 스캔 / SKU 검색]</b>으로 입고 검수를 시작하세요.'
+            : '해당 필터 조건에 맞는 입고 품목이 없습니다.'}
+        </div>`;
+        return;
+      }
+
+      box.innerHTML = filtered.map(it => {
+        const m = computeInboundItemMetrics(it);
+        const cross = evaluateInboundCrossCheck(it.skuId, m.pack, m.minExp);
+        const cardCls = !m.hasCounted && !m.isIssue
+          ? 'st-pending'
+          : (m.isIssue ? (m.manualIssues.includes('미등록 제품') ? 'st-unreg' : 'st-issue') : 'st-ok');
+        const judgeCls = !m.hasCounted && !m.isIssue
+          ? 'badge-sync'
+          : (m.isIssue ? 'badge-diff' : 'badge-ok');
+        const typeCls = it.inType === '회수' ? 'badge-extra' : (it.inType === '재고이관' ? 'badge-alloc' : 'badge-stock');
+        const safeId = String(it.id).replace(/'/g, "\\'");
+        const asnStr = m.asnQty > 0 ? `ASN ${m.asnQty.toLocaleString()}EA` : 'ASN 미등록';
+        const lotStr = m.lots.length > 0 ? `LOT: <strong>${escapeHtml(m.lots.slice(0, 2).join(', '))}</strong>` : 'LOT 미입력';
+        const expStr = m.minExp ? ` · EXP ${escapeHtml(m.minExp)}` : '';
+        const photoStr = (it.photos && it.photos.length > 0) ? ` · 📸 ${it.photos.length}` : '';
+        const rackStr = (it.assignedLocs && it.assignedLocs.length > 0)
+          ? `<div style="font-size:11px; color:#15803d; font-weight:800; margin-top:3px;">📍 적치선점: ${escapeHtml(it.assignedLocs.join(', '))}</div>`
+          : '';
+        const warnBadges = [];
+        if (cross.packMismatch) warnBadges.push('<span class="badge badge-diff">⚠️ 입수상이</span>');
+        if (cross.fefoReverse) warnBadges.push('<span class="badge badge-exp-soon">⚠️ 유통역전</span>');
+        if (m.dmgEa > 0) warnBadges.push(`<span class="badge badge-hold">파손 ${m.dmgEa}EA</span>`);
+
+        return `
+          <div class="ib-item-card ${cardCls}" onclick="openInboundItemModal('${safeId}')">
+            <div class="ib-card-head">
+              <div class="ib-card-sku">[${escapeHtml(it.skuId)}] ${escapeHtml(it.skuName || '')}</div>
+              <span class="badge ${judgeCls}" style="margin-left:0; flex-shrink:0;">${escapeHtml(m.judge)}</span>
+            </div>
+            <div style="font-size:11px; color:#475569;">
+              <span class="badge ${typeCls}" style="margin-left:0; margin-right:4px;">${escapeHtml(it.inType || '일반입고')}</span>
+              입수 ${m.pack} · ${asnStr} · ${m.palletCount} PLT
+              ${warnBadges.join('')}
+            </div>
+            <div class="ib-box-pill-row">
+              <span class="ib-pill-full">완 ${m.fullBoxes}박스 (${m.fullEa.toLocaleString()}EA)</span>
+              ${(m.partialBoxes > 0 || m.partialEa > 0)
+                ? `<span class="ib-pill-partial">🔸 잔량 ${m.partialBoxes}박스 (${m.partialEa.toLocaleString()}EA)</span>`
+                : ''}
+              <span class="ib-pill-total">합계 ${m.totalEa.toLocaleString()} EA</span>
+            </div>
+            <div style="font-size:11px; color:#475569;">
+              ${lotStr}${expStr}${photoStr}${it.worker ? ` · 👤 ${escapeHtml(it.worker)}` : ''}${it.procStatus && it.procStatus !== '검수완료' ? ` · <b>[${escapeHtml(it.procStatus)}]</b>` : ''}
+            </div>
+            ${rackStr}
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- ASN 엑셀 업로드 ---
+    async function handleInboundAsnUpload(evt) {
+      const file = evt.target.files && evt.target.files[0];
+      evt.target.value = '';
+      if (!file) return;
+
+      try {
+        if (typeof XLSX === 'undefined') {
+          throw new Error('엑셀 분석 라이브러리가 아직 준비되지 않았습니다.');
+        }
+        const buf = await file.arrayBuffer();
+        const wb = XLSX.read(buf, { type: 'array', cellDates: false });
+        const ws = wb.Sheets[wb.SheetNames[0]];
+        const matrix = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: '' });
+        if (!matrix || matrix.length < 2) throw new Error('엑셀 시트에 데이터가 없습니다.');
+
+        let hdrIdx = 0;
+        for (let i = 0; i < Math.min(matrix.length, 10); i++) {
+          const joined = matrix[i].map(c => String(c || '').replace(/\s+/g, '').toUpperCase()).join('|');
+          if (joined.includes('SKU') || joined.includes('품목') || joined.includes('상품')) {
+            hdrIdx = i;
+            break;
+          }
+        }
+
+        const headers = matrix[hdrIdx].map(h => String(h || '').replace(/\r?\n/g, ' ').replace(/\s+/g, '').toUpperCase());
+        const findCol = (cands) => {
+          for (const c of cands) {
+            const k = c.replace(/\s+/g, '').toUpperCase();
+            const idx = headers.findIndex(h => h === k || h.includes(k));
+            if (idx >= 0) return idx;
+          }
+          return -1;
+        };
+
+        const cSku = findCol(['SKUID', '품목코드', '상품코드', 'ITEM_CD', 'ITEMCD']);
+        const cName = findCol(['SKU명', '품목명', '상품명', 'ITEM_NM', 'ITEMNM']);
+        const cBc = findCol(['바코드', 'SKUBARCODE', 'BARCODE']);
+        const cPack = findCol(['입수', '박스입수', 'BOXQTY', 'BOX_QTY']);
+        const cQty = findCol(['ASN등록수량', 'ASN수량', '입고예정수량', '예정수량', '지시수량', '주문수량', '입고수량', '수량', 'QTY']);
+        const cLot = findCol(['제조LOT', '파렛트ID', 'LOT', '로트']);
+        const cExp = findCol(['유통기한', '유통일', 'EXP', 'EXPRY']);
+
+        if (cSku < 0 && cName < 0) {
+          throw new Error('ASN 엑셀에서 SKU ID(품목코드) 또는 상품명 열을 찾지 못했습니다.');
+        }
+
+        const sess = getActiveInboundSession();
+        let added = 0, updated = 0;
+
+        for (let r = hdrIdx + 1; r < matrix.length; r++) {
+          const row = matrix[r];
+          const rawSku = cSku >= 0 ? String(row[cSku] || '').trim().toUpperCase() : '';
+          const rawName = cName >= 0 ? String(row[cName] || '').trim() : '';
+          if (!rawSku && !rawName) continue;
+          if (rawSku === '합계' || rawName === '합계' || rawSku === 'TOTAL') continue;
+
+          const asnQty = cQty >= 0 ? (Number(String(row[cQty] || '').replace(/,/g, '')) || 0) : 0;
+          const catHit = auditSkuCatalog.find(c =>
+            normalizeSearchSep(c.skuId) === normalizeSearchSep(rawSku)
+          );
+          const packQty = (cPack >= 0 && Number(String(row[cPack]).replace(/,/g, '')) > 0)
+            ? Number(String(row[cPack]).replace(/,/g, ''))
+            : (catHit && catHit.packQty > 0 ? catHit.packQty : 1);
+          const skuId = rawSku || (catHit ? catHit.skuId : rawName.slice(0, 16));
+          const skuName = rawName || (catHit ? catHit.skuName : skuId);
+          const barcode = (cBc >= 0 && String(row[cBc] || '').trim()) || (catHit ? catHit.barcode : '');
+          const initLot = cLot >= 0 ? String(row[cLot] || '').trim().toUpperCase() : '';
+          const initExp = cExp >= 0 ? formatIbDateAuto(String(row[cExp] || '').trim()) : '';
+
+          const existing = sess.items.find(it => normalizeSearchSep(it.skuId) === normalizeSearchSep(skuId));
+          if (existing) {
+            existing.asnQty = (Number(existing.asnQty) || 0) + asnQty;
+            if (packQty > 1 && (!existing.packQty || existing.packQty <= 1)) existing.packQty = packQty;
+            if (!existing.barcode && barcode) existing.barcode = barcode;
+            updated++;
+          } else {
+            sess.items.push({
+              id: 'ibi_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+              inType: sess.inType || '일반입고',
+              skuId: skuId,
+              skuName: skuName,
+              barcode: barcode,
+              packQty: packQty,
+              asnQty: asnQty,
+              defaultLot: initLot,
+              defaultExp: initExp,
+              pallets: [],
+              issues: [],
+              damageBox: 0,
+              damageEa: 0,
+              procStatus: '검수완료',
+              memo: '',
+              photos: [],
+              assignedLocs: [],
+              updatedAt: Date.now()
+            });
+            added++;
+          }
+        }
+
+        if (added === 0 && updated === 0) throw new Error('가져올 유효한 품목 행이 없습니다.');
+        if (!sess.memo) sess.memo = file.name.replace(/\.[^.]+$/, '');
+        await persistActiveInboundSession();
+        renderInboundModal();
+        showToast(`✅ ASN 불러오기 완료! (신규 ${added}품목 · 합산 ${updated}품목)`);
+        const asnWorker = document.getElementById('workerName').value.trim() || '현장작업자';
+        apiPost({
+          action: 'importInboundAsn',
+          worker: asnWorker,
+          session: { id: sess.id, date: sess.date, title: sess.title, inType: sess.inType || '일반입고', memo: sess.memo || '' },
+          items: sess.items
+        }).then(r => {
+          if (r && r.success) {
+            updateIbCloudBarUI('ok', `☁️ ASN ${sess.items.length}품목 구글 시트 공유 완료!`);
+            showToast(`☁️ 동료 작업자 화면에도 ASN ${sess.items.length}품목 공유됨!`);
+          }
+        }).catch(() => {});
+      } catch (err) {
+        showToast(`⚠️ ASN 업로드 실패: ${err.message || err}`);
+      }
+    }
+
+    // --- 빠른 품목 검색 / 바코드 스캔 / 라벨 OCR ---
+    function onIbQuickSearchInput(val) {
+      const q = String(val || '').trim().toUpperCase();
+      const dd = document.getElementById('ibQuickAcDropdown');
+      if (!dd) return;
+      if (q.length < 2) {
+        dd.classList.remove('open');
+        dd.innerHTML = '';
+        return;
+      }
+
+      const sess = getActiveInboundSession();
+      const qNorm = normalizeSearchSep(q);
+      const out = [];
+      const seenSku = new Set();
+
+      // 1) 현재 입고 세션 내 ASN/검수 품목 최우선
+      (sess.items || []).forEach(it => {
+        const hay = `${it.skuId} ${it.skuName} ${it.barcode || ''}`.toUpperCase();
+        if (hay.includes(q) || (qNorm.length >= 3 && normalizeSearchSep(it.skuId).includes(qNorm))) {
+          seenSku.add(normalizeSearchSep(it.skuId));
+          out.push({ kind: 'SESSION', itemId: it.id, skuId: it.skuId, skuName: it.skuName, packQty: it.packQty, asnQty: it.asnQty });
+        }
+      });
+
+      // 2) 기존 창고 전산 카탈로그(auditSkuCatalog)
+      for (let i = 0; i < auditSkuCatalog.length && out.length < 15; i++) {
+        const c = auditSkuCatalog[i];
+        const kn = normalizeSearchSep(c.skuId);
+        if (seenSku.has(kn)) continue;
+        const hay = `${c.skuId} ${c.skuName} ${c.barcode || ''}`.toUpperCase();
+        if (hay.includes(q) || (qNorm.length >= 3 && kn.includes(qNorm))) {
+          seenSku.add(kn);
+          out.push({ kind: 'CATALOG', skuId: c.skuId, skuName: c.skuName, barcode: c.barcode || '', packQty: c.packQty || 1 });
+        }
+      }
+
+      window._ibQuickResults = out;
+      if (out.length === 0) {
+        dd.innerHTML = `
+          <div class="ac-item" onclick="openNewInboundItemManual('${escapeHtml(q).replace(/'/g, "\\'")}')">
+            <div class="ac-item-title">➕ [${escapeHtml(q)}] 미등록 신규 품목으로 검수 시작</div>
+            <div class="ac-item-meta">ASN/전산에 없는 품목을 바로 추가합니다.</div>
+          </div>
+        `;
+        dd.classList.add('open');
+        return;
+      }
+
+      dd.innerHTML = out.map((r, idx) => `
+        <div class="ac-item" onclick="selectIbQuickResult(${idx})">
+          <div class="ac-item-title">${r.kind === 'SESSION' ? '📋 ' : '📦 '}[${escapeHtml(r.skuId)}] ${escapeHtml(r.skuName)}</div>
+          <div class="ac-item-meta">${r.kind === 'SESSION' ? `현재 입고 목록 · ASN ${(r.asnQty || 0).toLocaleString()}EA` : `전산 마스터 · 입수 ${r.packQty}EA`}</div>
+        </div>
+      `).join('');
+      dd.classList.add('open');
+    }
+
+    function onIbQuickSearchEnter() {
+      const list = window._ibQuickResults || [];
+      if (list.length > 0) {
+        selectIbQuickResult(0);
+        return;
+      }
+      const raw = String((document.getElementById('ibQuickSearchInput') || {}).value || '').trim().toUpperCase();
+      if (!raw) return;
+      handleInboundBarcodeScanned(raw);
+    }
+
+    function selectIbQuickResult(idx) {
+      const r = (window._ibQuickResults || [])[idx];
+      if (!r) return;
+      document.getElementById('ibQuickSearchInput').value = '';
+      document.getElementById('ibQuickAcDropdown').classList.remove('open');
+      if (r.kind === 'SESSION') {
+        openInboundItemModal(r.itemId);
+      } else {
+        openOrCreateInboundItemBySku(r.skuId, r.skuName, r.barcode || '', r.packQty || 1, '', '');
+      }
+    }
+
+    function openNewInboundItemManual(prefillSku) {
+      document.getElementById('ibQuickSearchInput').value = '';
+      document.getElementById('ibQuickAcDropdown').classList.remove('open');
+      const sku = String(prefillSku || '').trim().toUpperCase();
+      openOrCreateInboundItemBySku(sku, sku ? `${sku} (미등록)` : '', '', 1, '', '', true);
+    }
+
+    async function openOrCreateInboundItemBySku(skuId, skuName, barcode, packQty, lot, exp, markUnreg) {
+      const sess = getActiveInboundSession();
+      const normSku = normalizeSearchSep(skuId);
+      let hit = normSku ? sess.items.find(it => normalizeSearchSep(it.skuId) === normSku) : null;
+      if (!hit) {
+        hit = {
+          id: 'ibi_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          inType: sess.inType || '일반입고',
+          skuId: skuId || '',
+          skuName: skuName || '',
+          barcode: barcode || '',
+          packQty: Math.max(1, Number(packQty) || 1),
+          asnQty: 0,
+          defaultLot: lot || '',
+          defaultExp: exp || '',
+          pallets: [],
+          issues: markUnreg ? ['미등록 제품'] : [],
+          damageBox: 0,
+          damageEa: 0,
+          procStatus: markUnreg ? '전산반영 요청' : '검수완료',
+          memo: '',
+          photos: [],
+          assignedLocs: [],
+          updatedAt: Date.now()
+        };
+        sess.items.unshift(hit);
+        await persistActiveInboundSession();
+      } else {
+        if (lot && !hit.defaultLot) hit.defaultLot = lot;
+        if (exp && !hit.defaultExp) hit.defaultExp = exp;
+      }
+      renderInboundItemsList();
+      openInboundItemModal(hit.id, lot, exp);
+    }
+
+    function handleInboundBarcodeScanned(rawCode) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      stopInboundScanner();
+      if (!code) return;
+
+      const sess = getActiveInboundSession();
+      const stripped = code.replace(/^0+/, '');
+
+      // 1) 현재 입고 세션 내 SKU / 바코드 일치 먼저 검색
+      const sessHit = (sess.items || []).find(it => {
+        const bc = String(it.barcode || '').trim().toUpperCase();
+        return normalizeSearchSep(it.skuId) === normalizeSearchSep(code) || (bc && (bc === code || bc.replace(/^0+/, '') === stripped));
+      });
+      if (sessHit) {
+        showToast(`✅ ASN 품목 인식: [${sessHit.skuId}]`);
+        openInboundItemModal(sessHit.id);
+        return;
+      }
+
+      // 2) 전산 바코드 / 파렛트 / SKU 마스터 검색
+      const bcRows = auditBarcodeIndex.get(code) || auditBarcodeIndex.get(stripped) || [];
+      if (bcRows.length > 0) {
+        const r = bcRows[0];
+        showToast(`📦 마스터 인식: [${r.skuId}] ${r.skuName}`);
+        openOrCreateInboundItemBySku(r.skuId, r.skuName, r.barcode || code, r.packQty || 1, '', '');
+        return;
+      }
+
+      const palRows = auditPalletIndex.get(code) || [];
+      if (palRows.length > 0) {
+        const r = palRows[0];
+        showToast(`🏷️ 파렛트 마스터 인식: [${r.skuId}]`);
+        openOrCreateInboundItemBySku(r.skuId, r.skuName, r.barcode || '', r.packQty || 1, code, r.expDate || '');
+        return;
+      }
+
+      const skuHit = auditSkuCatalog.find(c => normalizeSearchSep(c.skuId) === normalizeSearchSep(code));
+      if (skuHit) {
+        showToast(`🔎 SKU 인식: [${skuHit.skuId}]`);
+        openOrCreateInboundItemBySku(skuHit.skuId, skuHit.skuName, skuHit.barcode || '', skuHit.packQty || 1, '', '');
+        return;
+      }
+
+      // 3) 미등록 바코드/제품으로 즉시 생성
+      showToast(`🆕 미등록 제품 스캔: ${code}`);
+      openOrCreateInboundItemBySku(code, `미등록 제품 (${code})`, /^\d{8,14}$/.test(code) ? code : '', 1, '', '', true);
+    }
+
+    function handleInboundItemBtScan(code) {
+      // 품목 상세창에서 BT 스캔 시 제조LOT/파렛트 입력칸으로 바로 채움
+      const lotEl = document.getElementById('ibPltLot');
+      if (lotEl) {
+        lotEl.value = code;
+        showToast(`🔫 제조LOT(PLT) 입력됨: ${code}`);
+      }
+    }
+
+    // --- 입고검수 인라인 카메라 / OCR 스캐너 ---
+    let ibScannerContext = ''; // 'main' | 'item'
+
+    async function toggleInboundScanner(forOcr) {
+      if (scanTargetMode === 'inbound' && ibScannerContext === 'main') {
+        stopInboundScanner();
+      } else {
+        await startInboundScanner('main', forOcr);
+      }
+    }
+
+    async function startIbItemLabelOcr() {
+      if (scanTargetMode === 'inbound' && ibScannerContext === 'item') {
+        stopInboundScanner();
+      } else {
+        await startInboundScanner('item', true);
+      }
+    }
+
+    async function startInboundScanner(context, forOcr) {
+      stopPhysicalScan(false);
+      ibScannerContext = context;
+      scanTargetMode = 'inbound';
+      isOcrWideMode = !!forOcr;
+
+      const wrap = document.getElementById('scannerWrap');
+      const slot = document.getElementById(context === 'item' ? 'inlineIbItemScannerSlot' : 'inlineInboundScannerSlot');
+      if (!slot || !wrap) return;
+      slot.appendChild(wrap);
+      wrap.classList.toggle('ocr-wide', isOcrWideMode);
+
+      const mainBtn = document.getElementById('btnIbScanToggle');
+      if (mainBtn && context === 'main') mainBtn.textContent = '⏹ 스캐너 닫기';
+      const camTools = document.getElementById('ibInlineCamTools');
+      const ocrBar = document.getElementById('ibOcrCaptureBar');
+      const itemOcrBar = document.getElementById('ibItemOcrBar');
+      if (camTools) camTools.style.display = context === 'main' ? 'flex' : 'none';
+      if (ocrBar) ocrBar.style.display = context === 'main' ? 'flex' : 'none';
+      if (itemOcrBar) itemOcrBar.style.display = context === 'item' ? 'flex' : 'none';
+
+      if (!isScanning) await startCamera();
+
+      const aimOverlay = document.getElementById('aimOverlay');
+      const laserLine = document.getElementById('laserLine');
+      if (isOcrWideMode) {
+        await setZoomLevel(1.0);
+        if (aimOverlay) aimOverlay.style.display = 'none';
+        if (laserLine) laserLine.style.display = 'none';
+        updateHud('박스 라벨 전체를 비춘 뒤 [📸 판독] 버튼을 누르세요');
+      } else {
+        if (activeEngine === 'native' && aimOverlay) aimOverlay.style.display = 'flex';
+        if (laserLine) laserLine.style.display = 'block';
+        updateHud('입고 박스 바코드를 빨간 선에 맞추세요');
+      }
+    }
+
+    function stopInboundScanner() {
+      if (scanTargetMode !== 'inbound') return;
+      ibScannerContext = '';
+      stopPhysicalScan(false);
+      const mainBtn = document.getElementById('btnIbScanToggle');
+      if (mainBtn) mainBtn.textContent = '📷 바코드 스캔';
+      const camTools = document.getElementById('ibInlineCamTools');
+      const ocrBar = document.getElementById('ibOcrCaptureBar');
+      const itemOcrBar = document.getElementById('ibItemOcrBar');
+      if (camTools) camTools.style.display = 'none';
+      if (ocrBar) ocrBar.style.display = 'none';
+      if (itemOcrBar) itemOcrBar.style.display = 'none';
+      if (!isCameraDrawerOpen && isScanning) stopCamera();
+    }
+
+    async function cycleIbInlineZoom() {
+      await cycleZoom();
+      const val = zoomSteps[currentZoomIdx] || 1.0;
+      const b = document.getElementById('btnIbInlineZoom');
+      if (b) b.textContent = val <= 1.05 ? '🔍 1.0x (넓게)' : `🔍 ${val.toFixed(1)}x`;
+    }
+
+    async function runRawOcrOnVideo() {
+      if (typeof Tesseract === 'undefined') throw new Error('글자 인식 엔진 로딩 중입니다. 2초 후 다시 시도해 주세요.');
+      const video = document.getElementById('nativeVideo').style.display !== 'none'
+        ? document.getElementById('nativeVideo')
+        : document.querySelector('#reader video');
+      if (!video || video.readyState < 2 || !video.videoWidth) throw new Error('카메라 화면이 준비되지 않았습니다.');
+
+      const vw = video.videoWidth, vh = video.videoHeight;
+      const cropW = Math.floor(vw * 0.96), cropH = Math.floor(vh * 0.94);
+      const sx = Math.floor((vw - cropW) / 2), sy = Math.floor((vh - cropH) / 2);
+
+      const canvas = document.createElement('canvas');
+      const targetW = Math.min(1440, cropW);
+      canvas.width = targetW;
+      canvas.height = Math.floor(cropH * (targetW / cropW));
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
+
+      const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const d = imgData.data;
+      for (let i = 0; i < d.length; i += 4) {
+        const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+        const c = Math.max(0, Math.min(255, (g - 128) * 1.45 + 128));
+        d[i] = c; d[i + 1] = c; d[i + 2] = c;
+      }
+      ctx.putImageData(imgData, 0, 0);
+
+      if (!ocrWorkerInstance) ocrWorkerInstance = await Tesseract.createWorker('eng');
+      const ret = await ocrWorkerInstance.recognize(canvas);
+      return parseBoxLabelOcrFields((ret && ret.data && ret.data.text) ? ret.data.text : '');
+    }
+
+    async function captureInboundLabelOcr() {
+      if (isOcrRunning) return;
+      const box = document.getElementById('ibOcrStatusBox');
+      const btn = document.getElementById('btnIbRunOcrSnap');
+      if (box) { box.style.display = 'block'; box.textContent = '⏳ 라벨 글자 판독 중...'; }
+      isOcrRunning = true;
+      if (btn) btn.disabled = true;
+      try {
+        const parsed = await runRawOcrOnVideo();
+        if (!parsed.matchedCatalog && !parsed.rawSku && !parsed.barcodeNum) {
+          if (box) box.textContent = '⚠️ 라벨을 또렷하게 읽지 못했습니다. 다시 맞추거나 아래 검색창을 이용해 주세요.';
+          return;
+        }
+        stopInboundScanner();
+        playBeep(1550, 0.08);
+        if (!parsed.matchedCatalog && !parsed.rawSku && parsed.barcodeNum) {
+          if (box) box.style.display = 'none';
+          handleInboundBarcodeScanned(parsed.barcodeNum);
+          return;
+        }
+        const cat = parsed.matchedCatalog;
+        const skuId = cat ? cat.skuId : parsed.rawSku;
+        const skuName = cat ? cat.skuName : `${parsed.rawSku} (라벨 판독)`;
+        const pack = parsed.packFromLabel > 0 ? parsed.packFromLabel : (cat && cat.packQty > 0 ? cat.packQty : 1);
+        const expNorm = formatIbDateAuto(parsed.expDate || '');
+        if (box) box.style.display = 'none';
+        showToast(`🔤 라벨 판독: ${skuId} · LOT ${parsed.mfgLot || '-'}`);
+        openOrCreateInboundItemBySku(skuId, skuName, parsed.barcodeNum || (cat ? cat.barcode : ''), pack, parsed.mfgLot || '', expNorm);
+      } catch (err) {
+        if (box) { box.style.display = 'block'; box.textContent = `⚠️ 판독 오류: ${err.message || err}`; }
+      } finally {
+        isOcrRunning = false;
+        if (btn) btn.disabled = false;
+      }
+    }
+
+    async function captureIbItemPalletOcr() {
+      if (isOcrRunning) return;
+      const btn = document.getElementById('btnIbItemRunOcr');
+      isOcrRunning = true;
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ 판독 중...'; }
+      try {
+        const parsed = await runRawOcrOnVideo();
+        stopInboundScanner();
+        playBeep(1550, 0.08);
+        if (parsed.mfgLot) document.getElementById('ibPltLot').value = parsed.mfgLot;
+        if (parsed.expDate) document.getElementById('ibPltExp').value = formatIbDateAuto(parsed.expDate);
+        if (parsed.packFromLabel > 0 && Number(document.getElementById('ibEditPack').value) <= 1) {
+          document.getElementById('ibEditPack').value = parsed.packFromLabel;
+          onIbItemSpecChanged();
+        }
+        refreshInboundItemCrossCheck();
+        showToast(`🔤 라벨 반영: LOT ${parsed.mfgLot || '-'} · EXP ${formatIbDateAuto(parsed.expDate) || '-'}`);
+      } catch (err) {
+        showToast(`⚠️ 라벨 판독 실패: ${err.message || err}`);
+      } finally {
+        isOcrRunning = false;
+        if (btn) { btn.disabled = false; btn.textContent = '📸 라벨 LOT·유통기한 판독'; }
+      }
+    }
+
+    // --- 날짜 자동 포맷 (20290709 or 07.09.2029 -> 2029-07-09) ---
+    function formatIbDateAuto(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return '';
+      let m = s.match(/^(\d{4})[-./]?(\d{2})[-./]?(\d{2})$/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+      m = s.match(/^(\d{2})[-./](\d{2})[-./](20\d{2})$/);
+      if (m) return `${m[3]}-${m[2]}-${m[1]}`;
+      return s;
+    }
+
+    function onIbExpInputFormat(el) {
+      const digits = String(el.value || '').replace(/[^\d]/g, '');
+      if (digits.length === 8 && digits.startsWith('20')) {
+        el.value = `${digits.slice(0, 4)}-${digits.slice(4, 6)}-${digits.slice(6, 8)}`;
+        refreshInboundItemCrossCheck();
+      }
+    }
+
+    // --- 기존 창고 전산재고 교차 확인 (입수 불일치 + FEFO 유통기한 역전) ---
+    function evaluateInboundCrossCheck(skuId, inputPack, incomingExp) {
+      const norm = normalizeSearchSep(skuId);
+      if (!norm || auditSysRows.length === 0) {
+        return { found: false, locCount: 0, zones: [], totalQty: 0, sysPack: 0, minSysExp: '', maxSysExp: '', packMismatch: false, fefoReverse: false };
+      }
+      const rows = auditSysRows.filter(r => normalizeSearchSep(r.skuId) === norm && (Number(r.sysQty) || 0) > 0);
+      if (rows.length === 0) {
+        return { found: false, locCount: 0, zones: [], totalQty: 0, sysPack: 0, minSysExp: '', maxSysExp: '', packMismatch: false, fefoReverse: false };
+      }
+      const locSet = new Set();
+      const zoneSet = new Set();
+      let totalQty = 0, sysPack = 0, minSysExp = '', maxSysExp = '';
+      rows.forEach(r => {
+        locSet.add(r.loc);
+        if (r.zone) zoneSet.add(r.zone);
+        totalQty += (Number(r.sysQty) || 0);
+        if (sysPack <= 1 && r.packQty > 1) sysPack = r.packQty;
+        if (r.expDate && /^\d{4}-\d{2}-\d{2}$/.test(r.expDate)) {
+          if (!minSysExp || r.expDate < minSysExp) minSysExp = r.expDate;
+          if (!maxSysExp || r.expDate > maxSysExp) maxSysExp = r.expDate;
+        }
+      });
+      const packMismatch = (sysPack > 1 && inputPack > 1 && sysPack !== inputPack);
+      const cleanIncExp = formatIbDateAuto(incomingExp);
+      const fefoReverse = !!(cleanIncExp && /^\d{4}-\d{2}-\d{2}$/.test(cleanIncExp) && minSysExp && cleanIncExp < minSysExp);
+
+      return {
+        found: true,
+        rows: rows,
+        locCount: locSet.size,
+        zones: Array.from(zoneSet).sort(compareZoneCodes),
+        totalQty: totalQty,
+        sysPack: sysPack,
+        minSysExp: minSysExp,
+        maxSysExp: maxSysExp,
+        packMismatch: packMismatch,
+        fefoReverse: fefoReverse
+      };
+    }
+
+    // --- 모달 7: 품목 상세 열기 & 파렛트 누적 에디터 ---
+    function openInboundItemModal(itemId, prefillLot, prefillExp) {
+      stopInboundScanner();
+      const sess = getActiveInboundSession();
+      const item = (sess.items || []).find(x => x.id === itemId);
+      if (!item) return;
+
+      ibEditingItemId = item.id;
+      ibEditPallets = (Array.isArray(item.pallets) ? item.pallets : []).map((p, idx) => Object.assign({ pid: 'plt_init_' + idx }, p));
+      ibEditDeletedPids = [];
+      ibEditIssues = new Set(Array.isArray(item.issues) ? item.issues : []);
+      ibEditPhotos = (Array.isArray(item.photos) ? item.photos : []).map(ph => Object.assign({}, ph));
+      ibEditDeletedPhotoIds = [];
+      ibEditAssignedLocs = Array.isArray(item.assignedLocs) ? item.assignedLocs.slice() : [];
+      ibEditingPltIdx = -1;
+
+      document.getElementById('ibEditType').value = item.inType || sess.inType || '일반입고';
+      document.getElementById('ibEditSkuId').value = item.skuId || '';
+      document.getElementById('ibEditBarcode').value = item.barcode || '';
+      document.getElementById('ibEditSkuName').value = item.skuName || '';
+      document.getElementById('ibEditPack').value = Math.max(1, Number(item.packQty) || 1);
+      document.getElementById('ibEditAsnQty').value = Math.max(0, Number(item.asnQty) || 0);
+      document.getElementById('ibEditDmgBox').value = Math.max(0, Number(item.damageBox) || 0);
+      document.getElementById('ibEditDmgEa').value = Math.max(0, Number(item.damageEa) || 0);
+      document.getElementById('ibEditProcStatus').value = item.procStatus || '검수완료';
+      document.getElementById('ibEditMemo').value = item.memo || '';
+
+      resetIbPalletForm();
+      const lastPlt = ibEditPallets.length > 0 ? ibEditPallets[ibEditPallets.length - 1] : null;
+      document.getElementById('ibPltLot').value = prefillLot || (lastPlt && lastPlt.prodLot) || item.defaultLot || '';
+      document.getElementById('ibPltExp').value = prefillExp || (lastPlt && lastPlt.expDate) || item.defaultExp || '';
+
+      syncIbIssueChipsUI();
+      renderIbPalletList();
+      renderIbPhotosGrid();
+      refreshInboundItemLiveUI();
+
+      document.getElementById('inboundItemModal').classList.add('open');
+      const sheet = document.querySelector('#inboundItemModal .modal-sheet');
+      if (sheet) sheet.scrollTop = 0;
+    }
+
+    function closeInboundItemModal() {
+      stopInboundScanner();
+      document.getElementById('inboundItemModal').classList.remove('open');
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => { if (!hasAnyOpenModal()) isModalOpen = false; }, 250);
+      }
+    }
+
+    function resetIbPalletForm() {
+      ibEditingPltIdx = -1;
+      document.getElementById('ibPltLayers').value = '';
+      document.getElementById('ibPltTiers').value = '';
+      document.getElementById('ibPltTopFull').value = 0;
+      document.getElementById('ibPltFullBoxes').value = 0;
+      document.getElementById('ibPltPartialBoxes').value = 0;
+      document.getElementById('ibPltPartialEa').value = 0;
+      document.getElementById('ibPltPartialNote').value = '';
+      document.getElementById('ibPltFormTitle').textContent = `➕ ${ibEditPallets.length + 1}번 파렛트 입력`;
+      document.getElementById('btnIbAddPallet').textContent = '➕ 이 파렛트 누적 추가';
+      document.getElementById('btnIbPltCancelEdit').style.display = 'none';
+      updateIbPalletPreview();
+    }
+
+    function recalcIbPalletFromGrid() {
+      const l = Math.max(0, Number(document.getElementById('ibPltLayers').value) || 0);
+      const t = Math.max(0, Number(document.getElementById('ibPltTiers').value) || 0);
+      const top = Math.max(0, Number(document.getElementById('ibPltTopFull').value) || 0);
+      document.getElementById('ibPltFullBoxes').value = (l * t) + top;
+      updateIbPalletPreview();
+    }
+
+    function onIbPartialEaInput() {
+      const pea = Math.max(0, Number(document.getElementById('ibPltPartialEa').value) || 0);
+      const pbEl = document.getElementById('ibPltPartialBoxes');
+      if (pea > 0 && (Number(pbEl.value) || 0) === 0) {
+        pbEl.value = 1;
+      } else if (pea === 0) {
+        pbEl.value = 0;
+      }
+      updateIbPalletPreview();
+    }
+
+    function clearIbPartialInputs() {
+      document.getElementById('ibPltPartialBoxes').value = 0;
+      document.getElementById('ibPltPartialEa').value = 0;
+      document.getElementById('ibPltPartialNote').value = '';
+      updateIbPalletPreview();
+    }
+
+    function updateIbPalletPreview() {
+      const pack = Math.max(1, Number(document.getElementById('ibEditPack').value) || 1);
+      const fb = Math.max(0, Number(document.getElementById('ibPltFullBoxes').value) || 0);
+      const pb = Math.max(0, Number(document.getElementById('ibPltPartialBoxes').value) || 0);
+      const pe = Math.max(0, Number(document.getElementById('ibPltPartialEa').value) || 0);
+      const fullEa = fb * pack;
+      const totEa = fullEa + pe;
+
+      const lbl = document.getElementById('ibPltFullCalcLbl');
+      if (lbl) lbl.textContent = `${fb} 완박스 (${fullEa.toLocaleString()} EA)`;
+
+      const warnEl = document.getElementById('ibPartialWarnMsg');
+      if (warnEl) {
+        if (pb > 0 && pack > 1 && pe >= pack * pb) {
+          warnEl.style.display = 'block';
+          warnEl.textContent = `💡 잔량 EA(${pe})가 완박스 입수(${pack}×${pb}=${pack * pb}) 이상입니다. 완박스로 넣을지 확인하세요.`;
+        } else {
+          warnEl.style.display = 'none';
+        }
+      }
+
+      const bar = document.getElementById('ibPltPreviewBar');
+      if (bar) {
+        bar.innerHTML = `
+          <span>이번 파렛트: 완 <b>${fb}</b>박스 + 🔸 잔량 <b>${pb}</b>박스(${pe.toLocaleString()}EA)</span>
+          <strong style="color:#38bdf8;">합계 ${totEa.toLocaleString()} EA</strong>
+        `;
+      }
+    }
+
+    function commitIbPalletEntry() {
+      const pack = Math.max(1, Number(document.getElementById('ibEditPack').value) || 1);
+      const l = Math.max(0, Number(document.getElementById('ibPltLayers').value) || 0);
+      const t = Math.max(0, Number(document.getElementById('ibPltTiers').value) || 0);
+      const top = Math.max(0, Number(document.getElementById('ibPltTopFull').value) || 0);
+      const fb = Math.max(0, Number(document.getElementById('ibPltFullBoxes').value) || 0);
+      const pb = Math.max(0, Number(document.getElementById('ibPltPartialBoxes').value) || 0);
+      const pe = Math.max(0, Number(document.getElementById('ibPltPartialEa').value) || 0);
+      const pNote = String(document.getElementById('ibPltPartialNote').value || '').trim();
+      const prodLot = String(document.getElementById('ibPltLot').value || '').trim().toUpperCase();
+      const expDate = formatIbDateAuto(document.getElementById('ibPltExp').value);
+
+      if (fb === 0 && pe === 0) {
+        showToast('완박스 수 또는 잔량 수량(EA)을 입력해 주세요.');
+        return;
+      }
+
+      const curWorker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const existingPid = (ibEditingPltIdx >= 0 && ibEditPallets[ibEditingPltIdx] && ibEditPallets[ibEditingPltIdx].pid)
+        ? ibEditPallets[ibEditingPltIdx].pid
+        : ('plt_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6));
+      const entry = {
+        pid: existingPid,
+        layers: l, tiers: t, topFull: top,
+        fullBoxes: fb,
+        partialBoxes: (pe > 0 && pb === 0) ? 1 : pb,
+        partialEa: pe,
+        partialNote: pNote,
+        prodLot: prodLot,
+        expDate: expDate,
+        worker: curWorker
+      };
+
+      if (ibEditingPltIdx >= 0 && ibEditingPltIdx < ibEditPallets.length) {
+        ibEditPallets[ibEditingPltIdx] = entry;
+        showToast(`✅ ${ibEditingPltIdx + 1}번 파렛트 수정됨`);
+      } else {
+        ibEditPallets.push(entry);
+        playBeep(1520, 0.05);
+        showToast(`✅ ${ibEditPallets.length}번 파렛트 누적! (${((fb * pack) + pe).toLocaleString()} EA)`);
+      }
+
+      resetIbPalletForm();
+      // 다음 파렛트 입력 편의를 위해 직전 LOT/유통기한 유지
+      document.getElementById('ibPltLot').value = prodLot;
+      document.getElementById('ibPltExp').value = expDate;
+
+      renderIbPalletList();
+      refreshInboundItemLiveUI();
+    }
+
+    function duplicateIbPallet(idx) {
+      const src = ibEditPallets[idx];
+      if (!src) return;
+      // 동일 완박스 스펙만 복제하고 상단 잔량박스는 0으로 초기화(중복 합산 실수 방지)
+      const cloned = Object.assign({}, src, {
+        pid: 'plt_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6),
+        worker: document.getElementById('workerName').value.trim() || src.worker || '현장작업자',
+        partialBoxes: 0,
+        partialEa: 0,
+        partialNote: ''
+      });
+      ibEditPallets.push(cloned);
+      playBeep(1560, 0.05);
+      renderIbPalletList();
+      refreshInboundItemLiveUI();
+      showToast(src.partialEa > 0
+        ? `📋 ${ibEditPallets.length}번 PLT 복제됨 (완${cloned.fullBoxes}박스 · 잔량은 0 초기화)`
+        : `📋 ${ibEditPallets.length}번 PLT 동일 스펙 복제 완료!`);
+    }
+
+    function editIbPallet(idx) {
+      const p = ibEditPallets[idx];
+      if (!p) return;
+      ibEditingPltIdx = idx;
+      document.getElementById('ibPltLayers').value = p.layers || '';
+      document.getElementById('ibPltTiers').value = p.tiers || '';
+      document.getElementById('ibPltTopFull').value = p.topFull || 0;
+      document.getElementById('ibPltFullBoxes').value = p.fullBoxes || 0;
+      document.getElementById('ibPltPartialBoxes').value = p.partialBoxes || 0;
+      document.getElementById('ibPltPartialEa').value = p.partialEa || 0;
+      document.getElementById('ibPltPartialNote').value = p.partialNote || '';
+      document.getElementById('ibPltLot').value = p.prodLot || '';
+      document.getElementById('ibPltExp').value = p.expDate || '';
+      document.getElementById('ibPltFormTitle').textContent = `✏️ ${idx + 1}번 파렛트 수정 중`;
+      document.getElementById('btnIbAddPallet').textContent = `✓ ${idx + 1}번 파렛트 수정 저장`;
+      document.getElementById('btnIbPltCancelEdit').style.display = 'inline-block';
+      updateIbPalletPreview();
+      document.getElementById('ibPalletEditorCard').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    }
+
+    function deleteIbPallet(idx) {
+      const target = ibEditPallets[idx];
+      if (target && target.pid) ibEditDeletedPids.push(target.pid);
+      ibEditPallets.splice(idx, 1);
+      if (ibEditingPltIdx === idx) resetIbPalletForm();
+      renderIbPalletList();
+      refreshInboundItemLiveUI();
+    }
+
+    function renderIbPalletList() {
+      const pack = Math.max(1, Number(document.getElementById('ibEditPack').value) || 1);
+      document.getElementById('ibPltListCount').textContent = ibEditPallets.length;
+      const box = document.getElementById('ibPalletList');
+      if (!box) return;
+      if (ibEditPallets.length === 0) {
+        box.innerHTML = '<div style="text-align:center; padding:10px; font-size:12px; color:#94a3b8; border:1px dashed #cbd5e1; border-radius:8px;">아직 누적된 파렛트가 없습니다. 위에서 1번 파렛트를 추가해 주세요.</div>';
+        return;
+      }
+
+      box.innerHTML = ibEditPallets.map((p, idx) => {
+        const fb = Number(p.fullBoxes) || 0;
+        const pb = Number(p.partialBoxes) || 0;
+        const pe = Number(p.partialEa) || 0;
+        const totEa = (fb * pack) + pe;
+        const gridFormula = (p.layers > 0 && p.tiers > 0)
+          ? ` (${p.layers}×${p.tiers}${p.topFull > 0 ? '+' + p.topFull : ''})`
+          : '';
+        const hasP = pb > 0 || pe > 0;
+        return `
+          <div class="ib-plt-row${hasP ? ' has-partial' : ''}">
+            <div class="ib-plt-row-top">
+              <strong style="font-size:12.5px; color:#0f172a;">#${idx + 1} PLT · ${totEa.toLocaleString()} EA</strong>
+              <div class="ib-plt-row-acts">
+                <button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1;" onclick="duplicateIbPallet(${idx})">📋 복제</button>
+                <button type="button" class="btn-xs" onclick="editIbPallet(${idx})">수정</button>
+                <button type="button" class="btn-xs" style="color:#dc2626;" onclick="deleteIbPallet(${idx})">삭제</button>
+              </div>
+            </div>
+            <div class="ib-box-pill-row" style="margin:3px 0;">
+              <span class="ib-pill-full">완 ${fb}박스${gridFormula}</span>
+              ${hasP ? `<span class="ib-pill-partial">🔸 잔량 ${pb}박스 (${pe.toLocaleString()}EA)${p.partialNote ? ' · ' + escapeHtml(p.partialNote) : ''}</span>` : ''}
+            </div>
+            <div style="font-size:11px; color:#475569;">
+              제조LOT: <strong style="color:#0369a1;">${escapeHtml(p.prodLot || '-')}</strong> · 유통기한: <strong>${escapeHtml(p.expDate || '-')}</strong>${p.worker ? ` · 👤 ${escapeHtml(p.worker)}` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function onIbItemSpecChanged() {
+      updateIbPalletPreview();
+      renderIbPalletList();
+      refreshInboundItemLiveUI();
+    }
+
+    function refreshInboundItemCrossCheck() {
+      const skuId = String(document.getElementById('ibEditSkuId').value || '').trim().toUpperCase();
+      const pack = Math.max(1, Number(document.getElementById('ibEditPack').value) || 1);
+      const curExp = formatIbDateAuto(document.getElementById('ibPltExp').value);
+      let earliestExp = curExp;
+      ibEditPallets.forEach(p => {
+        if (p.expDate && (!earliestExp || p.expDate < earliestExp)) earliestExp = p.expDate;
+      });
+
+      const cross = evaluateInboundCrossCheck(skuId, pack, earliestExp);
+      const box = document.getElementById('ibCrossCheckBox');
+      if (!box) return;
+      if (!cross.found) {
+        box.innerHTML = `ℹ️ 현재 ${selectedFloor} 전산재고에 동일 SKU 보관 이력이 없습니다. (신규 입고 또는 타 층 보관)`;
+      } else {
+        const zStr = cross.zones.slice(0, 4).join(', ');
+        let htmlCross = `📦 기존 ${selectedFloor} 보관중: <b>${cross.locCount}칸</b> (${escapeHtml(zStr)}) · 총 <b>${cross.totalQty.toLocaleString()}EA</b> · 전산입수 <b>${cross.sysPack || '-'}</b> · 최단유통일 <b>${escapeHtml(cross.minSysExp || '-')}</b>`;
+        if (cross.packMismatch) {
+          htmlCross += `<div class="ib-cross-warn">⚠️ 박스 입수 불일치! 기존 전산 입수는 <b>${cross.sysPack}EA</b>인데 현재 <b>${pack}EA</b>로 입력되어 있습니다.</div>`;
+        }
+        if (cross.fefoReverse) {
+          htmlCross += `<div class="ib-cross-warn">⚠️ 선입선출(FEFO) 역전 주의! 입고 유통기한(<b>${escapeHtml(earliestExp)}</b>)이 기존 창고 재고(<b>${escapeHtml(cross.minSysExp)}</b>)보다 더 짧습니다.</div>`;
+        }
+        box.innerHTML = htmlCross;
+      }
+
+      renderInboundPutawaySection(skuId, cross.rows || []);
+    }
+
+    function refreshInboundItemLiveUI() {
+      const tempItem = {
+        skuId: String(document.getElementById('ibEditSkuId').value || '').trim().toUpperCase(),
+        packQty: Math.max(1, Number(document.getElementById('ibEditPack').value) || 1),
+        asnQty: Math.max(0, Number(document.getElementById('ibEditAsnQty').value) || 0),
+        pallets: ibEditPallets,
+        issues: Array.from(ibEditIssues),
+        damageEa: Math.max(0, Number(document.getElementById('ibEditDmgEa').value) || 0)
+      };
+      const m = computeInboundItemMetrics(tempItem);
+
+      document.getElementById('ibSumPlt').textContent = `${m.palletCount} PLT`;
+      document.getElementById('ibSumFull').textContent = `${m.fullBoxes}박스`;
+      document.getElementById('ibSumFullEa').textContent = `완박스 ${m.fullEa.toLocaleString()}EA`;
+      document.getElementById('ibSumPartial').textContent = `${m.partialBoxes}박스`;
+      document.getElementById('ibSumPartialEa').textContent = `잔량 ${m.partialEa.toLocaleString()}EA`;
+
+      const diffEl = document.getElementById('ibSumDiff');
+      const diffLbl = document.getElementById('ibSumDiffLbl');
+      if (m.asnQty > 0) {
+        if (m.diffQty === 0 && m.hasCounted) {
+          diffEl.textContent = '✓ 일치';
+          diffEl.style.color = '#4ade80';
+        } else if (m.diffQty > 0) {
+          diffEl.textContent = `+${m.diffQty.toLocaleString()} 과입`;
+          diffEl.style.color = '#60a5fa';
+        } else {
+          diffEl.textContent = `${m.diffQty.toLocaleString()} 부족`;
+          diffEl.style.color = '#f87171';
+        }
+        diffLbl.textContent = `실입고 ${m.totalEa.toLocaleString()} / ASN ${m.asnQty.toLocaleString()}`;
+      } else {
+        diffEl.textContent = `${m.totalEa.toLocaleString()} EA`;
+        diffEl.style.color = '#38bdf8';
+        diffLbl.textContent = `총 ${m.totalBoxes}박스 (ASN 없음)`;
+      }
+
+      if (ibEditingPltIdx < 0) {
+        document.getElementById('ibPltFormTitle').textContent = `➕ ${ibEditPallets.length + 1}번 파렛트 입력`;
+      }
+
+      refreshInboundItemCrossCheck();
+    }
+
+    // --- 이상 유형 / 파손 / 메모 칩 ---
+    function syncIbIssueChipsUI() {
+      document.querySelectorAll('#ibIssueChips .chip').forEach(c => {
+        c.classList.toggle('active', ibEditIssues.has(c.dataset.iss));
+      });
+    }
+
+    function toggleIbIssueChip(tag) {
+      if (tag === '정상') {
+        ibEditIssues.clear();
+        ibEditIssues.add('정상');
+      } else {
+        ibEditIssues.delete('정상');
+        if (ibEditIssues.has(tag)) ibEditIssues.delete(tag);
+        else ibEditIssues.add(tag);
+        const procEl = document.getElementById('ibEditProcStatus');
+        if (procEl && procEl.value === '검수완료' && ibEditIssues.size > 0) {
+          procEl.value = '전산반영 요청';
+        }
+      }
+      syncIbIssueChipsUI();
+    }
+
+    function recalcIbDamageEa() {
+      const pack = Math.max(1, Number(document.getElementById('ibEditPack').value) || 1);
+      const b = Math.max(0, Number(document.getElementById('ibEditDmgBox').value) || 0);
+      document.getElementById('ibEditDmgEa').value = b * pack;
+      if (b > 0 && !ibEditIssues.has('파손(외관이상)') && !ibEditIssues.has('센터파손')) {
+        ibEditIssues.delete('정상');
+        ibEditIssues.add('파손(외관이상)');
+        syncIbIssueChipsUI();
+      }
+    }
+
+    function appendIbMemoChip(txt) {
+      const el = document.getElementById('ibEditMemo');
+      if (!el) return;
+      if (el.value.includes(txt)) return;
+      el.value = el.value ? `${el.value}, ${txt}` : txt;
+    }
+
+    // --- 현장 사진 촬영·압축·캡션 ---
+    function compressImageFileToDataUrl(file, maxW, quality) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => {
+            const scale = Math.min(1, maxW / img.width);
+            const w = Math.max(1, Math.round(img.width * scale));
+            const h = Math.max(1, Math.round(img.height * scale));
+            const cvs = document.createElement('canvas');
+            cvs.width = w;
+            cvs.height = h;
+            const ctx = cvs.getContext('2d');
+            ctx.drawImage(img, 0, 0, w, h);
+            resolve(cvs.toDataURL('image/jpeg', quality));
+          };
+          img.onerror = reject;
+          img.src = ev.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    async function handleIbPhotoSelect(evt) {
+      const files = Array.from((evt.target && evt.target.files) || []);
+      evt.target.value = '';
+      if (files.length === 0) return;
+
+      for (let i = 0; i < files.length; i++) {
+        if (ibEditPhotos.length >= 4) {
+          showToast('품목당 사진은 최대 4장까지 첨부할 수 있습니다.');
+          break;
+        }
+        try {
+          const dataUrl = await compressImageFileToDataUrl(files[i], 1024, 0.78);
+          ibEditPhotos.push({
+            id: 'ph_' + Date.now() + '_' + i,
+            dataUrl: dataUrl,
+            caption: ibEditPhotos.length === 0 ? '현장 확인' : ''
+          });
+        } catch (e) {
+          showToast('사진 처리 중 오류가 발생했습니다.');
+        }
+      }
+      renderIbPhotosGrid();
+      showToast(`📸 현장 사진 ${ibEditPhotos.length}장 첨부됨`);
+    }
+
+    function getIbPhotoSrc(ph) {
+      if (!ph) return '';
+      return ph.dataUrl || ph.thumbUrl || ph.url || '';
+    }
+
+    function previewIbPhoto(idx) {
+      const ph = ibEditPhotos[idx];
+      if (!ph) return;
+      if (ph.url && !ph.dataUrl) {
+        window.open(ph.url, '_blank');
+        return;
+      }
+      if (!ph.dataUrl) return;
+      try {
+        const parts = ph.dataUrl.split(',');
+        const mime = (parts[0].match(/:(.*?);/) || [])[1] || 'image/jpeg';
+        const bin = atob(parts[1]);
+        const arr = new Uint8Array(bin.length);
+        for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+        const url = URL.createObjectURL(new Blob([arr], { type: mime }));
+        window.open(url, '_blank');
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+      } catch (e) {
+        if (ph.url) window.open(ph.url, '_blank');
+        else showToast('사진 미리보기를 열 수 없습니다.');
+      }
+    }
+
+    function updateIbPhotoCaption(idx, val) {
+      if (ibEditPhotos[idx]) ibEditPhotos[idx].caption = String(val || '').trim();
+    }
+
+    function removeIbPhoto(idx) {
+      const target = ibEditPhotos[idx];
+      if (target && target.id) ibEditDeletedPhotoIds.push(target.id);
+      ibEditPhotos.splice(idx, 1);
+      renderIbPhotosGrid();
+    }
+
+    function renderIbPhotosGrid() {
+      const cntEl = document.getElementById('ibPhotoCount');
+      const grid = document.getElementById('ibPhotoGrid');
+      if (cntEl) cntEl.textContent = ibEditPhotos.length;
+      if (!grid) return;
+      if (ibEditPhotos.length === 0) {
+        grid.innerHTML = '<div style="grid-column:1/-1; font-size:11.5px; color:#94a3b8; text-align:center; padding:8px;">파손·과입고·상단 잔량박스 등 현장 증빙 사진을 바로 촬영해 첨부할 수 있습니다.</div>';
+        return;
+      }
+      grid.innerHTML = ibEditPhotos.map((ph, idx) => {
+        const src = getIbPhotoSrc(ph);
+        const cloudTag = ph.url ? '<div style="font-size:10px; color:#059669; font-weight:800; padding:2px 5px 0 5px;">☁️ 드라이브 저장됨</div>' : '';
+        return `
+          <div class="ib-photo-card">
+            <img src="${src}" alt="현장사진 ${idx + 1}" onclick="previewIbPhoto(${idx})">
+            ${cloudTag}
+            <div class="ib-photo-foot">
+              <input type="text" value="${escapeHtml(ph.caption || '')}" placeholder="사진 설명(예: 파손)" onchange="updateIbPhotoCaption(${idx}, this.value)">
+              <button type="button" class="btn-mini" style="padding:4px 6px;" onclick="removeIbPhoto(${idx})">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // --- 적치 빈자리 자동 추천 (파렛트 수 기반 연속 빈자리 + 지게차 선점 연동) ---
+    function findConsecutiveEmptyRunsForInbound(preferredZones, needCount) {
+      const minRun = Math.max(2, Math.min(needCount, 6));
+      const zonesToScan = preferredZones.length > 0
+        ? preferredZones
+        : Array.from(new Set(allData.map(d => d.gLineNorm || normalizeZone(d.gLine)).filter(Boolean))).sort(compareZoneCodes).slice(0, 12);
+
+      const bestRuns = [];
+      zonesToScan.forEach(z => {
+        const zg = buildZoneGridData(z);
+        if (zg.baysAsc.length === 0) return;
+        const res = detectConsecutiveEmptyRuns([zg], zg.baysAsc, minRun);
+        res.runs.forEach(r => {
+          const lv = parseInt(r.tier, 10) || 99;
+          bestRuns.push(Object.assign({}, r, {
+            isPref: preferredZones.includes(z),
+            tierScore: lv <= 2 ? lv : (lv + 10)
+          }));
+        });
+      });
+
+      bestRuns.sort((a, b) => {
+        if (a.isPref !== b.isPref) return a.isPref ? -1 : 1;
+        if (a.tierScore !== b.tierScore) return a.tierScore - b.tierScore;
+        return b.count - a.count;
+      });
+      return bestRuns.slice(0, 3);
+    }
+
+    function renderInboundPutawaySection(skuId, matchedSysRows) {
+      const box = document.getElementById('ibPutawaySection');
+      if (!box) return;
+      const needPlts = Math.max(1, ibEditPallets.length);
+      const prefZones = Array.from(new Set((matchedSysRows || []).map(r => normalizeZone(r.zone)).filter(Boolean))).sort(compareZoneCodes);
+
+      const assignedHtml = ibEditAssignedLocs.length > 0
+        ? `<div style="background:#dcfce7; border:1px solid #4ade80; border-radius:7px; padding:6px 8px; margin-bottom:7px; font-size:11.5px; color:#166534; font-weight:800;">
+            📍 배정·선점 완료 (${ibEditAssignedLocs.length}칸): ${ibEditAssignedLocs.map((c, i) =>
+              `<span style="display:inline-block; background:#fff; border:1px solid #86efac; border-radius:5px; padding:1px 6px; margin:2px 3px 0 0;">${escapeHtml(c)} <span style="color:#dc2626; cursor:pointer;" onclick="removeIbAssignedLoc(${i})">✕</span></span>`
+            ).join('')}
+          </div>`
+        : '';
+
+      const singleRecs = computeRecommendedEmptyLocsForSku(matchedSysRows).filter(r => !ibEditAssignedLocs.includes(r.code));
+      const runs = needPlts >= 2 ? findConsecutiveEmptyRunsForInbound(prefZones, needPlts) : [];
+      window._lastIbPutawayRuns = runs;
+
+      const mapZoneTarget = (prefZones[0]) || (singleRecs[0] && singleRecs[0].zone) || '';
+
+      let rowsHtml = '';
+      if (runs.length > 0) {
+        rowsHtml += runs.map((rn, idx) => {
+          const takeCnt = Math.min(needPlts, rn.codes.length);
+          const rangeStr = `${rn.zone} ${rn.tier}단 ${String(rn.startBay).padStart(2, '0')}~${String(rn.endBay).padStart(2, '0')}열 (${rn.count}칸 연속)`;
+          return `
+            <div class="putaway-rec-row" style="border-color:#22c55e; background:#f7fee7;">
+              <div>
+                <div class="putaway-rec-code">✨ ${escapeHtml(rangeStr)}</div>
+                <div class="putaway-rec-sub">${rn.isPref ? '동일 품목 구역' : '인접 구역'} · 필요 ${needPlts}PLT 일괄 선점 가능</div>
+              </div>
+              <div class="putaway-rec-btns">
+                <button type="button" class="btn-rec-mini btn-rec-res" onclick="reserveIbRunPutaway(${idx}, ${takeCnt})">🏷️ ${takeCnt}칸 선점</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (singleRecs.length > 0) {
+        rowsHtml += singleRecs.slice(0, 3).map(r => {
+          const safeCode = r.code.replace(/'/g, "\\'");
+          return `
+            <div class="putaway-rec-row">
+              <div>
+                <div class="putaway-rec-code">${escapeHtml(r.code)}</div>
+                <div class="putaway-rec-sub">${escapeHtml(r.reasonTag)}${r.tier ? ' · ' + r.tier + '단' : ''}</div>
+              </div>
+              <div class="putaway-rec-btns">
+                <button type="button" class="btn-rec-mini btn-rec-res" onclick="reserveIbSinglePutaway('${safeCode}')">🏷️ 선점+배정</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (!rowsHtml) {
+        rowsHtml = '<div style="font-size:11.5px; color:#475569; padding:4px 2px;">현재 층에 추천할 빈자리가 없거나 데이터 동기화 중입니다.</div>';
+      }
+
+      const safeZone = String(mapZoneTarget || '').replace(/'/g, "\\'");
+      box.innerHTML = `
+        <div class="putaway-rec-head">
+          <span>🎯 적치 빈자리 추천 (필요 ${needPlts} PLT · 저단 우선)</span>
+          ${mapZoneTarget ? `<button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1; background:#fff;" onclick="jumpInboundTo2DMap('${safeZone}', ${needPlts})">🗺️ 2D 지도</button>` : ''}
+        </div>
+        ${assignedHtml}
+        ${rowsHtml}
+      `;
+    }
+
+    function reserveLocsForInbound(codes) {
+      const cleanList = codes.map(c => String(c || '').trim().toUpperCase()).filter(Boolean);
+      if (cleanList.length === 0) return;
+      const skuId = String(document.getElementById('ibEditSkuId').value || '').trim().toUpperCase();
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const memoHint = skuId ? `[입고:${skuId}] 적치 예정` : '입고 적치 예정';
+
+      const existingServer = new Set(serverData.map(d => String(d.code || '').toUpperCase()));
+      const needAdd = cleanList.filter(c => !existingServer.has(c));
+
+      needAdd.forEach((c, idx) => {
+        enqueueTask({
+          id: 'ibadd_' + Date.now() + '_' + idx,
+          status: 'pending',
+          createdAt: Date.now() + idx,
+          payload: { action: 'add', code: c, floor: selectedFloor, worker: worker, memo: memoHint }
+        });
+      });
+
+      enqueueTask({
+        id: 'ibres_' + (Date.now() + 50),
+        status: 'pending',
+        createdAt: Date.now() + 50,
+        payload: { action: 'updateStatus', codes: cleanList, floor: selectedFloor, newStatus: '선점중' }
+      });
+
+      cleanList.forEach(c => {
+        if (!ibEditAssignedLocs.includes(c)) ibEditAssignedLocs.push(c);
+      });
+      refreshInboundItemCrossCheck();
+      showToast(`🏷️ ${cleanList.length}칸 선점 + 지게차 화면 실시간 공유 완료!`);
+    }
+
+    function reserveIbSinglePutaway(locCode) {
+      reserveLocsForInbound([locCode]);
+    }
+
+    function reserveIbRunPutaway(runIdx, takeCnt) {
+      const run = (window._lastIbPutawayRuns || [])[runIdx];
+      if (!run || !Array.isArray(run.codes)) return;
+      reserveLocsForInbound(run.codes.slice(0, takeCnt));
+    }
+
+    function removeIbAssignedLoc(idx) {
+      ibEditAssignedLocs.splice(idx, 1);
+      refreshInboundItemCrossCheck();
+    }
+
+    function jumpInboundTo2DMap(zoneCode, needPlts) {
+      saveCurrentInboundItem(true);
+      closeInboundItemModal();
+      closeInboundModal();
+      if (zoneCode) {
+        activeMapZone = zoneCode;
+        selectedZones = new Set([zoneCode]);
+      }
+      mapRunMin = needPlts >= 2 ? Math.min(4, needPlts) : 0;
+      setViewMode('map');
+      showToast(`🗺️ ${zoneCode || selectedFloor} 2D 랙 지도 (${mapRunMin ? mapRunMin + '칸+ 연속 빈자리 강조' : '전체'})`);
+    }
+
+    // --- 품목 저장 / 삭제 ---
+    async function saveCurrentInboundItem(silent) {
+      // 파렛트 입력칸에 숫자가 적혀 있는데 [누적 추가]를 안 누르고 바로 저장을 누른 경우 자동 반영!
+      const pendingFb = Math.max(0, Number(document.getElementById('ibPltFullBoxes').value) || 0);
+      const pendingPe = Math.max(0, Number(document.getElementById('ibPltPartialEa').value) || 0);
+      if (pendingFb > 0 || pendingPe > 0) {
+        commitIbPalletEntry();
+      }
+
+      const sess = getActiveInboundSession();
+      const item = (sess.items || []).find(x => x.id === ibEditingItemId);
+      if (!item) return;
+
+      item.inType = document.getElementById('ibEditType').value || '일반입고';
+      item.skuId = String(document.getElementById('ibEditSkuId').value || '').trim().toUpperCase() || item.skuId || 'UNREG';
+      item.barcode = String(document.getElementById('ibEditBarcode').value || '').trim();
+      item.skuName = String(document.getElementById('ibEditSkuName').value || '').trim() || item.skuId;
+      item.packQty = Math.max(1, Number(document.getElementById('ibEditPack').value) || 1);
+      item.asnQty = Math.max(0, Number(document.getElementById('ibEditAsnQty').value) || 0);
+      item.pallets = ibEditPallets.slice();
+      item.issues = Array.from(ibEditIssues);
+      item.damageBox = Math.max(0, Number(document.getElementById('ibEditDmgBox').value) || 0);
+      item.damageEa = Math.max(0, Number(document.getElementById('ibEditDmgEa').value) || 0);
+      item.procStatus = document.getElementById('ibEditProcStatus').value || '검수완료';
+      item.memo = String(document.getElementById('ibEditMemo').value || '').trim();
+      item.photos = ibEditPhotos.slice();
+      item.assignedLocs = ibEditAssignedLocs.slice();
+      item.worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      item.updatedAt = Date.now();
+
+      const delPidsCopy = ibEditDeletedPids.slice();
+      const delPhIdsCopy = ibEditDeletedPhotoIds.slice();
+      ibEditDeletedPids = [];
+      ibEditDeletedPhotoIds = [];
+
+      await persistActiveInboundSession();
+      renderInboundItemsList();
+      if (!silent) {
+        playBeep(1600, 0.06);
+        closeInboundItemModal();
+        showToast(`⚡ [${item.skuId}] 저장 완료 · 구글 시트 전송 중...`);
+      }
+      pushInboundItemToCloud(sess, item, delPidsCopy, delPhIdsCopy);
+    }
+
+    async function deleteCurrentInboundItem() {
+      if (!confirm('이 입고 검수 품목을 목록(구글 시트 포함)에서 삭제할까요?')) return;
+      const sess = getActiveInboundSession();
+      const targetId = ibEditingItemId;
+      sess.items = (sess.items || []).filter(x => x.id !== targetId);
+      await persistActiveInboundSession();
+      closeInboundItemModal();
+      renderInboundModal();
+      showToast('품목이 삭제되었습니다.');
+      apiPost({ action: 'deleteInboundItem', sessionId: sess.id, itemId: targetId }).catch(() => {});
+    }
+
+    async function clearCurrentInboundSession() {
+      const sess = getActiveInboundSession();
+      if (!sess.items || sess.items.length === 0) return;
+      if (!confirm(`[${sess.title}]의 검수 품목 ${sess.items.length}건을 모두 비울까요? (구글 시트도 같이 비워집니다)`)) return;
+      sess.items = [];
+      await persistActiveInboundSession();
+      renderInboundModal();
+      showToast('현재 입고 세션이 초기화되었습니다.');
+      apiPost({ action: 'clearInboundSession', sessionId: sess.id }).catch(() => {});
+    }
+
+    // --- 마감 보고 1: 카톡 보고 문구 복사 ---
+    function copyInboundKakaoReport(issuesOnly) {
+      const sess = getActiveInboundSession();
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const targetItems = (sess.items || []).filter(it => !issuesOnly || computeInboundItemMetrics(it).isIssue);
+      if (targetItems.length === 0) {
+        showToast(issuesOnly ? '보고할 입고 이상·오류 건이 없습니다.' : '복사할 입고 검수 내역이 없습니다.');
+        return;
+      }
+
+      let totPlt = 0, totFull = 0, totPartial = 0, totIssue = 0;
+      (sess.items || []).forEach(it => {
+        const m = computeInboundItemMetrics(it);
+        totPlt += m.palletCount;
+        totFull += m.fullBoxes;
+        totPartial += m.partialBoxes;
+        if (m.isIssue) totIssue++;
+      });
+
+      const title = issuesOnly
+        ? `[입고오류 보고] ${sess.date} (${sess.inType || '일반입고'})${sess.memo ? ' · ' + sess.memo : ''}`
+        : `[입고검수 보고] ${sess.date} (${sess.inType || '일반입고'})${sess.memo ? ' · ' + sess.memo : ''}`;
+
+      const lines = [
+        title,
+        `요약: 총 ${(sess.items || []).length}품목 / ${totPlt}PLT (완${totFull}+잔${totPartial}박스) · 이상 ${totIssue}건`
+      ];
+
+      targetItems.forEach((it, idx) => {
+        const m = computeInboundItemMetrics(it);
+        const lotTxt = m.lots.length > 0 ? m.lots.join(',') : '-';
+        const expTxt = m.minExp || '-';
+        const boxBreakdown = (m.partialBoxes > 0 || m.partialEa > 0)
+          ? `완 ${m.fullBoxes}박스(${m.fullEa.toLocaleString()}EA) + 잔량 ${m.partialBoxes}박스(${m.partialEa.toLocaleString()}EA) = ${m.totalEa.toLocaleString()}EA`
+          : `완 ${m.fullBoxes}박스 = ${m.totalEa.toLocaleString()}EA`;
+        const asnPart = m.asnQty > 0 ? ` / ASN ${m.asnQty.toLocaleString()}EA` : '';
+        const issueTags = m.manualIssues.length > 0 ? ` [${m.manualIssues.join(',')}]` : '';
+        const dmgPart = m.dmgEa > 0 ? ` · 파손 ${m.dmgEa.toLocaleString()}EA` : '';
+
+        lines.push(`${idx + 1}) [${it.skuId}] ${it.skuName}`);
+        lines.push(`   - 판정: ${m.judge}${issueTags}${dmgPart} | LOT: ${lotTxt} | EXP: ${expTxt}`);
+        lines.push(`   - 수량: ${boxBreakdown}${asnPart} (${m.palletCount}PLT, 입수 ${m.pack})`);
+        if (it.assignedLocs && it.assignedLocs.length > 0) {
+          lines.push(`   - 적치선점: ${it.assignedLocs.join(', ')}`);
+        }
+        if (it.memo || (it.procStatus && it.procStatus !== '검수완료')) {
+          lines.push(`   - 비고: ${it.memo || '-'} [${it.procStatus || '검수완료'}]`);
+        }
+      });
+      lines.push(`(검수자: ${worker})`);
+
+      copyToClipboard(lines.join('\n'), `💬 ${issuesOnly ? '입고오류' : '입고검수'} ${targetItems.length}건 카톡 보고 복사 완료!`);
+    }
+
+    // --- 마감 보고 2: 엑셀 (.xlsx) 3시트 자동 생성 (카톡 공유 OK) ---
+    function downloadInboundExcel() {
+      if (typeof XLSX === 'undefined') {
+        showToast('엑셀 라이브러리가 준비 중입니다. 잠시 후 다시 눌러주세요.');
+        return;
+      }
+      const sess = getActiveInboundSession();
+      const items = sess.items || [];
+      if (items.length === 0) {
+        showToast('내보낼 입고 검수 내역이 없습니다.');
+        return;
+      }
+
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const allSheetRows = [];
+      const pltSheetRows = [];
+      const errSheetRows = [];
+
+      items.forEach((it, idx) => {
+        const m = computeInboundItemMetrics(it);
+        const rowObj = {
+          'NO': idx + 1,
+          '입고일자': sess.date,
+          '입고구분': it.inType || sess.inType || '일반입고',
+          'SKU ID': it.skuId,
+          'SKU명': it.skuName,
+          '제조LOT(파렛트ID)': m.lots.join(', '),
+          '유통기한': m.minExp || '',
+          '박스입수': m.pack,
+          'ASN등록수량(EA)': m.asnQty,
+          '완박스(수)': m.fullBoxes,
+          '완박스수량(EA)': m.fullEa,
+          '잔량박스(수)': m.partialBoxes,
+          '잔량수량(EA)': m.partialEa,
+          '실입고합계(EA)': m.totalEa,
+          '환산박스표기': m.boxSummaryText,
+          '과부족(EA)': m.asnQty > 0 ? m.diffQty : 0,
+          '파렛트수(PLT)': m.palletCount,
+          '검수판정': m.judge,
+          '이상유형': m.manualIssues.join(', '),
+          '파손수량(EA)': m.dmgEa,
+          '처리상태': it.procStatus || '검수완료',
+          '배정로케이션': (it.assignedLocs || []).join(', '),
+          '첨부사진(장)': (it.photos || []).length,
+          '비고 및 상세내역': it.memo || '',
+          '검수자': worker
+        };
+        allSheetRows.push(rowObj);
+        if (m.isIssue) errSheetRows.push(rowObj);
+
+        (it.pallets || []).forEach((p, pIdx) => {
+          const fb = Number(p.fullBoxes) || 0;
+          const pb = Number(p.partialBoxes) || 0;
+          const pe = Number(p.partialEa) || 0;
+          pltSheetRows.push({
+            '입고일자': sess.date,
+            '입고구분': it.inType || sess.inType || '일반입고',
+            'SKU ID': it.skuId,
+            'SKU명': it.skuName,
+            '파렛트순번': `${pIdx + 1} PLT`,
+            '박스입수': m.pack,
+            '층×단+상단완박스': (p.layers > 0 && p.tiers > 0) ? `${p.layers}×${p.tiers}+${p.topFull || 0}` : '',
+            '완박스(수)': fb,
+            '잔량박스(수)': pb,
+            '잔량수량(EA)': pe,
+            '파렛트합계(EA)': (fb * m.pack) + pe,
+            '제조LOT(파렛트ID)': p.prodLot || '',
+            '유통기한': p.expDate || '',
+            '잔량/파렛트메모': p.partialNote || ''
+          });
+        });
+      });
+
+      const wb = XLSX.utils.book_new();
+      const wsAll = XLSX.utils.json_to_sheet(allSheetRows);
+      wsAll['!cols'] = [
+        { wch: 5 }, { wch: 11 }, { wch: 10 }, { wch: 15 }, { wch: 36 },
+        { wch: 14 }, { wch: 12 }, { wch: 9 }, { wch: 13 }, { wch: 10 },
+        { wch: 12 }, { wch: 10 }, { wch: 11 }, { wch: 13 }, { wch: 16 },
+        { wch: 11 }, { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 11 },
+        { wch: 13 }, { wch: 22 }, { wch: 10 }, { wch: 24 }, { wch: 10 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsAll, '입고검수_전체');
+
+      const wsErr = XLSX.utils.json_to_sheet(errSheetRows.length > 0 ? errSheetRows : [{ '안내': '입고 이상·오류 내역이 없습니다 (전량 정상)' }]);
+      XLSX.utils.book_append_sheet(wb, wsErr, '입고오류_내역');
+
+      const wsPlt = XLSX.utils.json_to_sheet(pltSheetRows.length > 0 ? pltSheetRows : [{ '안내': '파렛트 상세 내역 없음' }]);
+      XLSX.utils.book_append_sheet(wb, wsPlt, '파렛트별_상세');
+
+      const stamp = sess.date.replace(/-/g, '') + '_' + String(new Date().getHours()).padStart(2, '0') + String(new Date().getMinutes()).padStart(2, '0');
+      XLSX.writeFile(wb, `입고검수_보고서_${stamp}.xlsx`);
+      showToast(`📥 입고검수 엑셀(.xlsx) 다운로드 완료! (전체 ${allSheetRows.length}건 · 오류 ${errSheetRows.length}건)`);
+    }
+
+    // --- 마감 보고 3: 현장 사진 포함 인쇄/PDF 보고서 ---
+    function openInboundReportModal() {
+      ibReportScope = 'ISSUE';
+      const sess = getActiveInboundSession();
+      const hasIssue = (sess.items || []).some(it => computeInboundItemMetrics(it).isIssue);
+      if (!hasIssue) ibReportScope = 'ALL';
+      setIbReportScope(ibReportScope);
+      document.getElementById('inboundReportModal').classList.add('open');
+    }
+
+    function closeInboundReportModal() {
+      document.getElementById('inboundReportModal').classList.remove('open');
+    }
+
+    function setIbReportScope(scope) {
+      ibReportScope = scope;
+      document.querySelectorAll('#ibReportScopeSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.rs === scope);
+      });
+      renderInboundReportPrintArea();
+    }
+
+    function renderInboundReportPrintArea() {
+      const area = document.getElementById('inboundReportPrintArea');
+      if (!area) return;
+      const sess = getActiveInboundSession();
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const list = (sess.items || []).filter(it => ibReportScope === 'ALL' || computeInboundItemMetrics(it).isIssue);
+
+      if (list.length === 0) {
+        area.innerHTML = '<div class="card" style="text-align:center; padding:24px; color:#64748b;">표시할 입고 내역이 없습니다. 위에서 [📋 전체 품목]을 눌러 확인해 주세요.</div>';
+        return;
+      }
+
+      const rowsHtml = list.map((it, idx) => {
+        const m = computeInboundItemMetrics(it);
+        const partialStr = (m.partialBoxes > 0 || m.partialEa > 0) ? `잔${m.partialBoxes}(${m.partialEa}EA)` : '-';
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td>${escapeHtml(it.inType || sess.inType || '일반입고')}</td>
+            <td class="left"><b>${escapeHtml(it.skuId)}</b><br><span style="color:#475569;">${escapeHtml(it.skuName || '')}</span></td>
+            <td>${escapeHtml(m.lots.join(', ') || '-')}<br><span style="color:#64748b;">${escapeHtml(m.minExp || '')}</span></td>
+            <td>${m.asnQty > 0 ? m.asnQty.toLocaleString() : '-'}</td>
+            <td>완${m.fullBoxes}<br>${partialStr}</td>
+            <td><b>${m.totalEa.toLocaleString()}</b></td>
+            <td style="color:${m.isIssue ? '#dc2626' : '#16a34a'}; font-weight:800;">${escapeHtml(m.judge)}</td>
+            <td class="left">${escapeHtml(it.memo || '')}${m.dmgEa > 0 ? ` (파손 ${m.dmgEa}EA)` : ''} [${escapeHtml(it.procStatus || '검수완료')}]</td>
+          </tr>
+        `;
+      }).join('');
+
+      const photoBlocksHtml = list.filter(it => it.photos && it.photos.length > 0).map((it, idx) => {
+        const m = computeInboundItemMetrics(it);
+        return `
+          <div class="ib-report-photo-block">
+            <div style="font-size:12.5px; font-weight:900; color:#0f172a; margin-bottom:4px;">
+              📸 [${escapeHtml(it.skuId)}] ${escapeHtml(it.skuName)} — <span style="color:${m.isIssue ? '#dc2626' : '#0284c7'};">${escapeHtml(m.judge)}</span> (${m.boxSummaryText} / ${m.totalEa.toLocaleString()}EA)
+            </div>
+            ${it.memo ? `<div style="font-size:11.5px; color:#334155; margin-bottom:4px;">💬 ${escapeHtml(it.memo)}</div>` : ''}
+            <div class="ib-report-photo-grid">
+              ${it.photos.map((ph, pIdx) => `
+                <div>
+                  <img src="${getIbPhotoSrc(ph)}" alt="사진 ${pIdx + 1}">
+                  <div style="font-size:11px; font-weight:700; color:#475569; text-align:center; margin-top:2px;">#${pIdx + 1} ${escapeHtml(ph.caption || '')}</div>
+                </div>
+              `).join('')}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      area.innerHTML = `
+        <div style="border-bottom:2px solid #0f172a; padding-bottom:6px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:6px;">
+          <div>
+            <div style="font-size:16px; font-weight:900; color:#0f172a;">일일 입고검수 및 현장사진 보고서</div>
+            <div style="font-size:11.5px; color:#475569; margin-top:2px;">일자: ${escapeHtml(sess.date)} · 구분: ${escapeHtml(sess.inType || '일반입고')}${sess.memo ? ' · ' + escapeHtml(sess.memo) : ''}</div>
+          </div>
+          <div style="font-size:11.5px; font-weight:800; color:#334155;">검수자: ${escapeHtml(worker)} · 대상 ${list.length}품목</div>
+        </div>
+        <table class="ib-report-table">
+          <thead>
+            <tr>
+              <th>NO</th><th>구분</th><th>품목</th><th>LOT/유통</th><th>ASN</th><th>완/잔량</th><th>실입고</th><th>판정</th><th>비고/상태</th>
+            </tr>
+          </thead>
+          <tbody>${rowsHtml}</tbody>
+        </table>
+        ${photoBlocksHtml || '<div style="font-size:11.5px; color:#64748b; text-align:center; padding:8px;">첨부된 현장 사진이 없습니다.</div>'}
+      `;
     }
 
     function showToast(msg) {

@@ -2,11 +2,7 @@
 self.addEventListener('install', () => {
   self.skipWaiting();
 });
-
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim());
 });
-
-self.addEventListener('fetch', () => {
-  // 캐시 충돌 방지를 위해 기본 네트워크 요청 유지
-});
+self.addEventListener('fetch', () => {});
