@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-09-v25-stage2-field-accelerator -->
+  <!-- Build: 2026-12-09-v26-2d-rack-map-3f-layout -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1141,6 +1141,244 @@
     }
     .btn-kakao-copy:active { background: #fef08a; }
 
+    /* ================= v26 3F 방화셔터 평면도 + 2D 랙 단면도 스타일 ================= */
+    .sum-tool-btn.t-map {
+      background: rgba(2, 132, 199, 0.36); border-color: rgba(125, 211, 252, 0.50); color: #e0f2fe;
+    }
+    .sum-tool-btn.t-map.active-mode {
+      background: #0284c7; border-color: #7dd3fc; color: #fff;
+      box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.35);
+    }
+
+    .view-mode-seg {
+      display: inline-flex; background: #e2e8f0; padding: 2px; border-radius: 8px; gap: 2px;
+    }
+    .view-mode-seg .seg-btn {
+      padding: 4px 9px; font-size: 11.5px; font-weight: 800;
+    }
+
+    /* 3층 전체 방화셔터 평면 미니맵 */
+    .floorplan-card {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 12px;
+      padding: 10px 11px; margin-bottom: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .floorplan-head {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 7px; gap: 6px; flex-wrap: wrap;
+    }
+    .floorplan-title { font-size: 12.5px; font-weight: 900; color: #0f172a; }
+    .floorplan-scroll {
+      display: flex; align-items: stretch; gap: 6px;
+      overflow-x: auto; padding: 4px 2px 6px 2px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .fp-shutter {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-width: 20px; padding: 4px 2px; border-radius: 6px;
+      background: repeating-linear-gradient(
+        180deg,
+        #334155 0px, #334155 4px,
+        #dc2626 4px, #dc2626 7px
+      );
+      color: #fff; font-size: 9px; font-weight: 900;
+      writing-mode: vertical-rl; letter-spacing: 1px;
+      box-shadow: inset 0 0 0 1px rgba(0,0,0,0.25);
+      flex-shrink: 0;
+    }
+    .fp-shutter-lbl {
+      background: rgba(15, 23, 42, 0.88); padding: 3px 1px; border-radius: 3px;
+    }
+    .fp-block {
+      display: flex; flex-direction: column; gap: 4px;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px;
+      padding: 5px 7px; flex-shrink: 0;
+    }
+    .fp-block-title {
+      font-size: 10.5px; font-weight: 900; color: #475569; text-align: center;
+    }
+    .fp-units-row {
+      display: flex; align-items: center; gap: 7px;
+    }
+    .fp-unit {
+      display: flex; align-items: stretch; border-radius: 7px; overflow: hidden;
+      border: 1.5px solid #94a3b8; background: #fff;
+    }
+    .fp-line-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      min-width: 34px; padding: 5px 3px; border: none; background: #fff;
+      cursor: pointer; transition: 0.1s; line-height: 1.15;
+    }
+    .fp-line-btn + .fp-line-btn {
+      border-left: 2px solid #475569; /* 백투백 등맞댐 구분선 */
+    }
+    .fp-line-btn .fp-name { font-size: 11px; font-weight: 900; color: #0f172a; }
+    .fp-line-btn .fp-cnt {
+      font-size: 9.5px; font-weight: 800; color: #15803d;
+      background: #dcfce7; padding: 0 4px; border-radius: 6px; margin-top: 2px;
+    }
+    .fp-line-btn.fp-zero .fp-cnt { background: #f1f5f9; color: #94a3b8; }
+    .fp-line-btn.fp-active {
+      background: #2563eb;
+    }
+    .fp-line-btn.fp-active .fp-name { color: #fff; }
+    .fp-line-btn.fp-active .fp-cnt { background: rgba(255,255,255,0.26); color: #fff; }
+    .fp-line-btn.fp-partner {
+      background: #e0f2fe;
+    }
+    .fp-line-btn.fp-partner .fp-name { color: #0369a1; }
+
+    /* 2D 랙 단면도 카드 */
+    .rackmap-card {
+      background: #fff; border: 1px solid #cbd5e1; border-radius: 12px;
+      padding: 10px 10px 12px 10px; margin-bottom: 10px;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.06);
+    }
+    .rm-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 6px; flex-wrap: wrap; margin-bottom: 8px;
+    }
+    .rm-title {
+      font-size: 14px; font-weight: 900; color: #0f172a;
+      display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+    }
+    .rm-controls {
+      display: flex; gap: 5px; flex-wrap: wrap; align-items: center; margin-bottom: 8px;
+    }
+    .rm-ctrl-btn {
+      padding: 5px 9px; border-radius: 7px; border: 1px solid #cbd5e1;
+      background: #f8fafc; color: #334155; font-size: 11.5px; font-weight: 800;
+      cursor: pointer; white-space: nowrap;
+    }
+    .rm-ctrl-btn.on {
+      background: #0f172a; color: #fff; border-color: #0f172a;
+    }
+    .rm-ctrl-btn.on-blue {
+      background: #2563eb; color: #fff; border-color: #2563eb;
+    }
+    .rm-ctrl-btn.on-teal {
+      background: #0d9488; color: #fff; border-color: #0d9488;
+    }
+
+    .rm-run-bar {
+      display: flex; align-items: center; gap: 5px; flex-wrap: wrap;
+      margin-bottom: 8px; font-size: 11.5px; font-weight: 800; color: #166534;
+    }
+    .rm-run-list {
+      display: flex; gap: 5px; overflow-x: auto; padding-bottom: 4px;
+      margin-bottom: 8px; -webkit-overflow-scrolling: touch;
+    }
+    .rm-run-chip {
+      padding: 5px 9px; border-radius: 8px; border: 1.5px solid #22c55e;
+      background: #f0fdf4; color: #166534; font-size: 11px; font-weight: 800;
+      cursor: pointer; white-space: nowrap; flex-shrink: 0;
+    }
+    .rm-run-chip:active { background: #bbf7d0; }
+
+    .rm-legend {
+      display: flex; gap: 8px; flex-wrap: wrap; align-items: center;
+      font-size: 10.5px; font-weight: 700; color: #475569;
+      padding: 5px 8px; background: #f8fafc; border-radius: 8px;
+      margin-bottom: 8px;
+    }
+    .rm-leg-dot {
+      display: inline-block; width: 10px; height: 10px; border-radius: 3px;
+      vertical-align: middle; margin-right: 3px;
+    }
+
+    /* 2D 격자 테이블 */
+    .rm-grid-scroll {
+      overflow-x: auto; -webkit-overflow-scrolling: touch;
+      border: 1px solid #cbd5e1; border-radius: 9px; background: #f8fafc;
+    }
+    .rm-table {
+      border-collapse: separate; border-spacing: 3px;
+      min-width: 100%; background: #f1f5f9;
+    }
+    .rm-table th, .rm-table td {
+      padding: 0; text-align: center; vertical-align: middle;
+    }
+    .rm-sticky-col {
+      position: sticky; left: 0; z-index: 6;
+      background: #1e293b; color: #f8fafc;
+      font-size: 10.5px; font-weight: 900;
+      min-width: 44px; padding: 4px 5px !important;
+      border-radius: 5px; white-space: nowrap;
+      box-shadow: 2px 0 4px rgba(15, 23, 42, 0.16);
+    }
+    .rm-bay-th {
+      background: #e2e8f0; color: #1e293b;
+      font-size: 10.5px; font-weight: 900;
+      min-width: 42px; height: 24px; border-radius: 4px;
+    }
+    .rm-gap-col {
+      min-width: 12px; width: 12px;
+      background: repeating-linear-gradient(
+        180deg,
+        #94a3b8 0px, #94a3b8 3px,
+        transparent 3px, transparent 6px
+      );
+      border-radius: 3px;
+    }
+    .rm-aisle-row td {
+      background: #0f172a; color: #38bdf8;
+      font-size: 11px; font-weight: 900;
+      height: 26px; padding: 3px 6px !important;
+      border-radius: 4px; text-align: left;
+    }
+    .rm-aisle-bay-cell {
+      background: #1e293b !important; color: #94a3b8 !important;
+      font-size: 10px !important; font-weight: 800 !important;
+      text-align: center !important;
+    }
+
+    .rm-cell {
+      position: relative;
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      width: 42px; height: 36px; border-radius: 6px;
+      border: 1.5px solid #cbd5e1; background: #fff;
+      cursor: pointer; user-select: none; transition: transform 0.08s, opacity 0.12s;
+      line-height: 1.05; overflow: hidden;
+    }
+    .rm-cell:active { transform: scale(0.93); }
+    .rm-cell .rm-c-top { font-size: 10.5px; font-weight: 900; }
+    .rm-cell .rm-c-sub { font-size: 8.5px; font-weight: 700; opacity: 0.85; margin-top: 1px; }
+
+    .rm-cell.st-empty { background: #dcfce7; border-color: #22c55e; color: #166534; }
+    .rm-cell.st-stock { background: #e0f2fe; border-color: #38bdf8; color: #0369a1; }
+    .rm-cell.st-alloc { background: #ffedd5; border-color: #f97316; color: #c2410c; }
+    .rm-cell.st-res   { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+    .rm-cell.st-warn  { background: #fee2e2; border-color: #ef4444; color: #991b1b; }
+    .rm-cell.st-none  {
+      background: #e2e8f0; border-color: #cbd5e1; color: #94a3b8;
+      cursor: default; opacity: 0.55;
+    }
+    .rm-cell.st-blocked {
+      background: repeating-linear-gradient(
+        -45deg, #cbd5e1, #cbd5e1 4px, #e2e8f0 4px, #e2e8f0 8px
+      );
+      border-color: #94a3b8; color: #475569; cursor: default;
+    }
+    .rm-cell.rm-dim { opacity: 0.24; }
+    .rm-cell.rm-hit {
+      border-color: #7c3aed !important;
+      box-shadow: 0 0 0 2px rgba(124, 58, 237, 0.55);
+      opacity: 1 !important;
+    }
+    .rm-cell.rm-run {
+      border: 2px solid #15803d !important;
+      box-shadow: inset 0 0 0 1.5px #4ade80, 0 0 0 1.5px rgba(22, 163, 74, 0.45);
+    }
+    .rm-cell.rm-sel {
+      border: 2.5px solid #1d4ed8 !important;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.45);
+      background: #dbeafe !important; color: #1e3a8a !important;
+      opacity: 1 !important;
+    }
+    .rm-check-dot {
+      position: absolute; top: 1px; right: 2px;
+      font-size: 8.5px; font-weight: 900; color: #15803d;
+    }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -1266,11 +1504,14 @@
         <div class="audit-progress-fill" id="auditProgressFill"></div>
       </div>
       <div class="summary-tools-row">
+        <button type="button" id="btnSumRackMap" class="sum-tool-btn t-map" onclick="toggleViewMode()">
+          🗺️ 2D 랙 지도
+        </button>
         <button type="button" class="sum-tool-btn t-consol" onclick="openConsolidationModal()">
-          🧩 합적 추천 <span id="stConsolCount" style="opacity:0.85;"></span>
+          🧩 합적 <span id="stConsolCount" style="opacity:0.85;"></span>
         </button>
         <button type="button" class="sum-tool-btn t-report" onclick="copyAuditProgressReport()">
-          📊 실사 마감 요약 복사
+          📊 실사 요약
         </button>
       </div>
     </div>
@@ -1339,13 +1580,22 @@
       <button type="button" class="btn-mini-act" style="background:#2563eb;" onclick="openManualEmptyFromSearch()">➕ 빈자리</button>
     </div>
 
-    <!-- 목록 선택/개수 바 -->
-    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:0 4px;">
-      <label style="font-size:12.5px; font-weight:700; display:flex; align-items:center; gap:6px;">
-        <input type="checkbox" id="chkAll" class="loc-chk" onchange="toggleAllChk(this.checked)"> 표시 항목 선택
-      </label>
-      <span id="listCountText" style="font-size:12.5px; font-weight:700; color:#374151;">표시 0건 / 3F 0건</span>
+    <!-- 목록/지도 전환 + 선택/개수 바 -->
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:0 2px; gap:6px; flex-wrap:wrap;">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <div class="view-mode-seg" id="viewModeSeg">
+          <button type="button" class="seg-btn active" data-vm="list" onclick="setViewMode('list')">📋 목록</button>
+          <button type="button" class="seg-btn" data-vm="map" onclick="setViewMode('map')">🗺️ 2D 지도</button>
+        </div>
+        <label id="chkAllWrap" style="font-size:12px; font-weight:700; display:flex; align-items:center; gap:5px;">
+          <input type="checkbox" id="chkAll" class="loc-chk" onchange="toggleAllChk(this.checked)"> 전체선택
+        </label>
+      </div>
+      <span id="listCountText" style="font-size:12px; font-weight:700; color:#374151;">표시 0건 / 3F 0건</span>
     </div>
+
+    <!-- 2D 랙 지도 컨테이너 (2D 지도 모드 시 표시) -->
+    <div id="rackMapContainer" style="display:none;"></div>
 
     <div id="locListContainer">불러오는 중...</div>
   </div>
@@ -2340,6 +2590,8 @@
 
       selectedZones.clear();
       selectedTiers.clear();
+      mapSelectedCodes.clear();
+      activeMapZone = '';
       zoneRange = 'ALL';
       searchQuery = '';
       listRenderLimit = 120;
@@ -4419,6 +4671,9 @@ function onFallbackScanSuccess(decodedText) {
           selectedZones = new Set([zoneCode]);
         }
       }
+      if (selectedZones.size > 0) {
+        activeMapZone = zoneCode;
+      }
       listRenderLimit = 120;
       document.getElementById('chkAll').checked = false;
       renderZonePanel();
@@ -4670,6 +4925,12 @@ function onFallbackScanSuccess(decodedText) {
 
       document.getElementById('listCountText').textContent = `표시 ${filtered.length.toLocaleString()}건 / ${selectedFloor} ${allData.length.toLocaleString()}건`;
 
+      if (viewMode === 'map') {
+        render2DRackMap();
+        updateSelectionUI();
+        return;
+      }
+
       if (filtered.length === 0) {
         const msg = allData.length === 0
           ? `${FLOOR_CONFIG[selectedFloor].name}(${selectedFloor})에 등록된 로케이션 데이터가 없습니다.`
@@ -4829,21 +5090,29 @@ function onFallbackScanSuccess(decodedText) {
     }
 
     function clearAllSelection() {
+      mapSelectedCodes.clear();
       toggleAllChk(false);
+      if (viewMode === 'map') render2DRackMap();
     }
 
     function getCheckedCodes() {
+      if (viewMode === 'map') {
+        return Array.from(mapSelectedCodes);
+      }
       return [...document.querySelectorAll('.item-chk:checked')].map(c => c.value);
     }
 
     function updateSelectionUI() {
-      const allChks = [...document.querySelectorAll('.item-chk')];
-      const checkedCount = allChks.filter(c => c.checked).length;
+      const checkedCodes = getCheckedCodes();
+      const checkedCount = checkedCodes.length;
 
-      const chkAllEl = document.getElementById('chkAll');
-      if (chkAllEl) {
-        chkAllEl.checked = (allChks.length > 0 && checkedCount === allChks.length);
-        chkAllEl.indeterminate = (checkedCount > 0 && checkedCount < allChks.length);
+      if (viewMode !== 'map') {
+        const allChks = [...document.querySelectorAll('.item-chk')];
+        const chkAllEl = document.getElementById('chkAll');
+        if (chkAllEl) {
+          chkAllEl.checked = (allChks.length > 0 && checkedCount === allChks.length);
+          chkAllEl.indeterminate = (checkedCount > 0 && checkedCount < allChks.length);
+        }
       }
 
       const strip = document.getElementById('selStatusStrip');
@@ -4859,7 +5128,6 @@ function onFallbackScanSuccess(decodedText) {
           if (copyBtn) copyBtn.textContent = `📋 선택 복사 (${checkedCount})`;
           const resBtn = document.getElementById('btnReserveSel');
           if (resBtn) {
-            const checkedCodes = getCheckedCodes();
             const allReserved = checkedCodes.length > 0 && checkedCodes.every(c => {
               const found = allData.find(d => d.code === c);
               return found && found.status === '선점중';
@@ -4876,7 +5144,9 @@ function onFallbackScanSuccess(decodedText) {
           selBar.style.display = 'flex';
         } else {
           strip.classList.remove('has-sel');
-          statusTxt.textContent = '카드 터치: 실사·이력 | 체크박스: 선점·입고·복사';
+          statusTxt.textContent = viewMode === 'map'
+            ? (mapSelectMode ? '2D 지도 다중선택 ON: 칸을 톡톡 눌러 선택' : '칸 터치: 실사·상세 | [☑️ 다중 선택]으로 일괄 선점·복사')
+            : '카드 터치: 실사·이력 | 체크박스: 선점·입고·복사';
           defBar.style.display = 'flex';
           selBar.style.display = 'none';
         }
@@ -7829,6 +8099,571 @@ function onFallbackScanSuccess(decodedText) {
         lines.push(`- ${rk.loc} | ${boxTxt} | LOT:${rk.lot || '-'}`);
       });
       copyToClipboard(lines.join('\n'), `📋 [${c.skuId}] 합적 목록 복사 완료!`);
+    }
+
+    // ================= v26: 3F 실제 방화셔터 배치도 + 2D 랙 단면도 =================
+    // 사용자 제공 3F 실측 구조:
+    // ║ G1 , G2|G3 , G4|G5 , G6|G7 , G8|G9 , G10 , G11 , ║
+    //   G12 , G13|G14 , G15|G16 , G17|G18 , G19|G20 , G21|G22 , ║
+    //   G23 , G24|G25 , G26|G27 , G28|G29 , G30|G31 , G32|G33 (G33은 03-01부터 시작)
+    const LAYOUT_3F_BLOCKS = [
+      {
+        id: 'B1',
+        label: '1구획 (G01~G11)',
+        leftShutter: '벽/셔터',
+        rightShutter: '방화셔터',
+        units: [['G01'], ['G02','G03'], ['G04','G05'], ['G06','G07'], ['G08','G09'], ['G10'], ['G11']]
+      },
+      {
+        id: 'B2',
+        label: '2구획 (G12~G22)',
+        leftShutter: '',
+        rightShutter: '방화셔터',
+        units: [['G12'], ['G13','G14'], ['G15','G16'], ['G17','G18'], ['G19','G20'], ['G21','G22']]
+      },
+      {
+        id: 'B3',
+        label: '3구획 (G23~G33)',
+        leftShutter: '',
+        rightShutter: '',
+        units: [['G23'], ['G24','G25'], ['G26','G27'], ['G28','G29'], ['G30','G31'], ['G32','G33']]
+      }
+    ];
+
+    // 통로 맞은편 랙 매핑 (방화셔터 구획별 홀/짝 반전 정확 반영)
+    const FACING_AISLE_3F = {
+      'G01': 'G02', 'G02': 'G01',
+      'G03': 'G04', 'G04': 'G03',
+      'G05': 'G06', 'G06': 'G05',
+      'G07': 'G08', 'G08': 'G07',
+      'G09': 'G10', 'G10': 'G09',
+      'G11': 'G10', // G10과 통로 분리 후 우측 방화셔터
+      'G12': 'G13', 'G13': 'G12',
+      'G14': 'G15', 'G15': 'G14',
+      'G16': 'G17', 'G17': 'G16',
+      'G18': 'G19', 'G19': 'G18',
+      'G20': 'G21', 'G21': 'G20',
+      'G22': '',    // 우측 방화셔터 앞 단면
+      'G23': 'G24', 'G24': 'G23',
+      'G25': 'G26', 'G26': 'G25',
+      'G27': 'G28', 'G28': 'G27',
+      'G29': 'G30', 'G30': 'G29',
+      'G31': 'G32', 'G32': 'G31',
+      'G33': ''     // 끝 단면 (03-01부터 시작)
+    };
+
+    const ZONE_MIN_BAY_3F = { 'G33': 3 };
+
+    let viewMode = 'list'; // 'list' | 'map'
+    let activeMapZone = '';
+    let mapDualAisle = true;   // 마주보는 통로 양쪽 동시 보기 (기본 ON)
+    let mapReversed = false;   // 통로 반대 진입 좌우 반전
+    let mapSelectMode = false; // 2D 지도 칸 다중 선택 모드
+    let mapRunMin = 0;         // 연속 빈자리 하이라이트: 0(끄기) | 2 | 3 | 4
+    let mapSelectedCodes = new Set();
+
+    function toggleViewMode() {
+      setViewMode(viewMode === 'map' ? 'list' : 'map');
+    }
+
+    function setViewMode(mode) {
+      viewMode = (mode === 'map') ? 'map' : 'list';
+      document.querySelectorAll('#viewModeSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.vm === viewMode);
+      });
+      const sumBtn = document.getElementById('btnSumRackMap');
+      if (sumBtn) {
+        sumBtn.classList.toggle('active-mode', viewMode === 'map');
+        sumBtn.textContent = viewMode === 'map' ? '📋 목록 보기' : '🗺️ 2D 랙 지도';
+      }
+
+      const mapBox = document.getElementById('rackMapContainer');
+      const listBox = document.getElementById('locListContainer');
+      const chkAllWrap = document.getElementById('chkAllWrap');
+
+      if (viewMode === 'map') {
+        if (mapBox) mapBox.style.display = 'block';
+        if (listBox) listBox.style.display = 'none';
+        if (chkAllWrap) chkAllWrap.style.display = 'none';
+        // 구역 패널이 펼쳐져 있으면 2D 평면도와 중복되므로 자동 접기 (3F)
+        if (selectedFloor === '3F' && zonePanelOpen) {
+          toggleZonePanel();
+        }
+        ensureActiveMapZone();
+        render2DRackMap();
+        updateSelectionUI();
+      } else {
+        if (mapBox) mapBox.style.display = 'none';
+        if (listBox) listBox.style.display = 'block';
+        if (chkAllWrap) chkAllWrap.style.display = 'flex';
+        mapSelectedCodes.clear();
+        renderList();
+      }
+    }
+
+    function ensureActiveMapZone() {
+      if (selectedZones.size > 0) {
+        const firstSel = Array.from(selectedZones).sort(compareZoneCodes)[0];
+        if (!activeMapZone || !selectedZones.has(activeMapZone)) {
+          activeMapZone = firstSel;
+        }
+        return activeMapZone;
+      }
+      if (activeMapZone) {
+        const exists = allData.some(d => (d.gLineNorm || normalizeZone(d.gLine)) === activeMapZone);
+        if (exists) return activeMapZone;
+      }
+      const cfg = FLOOR_CONFIG[selectedFloor];
+      if (cfg && Array.isArray(cfg.defaultZones) && cfg.defaultZones.length > 0) {
+        activeMapZone = cfg.defaultZones[0];
+      } else if (allData.length > 0) {
+        activeMapZone = allData[0].gLineNorm || normalizeZone(allData[0].gLine);
+      }
+      return activeMapZone;
+    }
+
+    function selectMapZone(zoneCode) {
+      activeMapZone = zoneCode;
+      selectedZones = new Set([zoneCode]);
+      renderZonePanel();
+      render2DRackMap();
+      updateSelectionUI();
+    }
+
+    function toggleMapDualAisle() {
+      mapDualAisle = !mapDualAisle;
+      render2DRackMap();
+    }
+
+    function toggleMapReversed() {
+      mapReversed = !mapReversed;
+      render2DRackMap();
+    }
+
+    function toggleMapSelectMode() {
+      mapSelectMode = !mapSelectMode;
+      if (!mapSelectMode) mapSelectedCodes.clear();
+      render2DRackMap();
+      updateSelectionUI();
+    }
+
+    function setMapRunMin(n) {
+      mapRunMin = (mapRunMin === n) ? 0 : n;
+      render2DRackMap();
+    }
+
+    function getMapCellInfo(item) {
+      const upperCode = String(item.code || '').toUpperCase();
+      const isRes = item.status === '선점중';
+      const sysInfo = auditSysByLocMap.get(upperCode);
+      const sysQty = sysInfo ? (Number(sysInfo.totalQty) || 0) : (Number(item.sysQty) || 0);
+      const hasSysStock = sysQty > 0;
+      const sysHoldQty = sysInfo ? (Number(sysInfo.holdQty) || 0) : (Number(item.holdQty) || 0);
+      const alloc = item.allocInfo || wmsAllocByLocMap.get(upperCode) || null;
+      const isAlloc = !isRes && (item.status === '할당' || !!alloc || sysHoldQty > 0);
+      const aInfo = auditStateByLocMap.get(upperCode);
+
+      const isWarn = !!(
+        (sysInfo && (sysInfo.hasHoldStatus || sysInfo.isExpiringSoon)) ||
+        (aInfo && (aInfo.state === 'DIFF' || aInfo.state === 'EXTRA'))
+      );
+
+      let cls = 'st-empty';
+      let topTxt = '빈';
+      let subTxt = '';
+
+      if (isWarn) {
+        cls = 'st-warn';
+        if (aInfo && (aInfo.state === 'DIFF' || aInfo.state === 'EXTRA')) {
+          topTxt = '오차';
+        } else if (sysInfo && sysInfo.hasHoldStatus) {
+          topTxt = '보류';
+        } else if (sysInfo && sysInfo.isExpired) {
+          topTxt = '만료';
+        } else {
+          topTxt = `D-${sysInfo.minDaysToExp}`;
+        }
+        if (hasSysStock) subTxt = sysQty >= 1000 ? `${(sysQty / 1000).toFixed(1)}k` : `${sysQty}`;
+      } else if (isRes) {
+        cls = 'st-res';
+        topTxt = '선점';
+        if (item.timestamp > 0 && (Date.now() - item.timestamp) >= STALE_RESERVE_MS) {
+          subTxt = `${Math.floor((Date.now() - item.timestamp) / 3600000)}h+`;
+        }
+      } else if (isAlloc) {
+        cls = 'st-alloc';
+        topTxt = '할당';
+        const aq = alloc ? alloc.qty : sysHoldQty;
+        if (aq > 0) subTxt = aq >= 1000 ? `${(aq / 1000).toFixed(1)}k` : `${aq}`;
+      } else if (hasSysStock) {
+        cls = 'st-stock';
+        const firstSys = aInfo && aInfo.firstSys;
+        const pack = (firstSys && firstSys.packQty > 1) ? firstSys.packQty : 1;
+        if (pack > 1) {
+          const boxes = Math.round(sysQty / pack);
+          topTxt = `${boxes}B`;
+          subTxt = sysQty >= 1000 ? `${(sysQty / 1000).toFixed(1)}k` : `${sysQty}`;
+        } else {
+          topTxt = sysQty >= 1000 ? `${(sysQty / 1000).toFixed(1)}k` : `${sysQty}`;
+          subTxt = 'EA';
+        }
+      }
+
+      const isAuditMatch = !!(aInfo && aInfo.state === 'MATCH');
+      const isPureEmpty = (!isRes && !isAlloc && !hasSysStock && !isWarn);
+
+      // 필터·검색 매칭 여부
+      const matchesFilter = matchesUnifiedStatusFilter(item) && matchesTierFilter(item);
+      let matchesSearch = true;
+      if (searchQuery) {
+        const allocTxt = alloc ? `${alloc.reason || ''} ${alloc.skuId || ''} ${alloc.skuName || ''} ${alloc.toLoc || ''} ${alloc.palletId || ''}` : '';
+        const sysTxt = sysInfo ? `${sysInfo.firstSkuName || ''} ${sysInfo.holdStatusLabel || ''} ${sysInfo.minExpYmd || ''}` : '';
+        const auditTxt = aInfo
+          ? `${aInfo.firstSys ? aInfo.firstSys.skuId + ' ' + aInfo.firstSys.lot + ' ' + aInfo.firstSys.barcode + ' ' + (aInfo.firstSys.palletId || '') : ''} ${aInfo.firstExtra ? aInfo.firstExtra.skuId + ' ' + aInfo.firstExtra.skuName : ''} ${aInfo.worker || ''}`
+          : '';
+        const hay = `${item.code} ${item.worker} ${item.memo} ${allocTxt} ${sysTxt} ${auditTxt}`.toUpperCase();
+        matchesSearch = hay.includes(searchQuery);
+      }
+
+      return { cls, topTxt, subTxt, isAuditMatch, isPureEmpty, matchesFilter, matchesSearch };
+    }
+
+    function render3FFloorPlanHtml(curZone, partnerZone) {
+      if (selectedFloor !== '3F') return '';
+      const zoneCounts = buildZoneCounts();
+
+      const blocksHtml = LAYOUT_3F_BLOCKS.map(blk => {
+        const unitsHtml = blk.units.map(pair => {
+          const btns = pair.map(z => {
+            const cnt = zoneCounts.get(z) || 0;
+            const isCur = (z === curZone);
+            const isPart = (mapDualAisle && partnerZone && z === partnerZone);
+            const cls = [
+              'fp-line-btn',
+              cnt === 0 ? 'fp-zero' : '',
+              isCur ? 'fp-active' : (isPart ? 'fp-partner' : '')
+            ].filter(Boolean).join(' ');
+            const shortZ = z.replace(/^G0/, 'G');
+            return `<button type="button" class="${cls}" onclick="selectMapZone('${z}')">
+              <span class="fp-name">${shortZ}</span>
+              <span class="fp-cnt">${cnt}</span>
+            </button>`;
+          }).join('');
+          return `<div class="fp-unit">${btns}</div>`;
+        }).join('');
+
+        const leftShut = blk.leftShutter
+          ? `<div class="fp-shutter" title="${blk.leftShutter}"><span class="fp-shutter-lbl">${blk.leftShutter}</span></div>`
+          : '';
+        const rightShut = blk.rightShutter
+          ? `<div class="fp-shutter" title="${blk.rightShutter}"><span class="fp-shutter-lbl">${blk.rightShutter}</span></div>`
+          : '';
+
+        return `${leftShut}<div class="fp-block">
+          <div class="fp-block-title">${blk.label}</div>
+          <div class="fp-units-row">${unitsHtml}</div>
+        </div>${rightShut}`;
+      }).join('');
+
+      const filterLbl = statusFilter === 'ALL' ? '전체' : statusFilter;
+      return `
+        <div class="floorplan-card">
+          <div class="floorplan-head">
+            <span class="floorplan-title">🏢 3층 실측 평면도 (방화셔터 · 백투백 · 통로)</span>
+            <span style="font-size:10.5px; font-weight:700; color:#64748b;">숫자: [${escapeHtml(filterLbl)}] 건수 · 좌우 스크롤</span>
+          </div>
+          <div class="floorplan-scroll" id="floorPlanScroll">${blocksHtml}</div>
+        </div>
+      `;
+    }
+
+    function buildZoneGridData(zoneCode) {
+      const zNorm = normalizeZone(zoneCode);
+      const cellMap = new Map(); // "bayNum|tierStr" -> item
+      const baySet = new Set();
+      const tierSet = new Set();
+
+      allData.forEach(item => {
+        const z = item.gLineNorm || normalizeZone(item.gLine);
+        if (z !== zNorm) return;
+        const bNum = parseInt(item.bay, 10);
+        const tStr = normalizeTier(item.level);
+        if (isNaN(bNum) || !tStr) return;
+        const minBay = (selectedFloor === '3F' && ZONE_MIN_BAY_3F[zNorm]) ? ZONE_MIN_BAY_3F[zNorm] : 1;
+        if (bNum < minBay) return;
+        baySet.add(bNum);
+        tierSet.add(tStr);
+        cellMap.set(`${bNum}|${tStr}`, item);
+      });
+
+      const cfg = FLOOR_CONFIG[selectedFloor] || FLOOR_CONFIG['3F'];
+      const defaultTiers = (cfg && Array.isArray(cfg.tiers)) ? cfg.tiers : ['01','02','03','04','05','06','07'];
+      defaultTiers.forEach(t => tierSet.add(t));
+
+      const tiersDesc = Array.from(tierSet).sort((a, b) => (parseInt(b, 10) || 0) - (parseInt(a, 10) || 0));
+      const baysAsc = Array.from(baySet).sort((a, b) => a - b);
+
+      return { zone: zNorm, cellMap, baysAsc, tiersDesc };
+    }
+
+    function detectConsecutiveEmptyRuns(zoneGrids, orderedBays, minLen) {
+      const runCodeSet = new Set();
+      const runs = [];
+      if (!minLen || minLen < 2) return { runCodeSet, runs };
+
+      zoneGrids.forEach(zg => {
+        const tiersAsc = zg.tiersDesc.slice().reverse();
+        tiersAsc.forEach(t => {
+          let curRun = [];
+          let prevBay = null;
+          const flush = () => {
+            if (curRun.length >= minLen) {
+              const codes = curRun.map(x => x.code);
+              codes.forEach(c => runCodeSet.add(c));
+              runs.push({
+                zone: zg.zone,
+                tier: t,
+                startBay: curRun[0].bay,
+                endBay: curRun[curRun.length - 1].bay,
+                count: curRun.length,
+                codes: codes
+              });
+            }
+            curRun = [];
+          };
+
+          orderedBays.forEach(bNum => {
+            const item = zg.cellMap.get(`${bNum}|${t}`);
+            const isContiguous = (prevBay === null) || (Math.abs(bNum - prevBay) === 1);
+            if (!isContiguous) flush();
+            if (item) {
+              const info = getMapCellInfo(item);
+              if (info.isPureEmpty) {
+                curRun.push({ bay: bNum, code: item.code });
+              } else {
+                flush();
+              }
+            } else {
+              flush();
+            }
+            prevBay = bNum;
+          });
+          flush();
+        });
+      });
+
+      // 저단(01~02단) 우선, 길이가 긴 순 정렬
+      runs.sort((a, b) => {
+        const ta = parseInt(a.tier, 10) || 99;
+        const tb = parseInt(b.tier, 10) || 99;
+        const aLow = ta <= 2 ? 0 : 1;
+        const bLow = tb <= 2 ? 0 : 1;
+        if (aLow !== bLow) return aLow - bLow;
+        if (b.count !== a.count) return b.count - a.count;
+        return ta - tb;
+      });
+      return { runCodeSet, runs };
+    }
+
+    function render2DRackMap() {
+      const container = document.getElementById('rackMapContainer');
+      if (!container) return;
+
+      const prevFpScroll = (document.getElementById('floorPlanScroll') || {}).scrollLeft || 0;
+      const curZone = ensureActiveMapZone();
+      const partnerZone = (selectedFloor === '3F' && curZone) ? (FACING_AISLE_3F[curZone] || '') : '';
+      const showDual = !!(mapDualAisle && partnerZone);
+
+      const floorPlanHtml = render3FFloorPlanHtml(curZone, partnerZone);
+
+      if (!curZone) {
+        container.innerHTML = floorPlanHtml + `<div class="card" style="text-align:center; padding:24px; color:#64748b;">표시할 구역 데이터가 없습니다.</div>`;
+        return;
+      }
+
+      const mainGrid = buildZoneGridData(curZone);
+      const partnerGrid = showDual ? buildZoneGridData(partnerZone) : null;
+      const activeGrids = partnerGrid ? [mainGrid, partnerGrid] : [mainGrid];
+
+      // Build unified bay list across main (and partner if dual aisle)
+      const unionBaySet = new Set(mainGrid.baysAsc);
+      if (partnerGrid) partnerGrid.baysAsc.forEach(b => unionBaySet.add(b));
+      let orderedBays = Array.from(unionBaySet).sort((a, b) => a - b);
+      if (mapReversed) orderedBays.reverse();
+
+      const hasAnyFilterHighlight = (statusFilter !== 'ALL') || (selectedTiers.size > 0) || !!searchQuery;
+      const runResult = detectConsecutiveEmptyRuns(activeGrids, orderedBays, mapRunMin);
+      window._lastMapEmptyRuns = runResult.runs;
+
+      // Build column structure with automatic gap columns when bay numbers jump (pillars/shutters)
+      const colSpecs = [];
+      orderedBays.forEach((bNum, idx) => {
+        if (idx > 0 && Math.abs(bNum - orderedBays[idx - 1]) > 1) {
+          colSpecs.push({ isGap: true });
+        }
+        colSpecs.push({ isGap: false, bay: bNum, label: String(bNum).padStart(2, '0') });
+      });
+
+      const buildGridRowsHtml = (zg, showZonePrefix) => {
+        const minBayRule = (selectedFloor === '3F' && ZONE_MIN_BAY_3F[zg.zone]) ? ZONE_MIN_BAY_3F[zg.zone] : 1;
+        return zg.tiersDesc.map(t => {
+          const rowLabel = showZonePrefix ? `${zg.zone.replace(/^G0/, 'G')}·${t}단` : `${t}단`;
+          const tds = colSpecs.map(col => {
+            if (col.isGap) return `<td class="rm-gap-col"></td>`;
+            if (col.bay < minBayRule) {
+              return `<td><div class="rm-cell st-blocked" title="${zg.zone} ${col.label}열 없음"><span class="rm-c-top">벽</span></div></td>`;
+            }
+            const item = zg.cellMap.get(`${col.bay}|${t}`);
+            if (!item) {
+              return `<td><div class="rm-cell st-none"><span class="rm-c-top">·</span></div></td>`;
+            }
+            const info = getMapCellInfo(item);
+            const isSel = mapSelectedCodes.has(item.code);
+            const isRun = runResult.runCodeSet.has(item.code);
+
+            let extraCls = '';
+            if (isSel) {
+              extraCls += ' rm-sel';
+            } else if (searchQuery) {
+              extraCls += info.matchesSearch ? ' rm-hit' : ' rm-dim';
+            } else if (hasAnyFilterHighlight && !info.matchesFilter) {
+              extraCls += ' rm-dim';
+            }
+            if (isRun) extraCls += ' rm-run';
+
+            const safeCode = String(item.code || '').replace(/'/g, "\\'");
+            const checkMark = isSel
+              ? '<span class="rm-check-dot" style="color:#1d4ed8;">✓</span>'
+              : (info.isAuditMatch ? '<span class="rm-check-dot">✓</span>' : '');
+            return `<td><div class="rm-cell ${info.cls}${extraCls}" data-loc="${escapeHtml(item.code)}" onclick="onMapCellClick('${safeCode}')">
+              ${checkMark}
+              <span class="rm-c-top">${escapeHtml(info.topTxt)}</span>
+              ${info.subTxt ? `<span class="rm-c-sub">${escapeHtml(info.subTxt)}</span>` : ''}
+            </div></td>`;
+          }).join('');
+          return `<tr><th class="rm-sticky-col">${rowLabel}</th>${tds}</tr>`;
+        }).join('');
+      };
+
+      const bayHeaderRow = `<tr><th class="rm-sticky-col">단\\열</th>` +
+        colSpecs.map(col => col.isGap
+          ? `<th class="rm-gap-col" title="열 단절(벽/기둥)"></th>`
+          : `<th class="rm-bay-th">${col.label}</th>`
+        ).join('') + `</tr>`;
+
+      let tableBodyHtml = '';
+      if (orderedBays.length === 0) {
+        tableBodyHtml = '';
+      } else if (showDual && partnerGrid) {
+        const aisleRow = `<tr class="rm-aisle-row">
+          <th class="rm-sticky-col" style="background:#0f172a; color:#38bdf8;">통로</th>` +
+          colSpecs.map(col => col.isGap
+            ? `<td class="rm-gap-col"></td>`
+            : `<td class="rm-aisle-bay-cell">${col.label}</td>`
+          ).join('') + `</tr>`;
+        tableBodyHtml = `
+          <thead>${bayHeaderRow}</thead>
+          <tbody>
+            ${buildGridRowsHtml(mainGrid, true)}
+            ${aisleRow}
+            ${buildGridRowsHtml(partnerGrid, true)}
+          </tbody>`;
+      } else {
+        tableBodyHtml = `
+          <thead>${bayHeaderRow}</thead>
+          <tbody>
+            ${buildGridRowsHtml(mainGrid, false)}
+          </tbody>`;
+      }
+
+      const titleBadge = showDual
+        ? `🗺️ ${curZone} ↔ ${partnerZone} 양쪽 통로 단면도`
+        : `🗺️ ${selectedFloor}-${curZone} 랙 단면도`;
+      const g33Hint = (curZone === 'G33' || (showDual && partnerZone === 'G33'))
+        ? `<span class="badge" style="background:#fef3c7; color:#92400e; margin-left:0;">G33은 03열부터 시작</span>`
+        : '';
+      const dirHint = mapReversed ? '역방향(큰열→작은열)' : '정방향(01→)';
+
+      const runChipsHtml = (mapRunMin > 0)
+        ? (runResult.runs.length > 0
+            ? `<div class="rm-run-list">` + runResult.runs.slice(0, 15).map((rn, idx) =>
+                `<button type="button" class="rm-run-chip" onclick="selectEmptyRunOnMap(${idx})">🎯 ${rn.zone} ${rn.tier}단 ${String(rn.startBay).padStart(2,'0')}~${String(rn.endBay).padStart(2,'0')}열 (${rn.count}칸 일괄선택)</button>`
+              ).join('') + `</div>`
+            : `<div style="font-size:11.5px; color:#64748b; margin-bottom:8px;">현재 화면에 ${mapRunMin}칸 이상 나란히 비어 있는 연속 빈자리가 없습니다.</div>`)
+        : '';
+
+      const dualBtnHtml = partnerZone
+        ? `<button type="button" class="rm-ctrl-btn ${mapDualAisle ? 'on-teal' : ''}" onclick="toggleMapDualAisle()">↔ 맞은편 ${partnerZone} ${mapDualAisle ? '함께' : '보기'}</button>`
+        : `<span style="font-size:11px; font-weight:700; color:#64748b; padding:4px 6px; background:#f1f5f9; border-radius:6px;">단면 랙 (${curZone === 'G22' ? '셔터 앞' : '끝 통로'})</span>`;
+
+      container.innerHTML = `
+        ${floorPlanHtml}
+        <div class="rackmap-card">
+          <div class="rm-head">
+            <div class="rm-title">${titleBadge} ${g33Hint}</div>
+            <span style="font-size:11px; font-weight:700; color:#64748b;">${orderedBays.length}열 · ${dirHint}</span>
+          </div>
+
+          <div class="rm-controls">
+            ${dualBtnHtml}
+            <button type="button" class="rm-ctrl-btn ${mapReversed ? 'on' : ''}" onclick="toggleMapReversed()">◀▶ 좌우반전</button>
+            <button type="button" class="rm-ctrl-btn ${mapSelectMode ? 'on-blue' : ''}" onclick="toggleMapSelectMode()">☑️ 다중선택 ${mapSelectedCodes.size > 0 ? '(' + mapSelectedCodes.size + ')' : ''}</button>
+          </div>
+
+          <div class="rm-run-bar">
+            <span>🎯 연속 빈자리:</span>
+            <button type="button" class="rm-ctrl-btn ${mapRunMin === 2 ? 'on-teal' : ''}" onclick="setMapRunMin(2)">2칸+</button>
+            <button type="button" class="rm-ctrl-btn ${mapRunMin === 3 ? 'on-teal' : ''}" onclick="setMapRunMin(3)">3칸+</button>
+            <button type="button" class="rm-ctrl-btn ${mapRunMin === 4 ? 'on-teal' : ''}" onclick="setMapRunMin(4)">4칸+</button>
+            ${mapRunMin > 0 ? `<button type="button" class="rm-ctrl-btn" onclick="setMapRunMin(0)">끄기</button>` : ''}
+          </div>
+          ${runChipsHtml}
+
+          <div class="rm-legend">
+            <span><span class="rm-leg-dot" style="background:#22c55e;"></span>빈자리</span>
+            <span><span class="rm-leg-dot" style="background:#38bdf8;"></span>재고</span>
+            <span><span class="rm-leg-dot" style="background:#f97316;"></span>할당</span>
+            <span><span class="rm-leg-dot" style="background:#f59e0b;"></span>선점</span>
+            <span><span class="rm-leg-dot" style="background:#ef4444;"></span>보류·오차·임박</span>
+          </div>
+
+          ${orderedBays.length > 0
+            ? `<div class="rm-grid-scroll" id="rmGridScroll"><table class="rm-table">${tableBodyHtml}</table></div>`
+            : `<div style="text-align:center; padding:26px; font-size:13px; color:#64748b;">${curZone} 구역에 등록된 로케이션 데이터가 없습니다.</div>`}
+        </div>
+      `;
+
+      const fpEl = document.getElementById('floorPlanScroll');
+      if (fpEl && prevFpScroll > 0) fpEl.scrollLeft = prevFpScroll;
+    }
+
+    function onMapCellClick(locCode) {
+      const code = String(locCode || '').trim().toUpperCase();
+      if (!code) return;
+      if (mapSelectMode) {
+        if (mapSelectedCodes.has(code)) mapSelectedCodes.delete(code);
+        else mapSelectedCodes.add(code);
+        render2DRackMap();
+        updateSelectionUI();
+      } else {
+        openAuditModalForCode(code);
+      }
+    }
+
+    function selectEmptyRunOnMap(runIdx) {
+      const run = (window._lastMapEmptyRuns || [])[runIdx];
+      if (!run || !Array.isArray(run.codes)) return;
+      mapSelectMode = true;
+      run.codes.forEach(c => mapSelectedCodes.add(c));
+      render2DRackMap();
+      updateSelectionUI();
+
+      const firstCode = run.codes[0];
+      const cellEl = document.querySelector(`.rm-cell[data-loc="${firstCode}"]`);
+      if (cellEl && typeof cellEl.scrollIntoView === 'function') {
+        cellEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+      }
+      showToast(`🎯 ${run.zone} ${run.tier}단 ${run.count}칸 선택됨 (하단에서 선점·복사 가능)`);
     }
 
     function timeAgo(ts) {
