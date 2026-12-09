@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-09-v26.3-printable-audit-sheet -->
+  <!-- Build: 2026-12-10-v27.1-final-pro-audit -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1379,6 +1379,107 @@
       font-size: 8.5px; font-weight: 900; color: #15803d;
     }
 
+    /* ================= v27: SKU 바로이동 · 층×면 계산기 · 동선전환 · BT스캐너 · 2차재검수 ================= */
+    .top-act-btn.bt-btn {
+      flex: 0.62; background: #f1f5f9; color: #475569; border-color: #cbd5e1;
+      font-size: 11.5px; padding: 9px 5px;
+    }
+    .top-act-btn.bt-btn.on {
+      background: #4f46e5; color: #fff; border-color: transparent;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.28);
+    }
+
+    .main-sku-quick-box {
+      display: none;
+      background: #fff; border: 1.5px solid #0284c7; border-radius: 10px;
+      margin-bottom: 9px; overflow: hidden;
+      box-shadow: 0 3px 10px rgba(2, 132, 199, 0.12);
+    }
+    .main-sku-quick-box.open { display: block; }
+    .msq-head {
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 6px 10px; background: #e0f2fe; color: #0369a1;
+      font-size: 11.5px; font-weight: 800;
+    }
+    .msq-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      padding: 8px 10px; border-top: 1px solid #f1f5f9; cursor: pointer;
+    }
+    .msq-item:active { background: #f0f9ff; }
+    .msq-left { flex: 1; min-width: 0; }
+    .msq-title {
+      font-size: 12.5px; font-weight: 900; color: #0f172a;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .msq-meta { font-size: 11px; color: #475569; margin-top: 1px; }
+    .msq-btns { display: flex; gap: 4px; flex-shrink: 0; }
+    .btn-msq {
+      padding: 5px 8px; border-radius: 6px; border: 1px solid #bae6fd;
+      background: #f0f9ff; color: #0369a1; font-size: 11px; font-weight: 800;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn-msq.hist { border-color: #99f6e4; background: #f0fdfa; color: #0f766e; }
+
+    /* 층×면(단×열) 파렛트 계산기 */
+    .pcalc-toggle-row {
+      display: flex; justify-content: flex-end; margin-top: 6px;
+    }
+    .btn-pcalc-toggle {
+      padding: 4px 9px; border-radius: 6px; border: 1px solid #93c5fd;
+      background: #eff6ff; color: #1d4ed8; font-size: 11px; font-weight: 800;
+      cursor: pointer;
+    }
+    .pcalc-panel {
+      display: none; margin-top: 6px; padding: 8px;
+      background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;
+    }
+    .pcalc-panel.open { display: block; }
+    .pcalc-grid {
+      display: grid; grid-template-columns: 1fr auto 1fr auto 1fr auto auto;
+      gap: 4px; align-items: end;
+    }
+    .pcalc-grid label {
+      display: block; font-size: 10px; font-weight: 800; color: #1e40af; margin-bottom: 2px; text-align: center;
+    }
+    .pcalc-grid input {
+      padding: 6px 4px !important; text-align: center; font-size: 14px !important; font-weight: 800;
+    }
+    .pcalc-op { font-size: 13px; font-weight: 900; color: #3b82f6; padding-bottom: 7px; text-align: center; }
+    .pcalc-res {
+      font-size: 12px; font-weight: 900; color: #1d4ed8; padding-bottom: 7px;
+      white-space: nowrap; text-align: right;
+    }
+
+    /* 연속 실사 동선 전환 버튼 */
+    .flow-order-btn {
+      padding: 4px 8px; border-radius: 7px; border: 1px solid #99f6e4;
+      background: #f0fdfa; color: #0f766e; font-size: 11px; font-weight: 800;
+      cursor: pointer; white-space: nowrap;
+    }
+    .flow-order-btn.bay-mode {
+      border-color: #cbd5e1; background: #f8fafc; color: #334155;
+    }
+
+    /* 2차 재검수 배너 & 칩 */
+    .f-chip-btn.f-recheck.active { background: #9333ea; border-color: #9333ea; }
+    .badge-recheck-done { background: #ede9fe; color: #6d28d9; border: 1px solid #c4b5fd; }
+    .recheck-banner {
+      display: none; border-radius: 10px; padding: 9px 11px; margin-bottom: 9px;
+      font-size: 12px; font-weight: 800; line-height: 1.4;
+    }
+    .recheck-banner.pending {
+      display: block; background: #fef2f2; border: 1.5px solid #f87171; color: #991b1b;
+    }
+    .recheck-banner.confirmed {
+      display: block; background: #f5f3ff; border: 1.5px solid #a78bfa; color: #5b21b6;
+    }
+    .recheck-opt-row {
+      display: flex; align-items: center; gap: 7px; margin-top: 6px;
+      padding: 6px 8px; background: rgba(255,255,255,0.8); border-radius: 7px;
+      cursor: pointer; color: #1e293b;
+    }
+    .recheck-opt-row input { width: 17px; height: 17px; accent-color: #7c3aed; flex-shrink: 0; }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -1403,8 +1504,11 @@
       <button type="button" id="btnHeaderCamToggle" class="top-act-btn cam-btn" onclick="toggleCameraDrawer()">
         📷 스캔 켜기
       </button>
+      <button type="button" id="btnBtScannerToggle" class="top-act-btn bt-btn on" title="블루투스·PDA 바코드 스캐너 직결 모드" onclick="toggleBtScannerMode()">
+        🔫 BT ON
+      </button>
       <button type="button" class="top-act-btn hist-btn" onclick="openHistoryModal('')">
-        📜 30일 추적
+        📜 30일
       </button>
       <label class="top-act-btn excel-btn" title="WMS 재고현황 엑셀 업로드">
         📤 엑셀
@@ -1564,6 +1668,7 @@
       <button type="button" class="f-chip-btn f-res" data-st="선점중" onclick="setStatusFilter('선점중')">선점중</button>
       <button type="button" class="f-chip-btn" data-st="TODO" onclick="setStatusFilter('TODO')">미조사</button>
       <button type="button" class="f-chip-btn f-diff" data-st="DIFF" onclick="setStatusFilter('DIFF')">오차·추가</button>
+      <button type="button" class="f-chip-btn f-recheck" data-st="RECHECK" onclick="setStatusFilter('RECHECK')">🔍 2차대기</button>
       <button type="button" class="f-chip-btn f-match" data-st="MATCH" onclick="setStatusFilter('MATCH')">일치</button>
     </div>
 
@@ -1572,13 +1677,16 @@
 
     <!-- 통합 검색 + 품목·PLT 바로 스캔 / 열기 / 빈자리 등록 -->
     <div class="smart-search-row">
-      <input type="text" id="listSearchInput" placeholder="로케이션·SKU·상품명·파렛트 검색 (예: G05-19-03)"
+      <input type="text" id="listSearchInput" placeholder="로케이션·SKU·상품명·제품LOT(PLT) 검색"
              oninput="setSearchQuery(this.value)"
              onkeydown="if(event.key==='Enter') openSmartFromSearch()">
+      <button type="button" id="btnClearMainSearch" class="btn-mini-act" style="display:none; background:#64748b; padding:8px 8px;" title="검색 지우기" onclick="clearMainSearch()">✕</button>
       <button type="button" class="btn-mini-act" style="background:#7c3aed;" title="상품바코드·파렛트ID 스캔 추적" onclick="openItemScanFromSearch()">📷</button>
       <button type="button" class="btn-mini-act" style="background:#0d9488;" onclick="openSmartFromSearch()">🔍 열기</button>
       <button type="button" class="btn-mini-act" style="background:#2563eb;" onclick="openManualEmptyFromSearch()">➕ 빈자리</button>
     </div>
+    <!-- SKU · 파렛트ID 즉시 점프 패널 (로케이션을 거치지 않고 바로 전체 위치/30일 이력 열기) -->
+    <div id="mainSkuQuickBox" class="main-sku-quick-box"></div>
 
     <!-- 목록/지도 전환 + 선택/개수 바 -->
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px; padding:0 2px; gap:6px; flex-wrap:wrap;">
@@ -1587,6 +1695,7 @@
           <button type="button" class="seg-btn active" data-vm="list" onclick="setViewMode('list')">📋 목록</button>
           <button type="button" class="seg-btn" data-vm="map" onclick="setViewMode('map')">🗺️ 2D 지도</button>
         </div>
+        <button type="button" id="btnFlowOrderToggle" class="flow-order-btn" onclick="toggleAuditFlowOrder()">↕ 단수우선</button>
         <label id="chkAllWrap" style="font-size:12px; font-weight:700; display:flex; align-items:center; gap:5px;">
           <input type="checkbox" id="chkAll" class="loc-chk" onchange="toggleAllChk(this.checked)"> 전체선택
         </label>
@@ -1691,6 +1800,9 @@
         3F-G05-19-03
       </div>
 
+      <!-- 오차 건 2차 재검수 배너 -->
+      <div id="auditRecheckBanner" class="recheck-banner"></div>
+
       <!-- 물건이 다를 때 원터치 교체 / 추가 액션 버튼 -->
       <div class="swap-action-bar" id="auditSwapActionBar">
         <button type="button" id="btnSwapToOther" class="btn-swap" onclick="triggerSwapItemMode()">
@@ -1782,13 +1894,18 @@
       </div>
       <input type="text" id="auditModalMemo" placeholder="특이사항 메모 (선택)" style="margin-bottom:12px;">
 
-      <button type="button" class="btn-kakao-copy" onclick="copyCurrentAuditKakaoReport()">
-        💬 오차·현황 카톡 보고 문구 복사
-      </button>
+      <div class="row-flex" style="gap:6px; margin-bottom:8px;">
+        <button type="button" class="btn-kakao-copy" style="margin-bottom:0; flex:1;" onclick="copyCurrentAuditKakaoReport()">
+          💬 카톡 보고 복사
+        </button>
+        <button type="button" id="btnModalFlowToggle" class="flow-order-btn" style="padding:9px 10px; font-size:12px;" onclick="toggleAuditFlowOrder()">
+          ↕ 단수우선
+        </button>
+      </div>
       <div class="row-flex" style="gap:6px;">
-        <button type="button" class="btn btn-outline" style="flex:0.32; padding:12px 4px;" onclick="closeAuditModal()">닫기</button>
-        <button type="button" class="btn btn-audit" style="flex:0.48; padding:12px 6px;" onclick="submitAuditResult(false)">⚡ 저장</button>
-        <button type="button" id="btnAuditSaveNext" class="btn btn-next-save" style="flex:0.78; padding:12px 6px; font-size:13px;" onclick="submitAuditResult(true)">⚡ 저장 + 다음 ▶</button>
+        <button type="button" class="btn btn-outline" style="flex:0.30; padding:12px 4px;" onclick="closeAuditModal()">닫기</button>
+        <button type="button" id="btnAuditSaveOnly" class="btn btn-audit" style="flex:0.48; padding:12px 6px;" onclick="submitAuditResult(false)">⚡ 저장</button>
+        <button type="button" id="btnAuditSaveNext" class="btn btn-next-save" style="flex:0.82; padding:12px 6px; font-size:13px;" onclick="submitAuditResult(true)">⚡ 저장 + 다음 ▶</button>
       </div>
     </div>
   </div>
@@ -1985,6 +2102,11 @@
     const CAM_ID_KEY = 'wms_preferred_cam_id_v1';
     const CAM_LABEL_KEY = 'wms_preferred_cam_label_v1';
     const FLOOR_STORAGE_KEY = 'wms_selected_floor_v2';
+    const FLOW_ORDER_STORAGE_KEY = 'wms_audit_flow_order_v1';
+    const BT_SCANNER_STORAGE_KEY = 'wms_bt_scanner_enabled_v1';
+
+    let auditFlowOrder = 'tier'; // 'tier'(단수우선: 01단→02단, 실사지 동일) | 'bay'(열우선: 01열→02열)
+    let btScannerEnabled = true; // 블루투스·PDA 바코드 스캐너 직결 모드
 
     let isCameraDrawerOpen = false;
     let scanMode = 'auto'; // 'auto' | 'empty' | 'audit'
@@ -2487,11 +2609,13 @@
               minExpYmd: '',
               minDaysToExp: null,
               isExpiringSoon: false,
-              isExpired: false
+              isExpired: false,
+              searchParts: []
             });
           }
           const info = auditSysByLocMap.get(loc);
           info.totalQty += sysQty;
+          info.searchParts.push(`${skuId} ${skuName} ${String(r[3] || '').trim()} ${lot} ${String(r[5] || '').trim()}`);
           info.availQty += availQty;
           info.unavailQty += unavailQty;
           info.allocQty += allocQty;
@@ -2568,6 +2692,16 @@
         selectedFloor = savedFloor;
       }
 
+      try {
+        const savedFlow = localStorage.getItem(FLOW_ORDER_STORAGE_KEY);
+        if (savedFlow === 'tier' || savedFlow === 'bay') auditFlowOrder = savedFlow;
+        const savedBt = localStorage.getItem(BT_SCANNER_STORAGE_KEY);
+        if (savedBt === '0') btScannerEnabled = false;
+      } catch (e) {}
+      syncFlowOrderUI();
+      syncBtScannerUI();
+      initBtScannerListener();
+
       loadCustom2FZones();
       loadSavedPcSyncMeta();
       syncFloorUI();
@@ -2633,7 +2767,7 @@
       if (headerTitle) headerTitle.textContent = `📦 ${cfg.label} 통합 현황`;
 
       const searchEl = document.getElementById('listSearchInput');
-      if (searchEl) searchEl.placeholder = `로케이션·SKU·상품명·사유 검색 (예: ${cfg.sample})`;
+      if (searchEl) searchEl.placeholder = `SKU·상품명·제품LOT(PLT)·로케이션 검색 (예: GLMX124 / ${cfg.sample})`;
 
       const is2F = (selectedFloor === '2F');
       const btn2fList = document.getElementById('btnConfig2FZones');
@@ -2924,6 +3058,28 @@
           ? first.auditResult.worker
           : ((g.extraItems[0] && g.extraItems[0].worker) ? g.extraItems[0].worker : '');
 
+        let hasSecondConfirmed = false;
+        let secondWorker = '';
+        g.sysItems.forEach(i => {
+          if (i.auditResult) {
+            const sc = parseSecondCheckMeta(i.auditResult.memo);
+            if (sc.hasSecond) {
+              hasSecondConfirmed = true;
+              if (!secondWorker && sc.secondWorker) secondWorker = sc.secondWorker;
+            }
+          }
+        });
+        g.extraItems.forEach(e => {
+          const sc = parseSecondCheckMeta(e.memo);
+          if (sc.hasSecond) {
+            hasSecondConfirmed = true;
+            if (!secondWorker && sc.secondWorker) secondWorker = sc.secondWorker;
+          }
+        });
+
+        const needsRecheck = (g.state === 'DIFF' || g.state === 'EXTRA') && !hasSecondConfirmed;
+        const extraSearchBlob = g.extraItems.map(e => `${e.skuId || ''} ${e.skuName || ''} ${e.lot || ''} ${e.palletId || ''}`).join(' ');
+
         map.set(g.loc, {
           state: g.state,
           sysQty: totalSysQty,
@@ -2932,7 +3088,11 @@
           sysCount: g.sysItems.length,
           extraCount: g.extraItems.length,
           firstExtra: g.extraItems[0] || null,
-          firstSys: first || null
+          firstSys: first || null,
+          hasSecondConfirmed: hasSecondConfirmed,
+          secondWorker: secondWorker,
+          needsRecheck: needsRecheck,
+          extraSearchBlob: extraSearchBlob
         });
       });
 
@@ -3144,18 +3304,7 @@
       });
 
       const merged = Array.from(map.values());
-      merged.sort((a, b) => {
-        const zCmp = compareZoneCodes(a.gLineNorm || a.gLine, b.gLineNorm || b.gLine);
-        if (zCmp !== 0) return zCmp;
-        const bayA = parseInt(a.bay, 10);
-        const bayB = parseInt(b.bay, 10);
-        if (!isNaN(bayA) && !isNaN(bayB) && bayA !== bayB) return bayA - bayB;
-        if (String(a.bay) !== String(b.bay)) return String(a.bay).localeCompare(String(b.bay));
-        const lvA = parseInt(a.level, 10);
-        const lvB = parseInt(b.level, 10);
-        if (!isNaN(lvA) && !isNaN(lvB) && lvA !== lvB) return lvA - lvB;
-        return String(a.code).localeCompare(String(b.code));
-      });
+      merged.sort((a, b) => compareItemByFlowOrder(a, b));
 
       allData = merged;
 
@@ -4236,21 +4385,358 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
+    function isExplicitLocationInput(raw) {
+      const s = String(raw || '').trim().toUpperCase();
+      if (!s) return false;
+      if (LOCATION_REGEX.test(s)) return true;
+      if (/^(B?\d+F)-/i.test(s)) return true;
+      if (/^[A-Z]{1,2}\d{1,2}-\d{1,3}(?:-\d{1,2})?$/i.test(s)) return true;
+      return false;
+    }
+
+    function closeMainSkuQuickBox() {
+      const box = document.getElementById('mainSkuQuickBox');
+      if (box) box.classList.remove('open');
+    }
+
+    function normalizeSearchSep(s) {
+      return String(s || '').trim().toUpperCase().replace(/[-_\s]+/g, '');
+    }
+
+    function clearMainSearch() {
+      const inp = document.getElementById('listSearchInput');
+      if (inp) inp.value = '';
+      setSearchQuery('');
+    }
+
+    function renderMainSkuQuickBox() {
+      const box = document.getElementById('mainSkuQuickBox');
+      const clrBtn = document.getElementById('btnClearMainSearch');
+      if (clrBtn) clrBtn.style.display = searchQuery ? 'inline-block' : 'none';
+      if (!box) return;
+
+      const q = String(searchQuery || '').trim().toUpperCase();
+      if (q.length < 2 || isExplicitLocationInput(q)) {
+        box.classList.remove('open');
+        box.innerHTML = '';
+        return;
+      }
+
+      const matches = [];
+      const seenSku = new Set();
+
+      // 1) 제품LOT(파렛트ID) 일치 항목 먼저 노출
+      if (q.length >= 3) {
+        auditPalletIndex.forEach((rows, pal) => {
+          if (matches.length >= 5) return;
+          if (pal.includes(q)) {
+            const first = rows[0];
+            if (!first) return;
+            const locSet = new Set(rows.filter(r => r.sysQty > 0).map(r => r.loc));
+            const qtySum = rows.reduce((acc, r) => acc + (Number(r.sysQty) || 0), 0);
+            matches.push({
+              kind: 'PAL',
+              palletId: pal,
+              skuId: first.skuId,
+              skuName: first.skuName,
+              locCount: locSet.size,
+              totalQty: qtySum
+            });
+          }
+        });
+      }
+
+      // 2) SKU ID / 상품명 / 바코드 일치 항목
+      for (let i = 0; i < auditSkuCatalog.length && matches.length < 6; i++) {
+        const c = auditSkuCatalog[i];
+        if (seenSku.has(c.skuId)) continue;
+        const hay = `${c.skuId} ${c.skuName} ${c.barcode}`.toUpperCase();
+        const qNorm = normalizeSearchSep(q);
+        if (hay.includes(q) || (qNorm.length >= 3 && normalizeSearchSep(c.skuId).includes(qNorm))) {
+          seenSku.add(c.skuId);
+          const skuRows = auditSysRows.filter(r => r.skuId === c.skuId && (Number(r.sysQty) || 0) > 0);
+          const locSet = new Set(skuRows.map(r => r.loc));
+          const qtySum = skuRows.reduce((acc, r) => acc + (Number(r.sysQty) || 0), 0);
+          matches.push({
+            kind: 'SKU',
+            palletId: '',
+            skuId: c.skuId,
+            skuName: c.skuName,
+            locCount: locSet.size,
+            totalQty: qtySum
+          });
+        }
+      }
+
+      if (matches.length === 0) {
+        box.classList.remove('open');
+        box.innerHTML = '';
+        return;
+      }
+
+      box.innerHTML = `
+        <div class="msq-head">
+          <span>⚡ 품목·제품LOT 바로 열기 (${matches.length}건) — 3F 없이 바로 전체 위치 조회</span>
+          <button type="button" style="border:none; background:none; color:#0369a1; font-weight:900; cursor:pointer; font-size:11px;" onclick="closeMainSkuQuickBox()">닫기 ✕</button>
+        </div>
+        ${matches.map(m => {
+          const safeSku = String(m.skuId || '').replace(/'/g, "\\'");
+          const safePal = String(m.palletId || '').replace(/'/g, "\\'");
+          const titleTag = m.kind === 'PAL'
+            ? `<span class="badge badge-extra" style="margin-left:0; margin-right:4px;">PLT ${escapeHtml(m.palletId)}</span>`
+            : '';
+          const histKey = m.palletId || m.skuId;
+          const safeHist = String(histKey || '').replace(/'/g, "\\'");
+          return `
+            <div class="msq-item" onclick="openSkuLocationsModal('${safeSku}', '${safePal}', [], '')">
+              <div class="msq-left">
+                <div class="msq-title">${titleTag}[${escapeHtml(m.skuId)}] ${escapeHtml(m.skuName)}</div>
+                <div class="msq-meta">보관 <strong>${m.locCount}칸</strong> · 총 <strong>${m.totalQty.toLocaleString()} EA</strong></div>
+              </div>
+              <div class="msq-btns">
+                <button type="button" class="btn-msq" onclick="event.stopPropagation(); openSkuLocationsModal('${safeSku}', '${safePal}', [], '')">📍 전체위치</button>
+                <button type="button" class="btn-msq hist" onclick="event.stopPropagation(); openHistoryModal('${safeHist}')">📜 경위</button>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      `;
+      box.classList.add('open');
+    }
+
     function openSmartFromSearch() {
       const raw = String(document.getElementById('listSearchInput').value || '').trim().toUpperCase();
       if (!raw) {
-        showToast('조회할 로케이션 코드를 입력해 주세요.');
+        showToast('조회할 로케이션 · SKU · 제품LOT(파렛트)를 입력해 주세요.');
         return;
       }
-      // 정확히 1건으로 좁혀졌고 로케이션 형식이 아니면 그 카드를 바로 열기
-      if (!LOCATION_REGEX.test(raw)) {
-        const filtered = getFilteredData();
-        if (filtered.length === 1) {
-          openAuditModalForCode(filtered[0].code);
+
+      // 1) 파렛트ID(실제 제품 LOT) 정확 일치 -> 바로 전체 위치 창 열기
+      const palRows = auditPalletIndex.get(raw) || [];
+      if (palRows.length > 0) {
+        const uniqSkus = [];
+        const seen = new Set();
+        palRows.forEach(r => { if (!seen.has(r.skuId)) { seen.add(r.skuId); uniqSkus.push({ skuId: r.skuId, skuName: r.skuName }); } });
+        openSkuLocationsModal(uniqSkus[0].skuId, raw, uniqSkus, `🏷️ 제품LOT(PLT) ${raw} 보관 위치`);
+        return;
+      }
+
+      // 2) 상품 바코드 정확 일치 -> 바로 전체 위치 창 열기
+      const stripped = raw.replace(/^0+/, '');
+      const bcRows = auditBarcodeIndex.get(raw) || auditBarcodeIndex.get(stripped) || [];
+      if (bcRows.length > 0) {
+        const uniqSkus = [];
+        const seen = new Set();
+        bcRows.forEach(r => { if (!seen.has(r.skuId)) { seen.add(r.skuId); uniqSkus.push({ skuId: r.skuId, skuName: r.skuName }); } });
+        openSkuLocationsModal(uniqSkus[0].skuId, '', uniqSkus, `📦 바코드 ${raw} 보관 위치`);
+        return;
+      }
+
+      // 3) SKU ID 정확 일치 (- / _ 구분 무시) -> 3F를 붙이지 않고 바로 동일 품목 전체 보관 위치 창 열기
+      const rawNorm = normalizeSearchSep(raw);
+      const exactSku = auditSkuCatalog.find(c => {
+        const cid = String(c.skuId || '').trim().toUpperCase();
+        return cid === raw || (rawNorm.length >= 4 && normalizeSearchSep(cid) === rawNorm);
+      });
+      if (exactSku) {
+        openSkuLocationsModal(exactSku.skuId, '', [], `📍 [${exactSku.skuId}] 전체 보관 위치`);
+        return;
+      }
+
+      // 4) 명확한 로케이션 코드 형식일 때만 층 prefix 부착 후 실사/상세 모달 열기
+      if (isExplicitLocationInput(raw)) {
+        openAuditModalForCode(raw);
+        return;
+      }
+
+      // 5) SKU ID / 상품명 부분 일치 -> 1개 품목이면 바로 전체 위치 창, 복수 품목이면 바로 열기 패널 강조
+      const matchedSkus = auditSkuCatalog.filter(c => {
+        const hay = `${c.skuId} ${c.skuName} ${c.barcode}`.toUpperCase();
+        return hay.includes(raw) || (rawNorm.length >= 3 && normalizeSearchSep(c.skuId).includes(rawNorm));
+      });
+      if (matchedSkus.length === 1) {
+        openSkuLocationsModal(matchedSkus[0].skuId, '', [], `📍 [${matchedSkus[0].skuId}] 전체 보관 위치`);
+        return;
+      }
+      if (matchedSkus.length > 1) {
+        renderMainSkuQuickBox();
+        showToast(`🔎 일치하는 품목 ${matchedSkus.length}건 · 아래 파란 박스에서 원하는 SKU를 터치하세요`);
+        return;
+      }
+
+      // 6) 부분 일치 파렛트ID가 1개면 바로 열기
+      const matchedPals = [];
+      auditPalletIndex.forEach((rows, pal) => { if (pal.includes(raw)) matchedPals.push({ pal, rows }); });
+      if (matchedPals.length === 1) {
+        const p = matchedPals[0];
+        openSkuLocationsModal(p.rows[0].skuId, p.pal, [], `🏷️ 제품LOT(PLT) ${p.pal} 보관 위치`);
+        return;
+      }
+
+      // 7) 필터링된 로케이션이 정확히 1건이면 열기
+      const filtered = getFilteredData();
+      if (filtered.length === 1) {
+        openAuditModalForCode(filtered[0].code);
+        return;
+      }
+
+      showToast(`"${raw}"와 일치하는 SKU·로케이션이 없습니다. (30일 추적 또는 [➕ 빈자리] 이용)`);
+    }
+
+    // ================= v27: 연속 실사 동선 전환 & 블루투스/PDA 직결 스캐너 =================
+    function compareItemByFlowOrder(a, b) {
+      const zCmp = compareZoneCodes(a.gLineNorm || a.gLine, b.gLineNorm || b.gLine);
+      if (zCmp !== 0) return zCmp;
+      const bayA = parseInt(a.bay, 10), bayB = parseInt(b.bay, 10);
+      const lvA = parseInt(normalizeTier(a.level), 10), lvB = parseInt(normalizeTier(b.level), 10);
+      if (auditFlowOrder === 'tier') {
+        const la = isNaN(lvA) ? 9999 : lvA;
+        const lb = isNaN(lvB) ? 9999 : lvB;
+        if (la !== lb) return la - lb; // 단수 우선 (01단 → 02단)
+        const ba = isNaN(bayA) ? 9999 : bayA;
+        const bb = isNaN(bayB) ? 9999 : bayB;
+        if (ba !== bb) return ba - bb; // 열 순서 (01열 → 02열)
+      } else {
+        const ba = isNaN(bayA) ? 9999 : bayA;
+        const bb = isNaN(bayB) ? 9999 : bayB;
+        if (ba !== bb) return ba - bb; // 열 우선
+        const la = isNaN(lvA) ? 9999 : lvA;
+        const lb = isNaN(lvB) ? 9999 : lvB;
+        if (la !== lb) return la - lb;
+      }
+      return String(a.code).localeCompare(String(b.code));
+    }
+
+    function compareLocCodeByFlowOrder(locA, locB) {
+      const pa = parseCodeParts(locA, selectedFloor);
+      const pb = parseCodeParts(locB, selectedFloor);
+      return compareItemByFlowOrder(
+        { code: locA, gLineNorm: normalizeZone(pa.zone), bay: pa.bay, level: pa.level },
+        { code: locB, gLineNorm: normalizeZone(pb.zone), bay: pb.bay, level: pb.level }
+      );
+    }
+
+    function syncFlowOrderUI() {
+      const isTier = (auditFlowOrder === 'tier');
+      const txt = isTier ? '↕ 단수우선' : '↔ 열우선';
+      const cls = isTier ? 'flow-order-btn' : 'flow-order-btn bay-mode';
+      const b1 = document.getElementById('btnFlowOrderToggle');
+      const b2 = document.getElementById('btnModalFlowToggle');
+      if (b1) { b1.textContent = txt; b1.className = cls; }
+      if (b2) { b2.textContent = txt; b2.className = cls; }
+    }
+
+    function toggleAuditFlowOrder() {
+      auditFlowOrder = (auditFlowOrder === 'tier') ? 'bay' : 'tier';
+      try { localStorage.setItem(FLOW_ORDER_STORAGE_KEY, auditFlowOrder); } catch (e) {}
+      syncFlowOrderUI();
+      rebuildMergedData();
+      if (currentAuditLoc && document.getElementById('auditModal').classList.contains('open')) {
+        updateAuditNextButtonLabel(currentAuditLoc);
+      }
+      showToast(auditFlowOrder === 'tier'
+        ? '↕ 동선 전환: 단수 우선 (01단 쭉 → 02단 쭉 · 실사지 동일)'
+        : '↔ 동선 전환: 열 우선 (01열 1~7단 → 02열 1~7단)');
+    }
+
+    function syncBtScannerUI() {
+      const btn = document.getElementById('btnBtScannerToggle');
+      if (!btn) return;
+      btn.classList.toggle('on', btScannerEnabled);
+      btn.textContent = btScannerEnabled ? '🔫 BT ON' : '🔫 BT OFF';
+    }
+
+    function toggleBtScannerMode() {
+      btScannerEnabled = !btScannerEnabled;
+      try { localStorage.setItem(BT_SCANNER_STORAGE_KEY, btScannerEnabled ? '1' : '0'); } catch (e) {}
+      syncBtScannerUI();
+      showToast(btScannerEnabled
+        ? '🔫 블루투스·PDA 스캐너 직결 모드 ON (바로 스캔하세요)'
+        : '블루투스·PDA 스캐너 직결 모드 OFF');
+    }
+
+    let btScanBuffer = '';
+    let btLastKeyTs = 0;
+    let btListenerBound = false;
+
+    function initBtScannerListener() {
+      if (btListenerBound) return;
+      btListenerBound = true;
+
+      document.addEventListener('keydown', function(e) {
+        if (!btScannerEnabled) return;
+        const now = Date.now();
+
+        // Symbol/Zebra 스캐너가 LF(Ctrl+J)로 크롬 다운로드 창 여는 현상 차단
+        if ((e.ctrlKey || e.metaKey) && String(e.key || '').toLowerCase() === 'j') {
+          if (btScanBuffer.length >= 2 || (now - btLastKeyTs) < 250) {
+            e.preventDefault();
+            return;
+          }
+        }
+
+        const ae = document.activeElement;
+        const tag = ae ? String(ae.tagName || '').toUpperCase() : '';
+        const isTypingInField = (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || (ae && ae.isContentEditable));
+        if (isTypingInField) return;
+
+        if (e.key === 'Enter' || e.key === 'Tab') {
+          if (btScanBuffer.length >= 3 && (now - btLastKeyTs) < 350) {
+            e.preventDefault();
+            const scanned = btScanBuffer.trim().toUpperCase();
+            btScanBuffer = '';
+            handleBtScannerCode(scanned);
+          } else {
+            btScanBuffer = '';
+          }
           return;
         }
+
+        if (e.key && e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+          if ((now - btLastKeyTs) > 150) {
+            btScanBuffer = '';
+          }
+          btScanBuffer += e.key;
+          btLastKeyTs = now;
+        }
+      }, true);
+    }
+
+    function handleBtScannerCode(rawCode) {
+      const code = String(rawCode || '').trim().toUpperCase();
+      if (!code) return;
+      initAudio();
+      playBeep(1480, 0.06);
+
+      const auditOpen = document.getElementById('auditModal').classList.contains('open');
+      if (auditOpen) {
+        if (isExplicitLocationInput(code)) {
+          showToast(`🔫 BT 스캔: ${code} 이동`);
+          openAuditModalForCode(code);
+        } else {
+          openFoundItemPanel(false);
+          showToast(`🔫 BT 실물 스캔: ${code}`);
+          handlePhysicalBarcodeScanned(code);
+        }
+        return;
       }
-      openAuditModalForCode(raw);
+
+      if (isModalOpen) return;
+
+      // 메인 화면에서 스캔 시: 파렛트·상품바코드·SKU 먼저 확인 후 로케이션이면 scanMode대로 처리
+      const strippedBt = code.replace(/^0+/, '');
+      const isKnownItem = auditPalletIndex.has(code)
+        || auditBarcodeIndex.has(code)
+        || auditBarcodeIndex.has(strippedBt)
+        || auditSkuCatalog.some(c => String(c.skuId || '').trim().toUpperCase() === code);
+
+      if (!isKnownItem && isExplicitLocationInput(code)) {
+        showToast(`🔫 BT 스캔: ${code}`);
+        handleValidScan(code);
+      } else {
+        showToast(`🔫 BT 품목·PLT 스캔: ${code}`);
+        handleItemLookupScan(code);
+      }
     }
 
     function openManualEmptyFromSearch() {
@@ -4696,6 +5182,7 @@ function onFallbackScanSuccess(decodedText) {
       searchQuery = String(val || '').trim().toUpperCase();
       listRenderLimit = 120;
       document.getElementById('chkAll').checked = false;
+      renderMainSkuQuickBox();
       renderList();
     }
 
@@ -4790,6 +5277,10 @@ function onFallbackScanSuccess(decodedText) {
       if (statusFilter === 'DIFF') {
         const aInfo = auditStateByLocMap.get(upperCode);
         return !!(aInfo && (aInfo.state === 'DIFF' || aInfo.state === 'EXTRA'));
+      }
+      if (statusFilter === 'RECHECK') {
+        const aInfo = auditStateByLocMap.get(upperCode);
+        return !!(aInfo && aInfo.needsRecheck);
       }
       if (statusFilter === 'MATCH') {
         const aInfo = auditStateByLocMap.get(upperCode);
@@ -4901,13 +5392,19 @@ function onFallbackScanSuccess(decodedText) {
           const alloc = item.allocInfo || wmsAllocByLocMap.get(upperCode);
           const allocTxt = alloc ? `${alloc.reason || ''} ${alloc.skuId || ''} ${alloc.skuName || ''} ${alloc.toLoc || ''} ${alloc.palletId || ''}` : '';
           const sysInfo = auditSysByLocMap.get(upperCode);
-          const sysTxt = sysInfo ? `${sysInfo.firstSkuName || ''} ${sysInfo.holdStatusLabel || ''} ${sysInfo.minExpYmd || ''}` : '';
+          const sysAllBlob = (sysInfo && Array.isArray(sysInfo.searchParts)) ? sysInfo.searchParts.join(' ') : '';
+          const sysTxt = sysInfo ? `${sysAllBlob} ${sysInfo.firstSkuName || ''} ${sysInfo.holdStatusLabel || ''} ${sysInfo.minExpYmd || ''}` : '';
           const aInfo = auditStateByLocMap.get(upperCode);
           const auditTxt = aInfo
-            ? `${aInfo.firstSys ? aInfo.firstSys.skuId + ' ' + aInfo.firstSys.lot + ' ' + aInfo.firstSys.barcode + ' ' + (aInfo.firstSys.palletId || '') : ''} ${aInfo.firstExtra ? aInfo.firstExtra.skuId + ' ' + aInfo.firstExtra.skuName : ''} ${aInfo.worker || ''}`
+            ? `${aInfo.extraSearchBlob || ''} ${aInfo.worker || ''} ${aInfo.secondWorker || ''}`
             : '';
           const hay = `${item.code} ${item.worker} ${item.memo} ${allocTxt} ${sysTxt} ${auditTxt}`.toUpperCase();
-          if (!hay.includes(searchQuery)) return false;
+          if (!hay.includes(searchQuery)) {
+            const qn = normalizeSearchSep(searchQuery);
+            if (!(qn.length >= 3 && normalizeSearchSep(sysTxt + ' ' + allocTxt + ' ' + auditTxt).includes(qn))) {
+              return false;
+            }
+          }
         }
         return true;
       });
@@ -4960,13 +5457,19 @@ function onFallbackScanSuccess(decodedText) {
         let auditBadgeHtml = '';
         let auditStateCls = '';
         if (aInfo && aInfo.state === 'MATCH') {
-          auditBadgeHtml = '<span class="badge badge-ok">✓ 일치</span>';
+          auditBadgeHtml = aInfo.hasSecondConfirmed
+            ? '<span class="badge badge-ok">✓ 일치</span><span class="badge badge-recheck-done">✓ 2차확정</span>'
+            : '<span class="badge badge-ok">✓ 일치</span>';
           auditStateCls = ' st-match';
         } else if (aInfo && aInfo.state === 'DIFF') {
-          auditBadgeHtml = '<span class="badge badge-diff">⚠️ 오차</span>';
+          auditBadgeHtml = aInfo.hasSecondConfirmed
+            ? '<span class="badge badge-diff">⚠️ 오차</span><span class="badge badge-recheck-done">✓ 2차확정</span>'
+            : '<span class="badge badge-diff">⚠️ 오차(2차대기)</span>';
           auditStateCls = ' st-diff';
         } else if (aInfo && aInfo.state === 'EXTRA') {
-          auditBadgeHtml = '<span class="badge badge-extra">➕ 전산외</span>';
+          auditBadgeHtml = aInfo.hasSecondConfirmed
+            ? '<span class="badge badge-extra">➕ 전산외</span><span class="badge badge-recheck-done">✓ 2차확정</span>'
+            : '<span class="badge badge-extra">➕ 전산외(2차대기)</span>';
           auditStateCls = ' st-extra';
         }
 
@@ -5583,6 +6086,112 @@ function onFallbackScanSuccess(decodedText) {
       return { prodLot, sysLot };
     }
 
+    // ================= v27: 2차 재검수 메타 파서 & 파렛트 층×면 계산기 =================
+    function parseSecondCheckMeta(memoStr) {
+      const s = String(memoStr || '').trim();
+      const m1 = s.match(/\[1차:(-?\d+)\]/);
+      const m2 = s.match(/\[2차확정:(-?\d+)(?:\/([^\]]+))?\]/);
+      return {
+        hasSecond: !!m2,
+        firstQty: m1 ? Number(m1[1]) : null,
+        secondQty: m2 ? Number(m2[1]) : null,
+        secondWorker: (m2 && m2[2]) ? m2[2].trim() : ''
+      };
+    }
+
+    function stripSecondCheckTags(memoStr) {
+      return String(memoStr || '')
+        .replace(/\s*\[1차:-?\d+\]/g, '')
+        .replace(/\s*\[2차확정:-?\d+(?:\/[^\]]+)?\]/g, '')
+        .replace(/^[,\s]+|[,\s]+$/g, '')
+        .trim();
+    }
+
+    function buildSecondCheckMemo(cleanMemo, firstQty, secondQty, secondWorker) {
+      const tag = `[1차:${firstQty}] [2차확정:${secondQty}/${secondWorker || '검수자'}]`;
+      return cleanMemo ? `${cleanMemo} ${tag}` : tag;
+    }
+
+    function buildPalletCalcHtml(prefix, idx, pack) {
+      const uid = `${prefix}_${idx}`;
+      return `
+        <div class="pcalc-toggle-row">
+          <button type="button" class="btn-pcalc-toggle" onclick="togglePalletCalc('${uid}')">🧮 층×면 계산기 (한층×단+잔여)</button>
+        </div>
+        <div class="pcalc-panel" id="pcalc_${uid}">
+          <div class="pcalc-grid">
+            <div>
+              <label>한 층(박스)</label>
+              <input type="number" id="pcL_${uid}" min="0" placeholder="8" oninput="applyPalletCalc('${prefix}', ${idx}, ${pack})">
+            </div>
+            <div class="pcalc-op">×</div>
+            <div>
+              <label>단수(층)</label>
+              <input type="number" id="pcT_${uid}" min="0" placeholder="5" oninput="applyPalletCalc('${prefix}', ${idx}, ${pack})">
+            </div>
+            <div class="pcalc-op">+</div>
+            <div>
+              <label>윗면 잔여</label>
+              <input type="number" id="pcR_${uid}" min="0" value="0" oninput="applyPalletCalc('${prefix}', ${idx}, ${pack})">
+            </div>
+            <div class="pcalc-op">=</div>
+            <div class="pcalc-res" id="pcOut_${uid}">0박스</div>
+          </div>
+        </div>
+      `;
+    }
+
+    function togglePalletCalc(uid) {
+      const panel = document.getElementById(`pcalc_${uid}`);
+      if (!panel) return;
+      const isOpen = panel.classList.toggle('open');
+      if (isOpen) {
+        const lEl = document.getElementById(`pcL_${uid}`);
+        if (lEl) setTimeout(() => lEl.focus(), 40);
+      }
+    }
+
+    function applyPalletCalc(prefix, idx, pack) {
+      const uid = `${prefix}_${idx}`;
+      const layers = Number((document.getElementById(`pcL_${uid}`) || {}).value) || 0;
+      const tiers  = Number((document.getElementById(`pcT_${uid}`) || {}).value) || 0;
+      const topRem = Number((document.getElementById(`pcR_${uid}`) || {}).value) || 0;
+      const totalBoxes = (layers * tiers) + topRem;
+      const outEl = document.getElementById(`pcOut_${uid}`);
+      if (outEl) outEl.textContent = `${totalBoxes.toLocaleString()}박스`;
+
+      if (prefix === 'sys') {
+        const bEl = document.getElementById(`auditBoxCnt_${idx}`);
+        if (bEl && currentAuditModalRows[idx]) {
+          bEl.value = totalBoxes;
+          recalcFromBox(idx, pack, currentAuditModalRows[idx].sysQty);
+        }
+      } else if (prefix === 'mlot') {
+        const bEl = document.getElementById(`mLotBox_${idx}`);
+        if (bEl) {
+          bEl.value = totalBoxes;
+          recalcCombinedFromBox(idx);
+        }
+      } else if (prefix === 'found') {
+        const bEl = document.getElementById(`foundBox_${idx}`);
+        if (bEl) {
+          bEl.value = totalBoxes;
+          recalcFoundFromBox(idx);
+        }
+      }
+    }
+
+    let currentAuditPrevMap = new Map();
+    let currentAuditCanRecheck = false;
+
+    function syncRecheckSaveBtnLabels() {
+      const chk = document.getElementById('chkSecondConfirm');
+      const is2nd = !!(chk && chk.checked);
+      const saveOnly = document.getElementById('btnAuditSaveOnly');
+      if (saveOnly) saveOnly.textContent = is2nd ? '✅ 2차확정' : '⚡ 저장';
+      updateAuditNextButtonLabel(currentAuditLoc);
+    }
+
     function openAuditModalForCode(rawCode) {
       stopPhysicalScan(false);
       isModalOpen = true;
@@ -5742,6 +6351,7 @@ function onFallbackScanSuccess(decodedText) {
                     <input type="number" id="mLotAct_${gIdx}" value="${actTotal}" min="0" oninput="recalcCombinedFromTotal(${gIdx})">
                   </div>
                 </div>
+                ${buildPalletCalcHtml('mlot', gIdx, pack)}
               </div>
             `;
           }
@@ -5814,6 +6424,7 @@ function onFallbackScanSuccess(decodedText) {
                   <input type="number" id="auditAct_${idx}" value="${initAct}" min="0" oninput="recalcFromTotal(${idx}, ${pack}, ${item.sysQty})">
                 </div>
               </div>
+              ${buildPalletCalcHtml('sys', idx, pack)}
             </div>
           `;
         }).join('');
@@ -5821,17 +6432,66 @@ function onFallbackScanSuccess(decodedText) {
         container.innerHTML = combinedHtml + lotSubHeader + individualHtml;
       }
 
-      if (savedMemo) {
-        document.getElementById('auditModalMemo').value = savedMemo;
+      currentAuditPrevMap = new Map();
+      let prevFirstWorker = '';
+      let hasPrevDiffOrExtra = false;
+      let prevSecondInfo = null;
+      let prevFirstSummary = [];
+
+      mergedResults.forEach((res, k) => {
+        if (res.loc !== loc) return;
+        currentAuditPrevMap.set(k, res);
+        if (!prevFirstWorker && res.worker) prevFirstWorker = res.worker;
+        if (res.judge !== '일치' || res.isExtra) hasPrevDiffOrExtra = true;
+        const sc = parseSecondCheckMeta(res.memo);
+        if (sc.hasSecond && !prevSecondInfo) prevSecondInfo = sc;
+        const fQty = sc.firstQty !== null ? sc.firstQty : (Number(res.actualQty) || 0);
+        if (res.skuId && res.skuId !== 'EMPTY') {
+          prevFirstSummary.push(`${res.skuId}: ${fQty.toLocaleString()}EA`);
+        }
+      });
+
+      const cleanSavedMemo = stripSecondCheckTags(savedMemo);
+      if (cleanSavedMemo) {
+        document.getElementById('auditModalMemo').value = cleanSavedMemo;
         document.querySelectorAll('#auditMemoChips .chip').forEach(c => {
-          if (savedMemo.includes(c.textContent.trim())) c.classList.add('active');
+          if (cleanSavedMemo.includes(c.textContent.trim())) c.classList.add('active');
         });
+      }
+
+      const recheckBanner = document.getElementById('auditRecheckBanner');
+      currentAuditCanRecheck = (hasPrevDiffOrExtra || !!prevSecondInfo);
+      if (recheckBanner) {
+        if (prevSecondInfo) {
+          recheckBanner.className = 'recheck-banner confirmed';
+          recheckBanner.innerHTML = `
+            <div>✅ 2차 재검수 확정 완료 (1차: ${prevSecondInfo.firstQty !== null ? prevSecondInfo.firstQty.toLocaleString() : '-'}EA → 2차: ${prevSecondInfo.secondQty.toLocaleString()}EA · 검수자: ${escapeHtml(prevSecondInfo.secondWorker || prevFirstWorker || '-')})</div>
+            <label class="recheck-opt-row">
+              <input type="checkbox" id="chkSecondConfirm" checked onchange="syncRecheckSaveBtnLabels()">
+              <span>2차 검수 확정 상태 유지/재저장</span>
+            </label>
+          `;
+        } else if (hasPrevDiffOrExtra) {
+          const sumTxt = prevFirstSummary.slice(0, 2).join(', ');
+          recheckBanner.className = 'recheck-banner pending';
+          recheckBanner.innerHTML = `
+            <div>⚠️ 1차 오차·추가 발생 건 (1차 검수자: ${escapeHtml(prevFirstWorker || '-')}${sumTxt ? ' · ' + escapeHtml(sumTxt) : ''})</div>
+            <label class="recheck-opt-row">
+              <input type="checkbox" id="chkSecondConfirm" checked onchange="syncRecheckSaveBtnLabels()">
+              <span><strong>✅ 2차 검수 확정으로 저장</strong> (재고실사지 [2차 검수] 열에 자동 반영)</span>
+            </label>
+          `;
+        } else {
+          recheckBanner.className = 'recheck-banner';
+          recheckBanner.innerHTML = '';
+        }
       }
 
       renderFoundItemsList();
       refreshAutoEmptyOptionVisibility();
       resetInlineLocHistory(loc, matchedSys);
-      updateAuditNextButtonLabel(loc);
+      syncFlowOrderUI();
+      syncRecheckSaveBtnLabels();
       document.getElementById('auditModal').classList.add('open');
     }
 
@@ -6764,6 +7424,7 @@ function onFallbackScanSuccess(decodedText) {
                 <input type="number" id="foundAct_${fIdx}" value="${it.actualQty}" min="0" oninput="recalcFoundFromTotal(${fIdx})">
               </div>
             </div>
+            ${buildPalletCalcHtml('found', fIdx, pack)}
           </div>
         `;
       }).join('');
@@ -6822,9 +7483,22 @@ function onFallbackScanSuccess(decodedText) {
       const fl = parsed.floor || selectedFloor;
       const zone = normalizeZone(parsed.zone);
       const worker = document.getElementById('workerName').value.trim() || '현장작업자';
-      const memo = document.getElementById('auditModalMemo').value.trim();
+      const cleanMemo = stripSecondCheckTags(document.getElementById('auditModalMemo').value.trim());
+      const chk2nd = document.getElementById('chkSecondConfirm');
+      const isSecondConfirm = !!(currentAuditCanRecheck && chk2nd && chk2nd.checked);
       saveWorker();
 
+      const makeItemMemo = (rowKey, curActQty) => {
+        if (!isSecondConfirm) return cleanMemo;
+        const prev = currentAuditPrevMap.get(String(rowKey));
+        const prevSc = prev ? parseSecondCheckMeta(prev.memo) : { firstQty: null };
+        const firstQty = (prevSc.firstQty !== null)
+          ? prevSc.firstQty
+          : (prev ? (Number(prev.actualQty) || 0) : curActQty);
+        return buildSecondCheckMemo(cleanMemo, firstQty, curActQty, worker);
+      };
+
+      const memo = cleanMemo;
       const itemsToSave = [];
       const nowTs = Date.now();
 
@@ -6849,7 +7523,7 @@ function onFallbackScanSuccess(decodedText) {
             diffQty: act,
             judge: act === 0 ? '일치' : '과잉',
             worker: worker,
-            memo: memo,
+            memo: makeItemMemo(emptyKey, act),
             isExtra: false,
             ts: nowTs
           });
@@ -6876,7 +7550,7 @@ function onFallbackScanSuccess(decodedText) {
             diffQty: diff,
             judge: judge,
             worker: worker,
-            memo: memo,
+            memo: makeItemMemo(row.rowKey, act),
             isExtra: false,
             ts: nowTs
           });
@@ -6907,7 +7581,7 @@ function onFallbackScanSuccess(decodedText) {
             diffQty: qty,
             judge: '전산외',
             worker: worker,
-            memo: memo,
+            memo: makeItemMemo(it.rowKey, qty),
             isExtra: true,
             palletId: it.palletId || '',
             originLoc: it.originLoc || '',
@@ -7139,8 +7813,8 @@ function onFallbackScanSuccess(decodedText) {
 
       const workerHdr = document.getElementById('workerName').value.trim();
       const formAoa = [
-        [workerHdr ? `검수자 : ${workerHdr}` : '검수자', '', '', '', '', '', '', '', '', '', '', '', ''],
-        ['NO', '로케이션', 'SKU ID', 'LOT', '유통기한', 'SKU명', '박스입수', '전산재고수량', '1차 검수', '오차', '판정', '앱 검수자', '메모']
+        [workerHdr ? `검수자 : ${workerHdr}` : '검수자', '', '', '', '', '', '', '', '', '', '', '', '', ''],
+        ['NO', '로케이션', 'SKU ID', 'LOT', '유통기한', 'SKU명', '박스입수', '전산재고수량', '1차 검수', '2차 검수', '오차', '판정', '앱 검수자', '메모']
       ];
 
       let seqNo = 1;
@@ -7156,47 +7830,61 @@ function onFallbackScanSuccess(decodedText) {
           return String(a.palletId || a.lot).localeCompare(String(b.palletId || b.lot));
         });
 
+        const splitCheckCols = (resObj) => {
+          if (!resObj) return { firstChk: '', secondChk: '', cleanM: '', workerLbl: '' };
+          const sc = parseSecondCheckMeta(resObj.memo);
+          const curAct = Number(resObj.actualQty) || 0;
+          const firstChk = (sc.hasSecond && sc.firstQty !== null) ? sc.firstQty : curAct;
+          const secondChk = sc.hasSecond ? (sc.secondQty !== null ? sc.secondQty : curAct) : '';
+          const workerLbl = sc.hasSecond
+            ? `${resObj.worker || ''}${sc.secondWorker && sc.secondWorker !== resObj.worker ? '/' + sc.secondWorker : ''}(2차)`
+            : (resObj.worker || '');
+          return { firstChk, secondChk, cleanM: stripSecondCheckTags(resObj.memo), workerLbl };
+        };
+
         if (sList.length === 0) {
           if (exList.length > 0) {
             exList.forEach(ex => {
               const lotPair = resolveProductAndSysLot(ex, sysRowMap);
+              const cc = splitCheckCols(ex);
               filledCount++;
               formAoa.push([
                 seqNo++, loc, ex.skuId || '', lotPair.prodLot || ex.lot || '', ex.expDate || '',
-                ex.skuName || '', Number(ex.packQty) || 1, 0, Number(ex.actualQty) || 0,
-                Number(ex.actualQty) || 0, '전산외발견', ex.worker || '', ex.memo || ''
+                ex.skuName || '', Number(ex.packQty) || 1, 0, cc.firstChk, cc.secondChk,
+                Number(ex.actualQty) || 0, '전산외발견', cc.workerLbl, cc.cleanM
               ]);
             });
           } else {
             const emptyRes = merged.get(`${loc}|EMPTY|0|0`);
-            const firstChk = emptyRes ? (Number(emptyRes.actualQty) || 0) : '';
+            const cc = splitCheckCols(emptyRes);
             const diffVal = emptyRes ? (Number(emptyRes.actualQty) || 0) : '';
             if (emptyRes) filledCount++;
             formAoa.push([
-              seqNo++, loc, '', '', '', '', '', '', firstChk,
-              diffVal, emptyRes ? (emptyRes.judge || '일치') : '', emptyRes ? (emptyRes.worker || '') : '', emptyRes ? (emptyRes.memo || '') : ''
+              seqNo++, loc, '', '', '', '', '', '', cc.firstChk, cc.secondChk,
+              diffVal, emptyRes ? (emptyRes.judge || '일치') : '', cc.workerLbl, cc.cleanM
             ]);
           }
         } else {
           sList.forEach(row => {
             const res = merged.get(row.rowKey);
             const displayLot = isValidLotToken(row.palletId) ? row.palletId : (isValidLotToken(row.lot) ? row.lot : '');
-            const firstChk = res ? (Number(res.actualQty) || 0) : '';
+            const cc = splitCheckCols(res);
             const diffVal = res ? ((Number(res.actualQty) || 0) - row.sysQty) : '';
             if (res) filledCount++;
             formAoa.push([
               seqNo++, loc, row.skuId, displayLot, row.expDate || '',
-              row.skuName, row.packQty, row.sysQty, firstChk,
-              diffVal, res ? (res.judge || '') : '', res ? (res.worker || '') : '', res ? (res.memo || '') : ''
+              row.skuName, row.packQty, row.sysQty, cc.firstChk, cc.secondChk,
+              diffVal, res ? (res.judge || '') : '', cc.workerLbl, cc.cleanM
             ]);
           });
           exList.forEach(ex => {
             const lotPair = resolveProductAndSysLot(ex, sysRowMap);
+            const cc = splitCheckCols(ex);
             filledCount++;
             formAoa.push([
               seqNo++, loc, ex.skuId || '', lotPair.prodLot || ex.lot || '', ex.expDate || '',
-              ex.skuName || '', Number(ex.packQty) || 1, 0, Number(ex.actualQty) || 0,
-              Number(ex.actualQty) || 0, '전산외발견', ex.worker || '', ex.memo || ''
+              ex.skuName || '', Number(ex.packQty) || 1, 0, cc.firstChk, cc.secondChk,
+              Number(ex.actualQty) || 0, '전산외발견', cc.workerLbl, cc.cleanM
             ]);
           });
         }
@@ -7208,11 +7896,11 @@ function onFallbackScanSuccess(decodedText) {
       const wb = XLSX.utils.book_new();
 
       const wsForm = XLSX.utils.aoa_to_sheet(formAoa);
-      wsForm['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
+      wsForm['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }];
       wsForm['!cols'] = [
         { wch: 6 }, { wch: 15 }, { wch: 15 }, { wch: 14 }, { wch: 12 },
-        { wch: 44 }, { wch: 9 }, { wch: 13 }, { wch: 11 },
-        { wch: 9 }, { wch: 10 }, { wch: 10 }, { wch: 20 }
+        { wch: 44 }, { wch: 9 }, { wch: 13 }, { wch: 11 }, { wch: 11 },
+        { wch: 9 }, { wch: 10 }, { wch: 12 }, { wch: 20 }
       ];
       XLSX.utils.book_append_sheet(wb, wsForm, '재고실사지');
 
@@ -7661,11 +8349,15 @@ function onFallbackScanSuccess(decodedText) {
       closeSkuLocsModal();
       document.getElementById('auditModal').classList.remove('open');
       isModalOpen = false;
+      selectedZones.clear();
+      selectedTiers.clear();
+      renderTierFilterBar();
       const inp = document.getElementById('listSearchInput');
       if (inp) inp.value = q;
       setStatusFilter('ALL');
       setSearchQuery(q);
-      showToast(`🔎 [${q}] 보관 로케이션으로 목록을 필터링했습니다.`);
+      closeMainSkuQuickBox();
+      showToast(`🔎 [${q}] 전체 보관 로케이션으로 목록을 필터링했습니다.`);
     }
 
     function closeSkuLocsModal() {
@@ -7739,7 +8431,7 @@ function onFallbackScanSuccess(decodedText) {
       });
     }
 
-    // --- 2A. 재고조사 연속 진행 (다음 칸 자동 탐색) ---
+    // --- 2A. 재고조사 연속 진행 (선택된 동선: 단수우선 ↔ 열우선 반영) ---
     function findNextAuditLocation(curLoc) {
       const upperCur = String(curLoc || '').trim().toUpperCase();
       if (!upperCur) return '';
@@ -7747,36 +8439,37 @@ function onFallbackScanSuccess(decodedText) {
       const filtered = getFilteredData();
       const idx = filtered.findIndex(d => String(d.code || '').toUpperCase() === upperCur);
 
-      const isTodo = (code) => {
+      const isTarget = (code) => {
         const a = auditStateByLocMap.get(String(code || '').toUpperCase());
+        if (statusFilter === 'RECHECK') return !!(a && a.needsRecheck);
         return !a || a.state === 'TODO';
       };
 
       if (idx >= 0) {
-        // 1순위: 현재 필터 목록의 다음 항목 중 같은 구역의 미조사 칸
+        // 1순위: 현재 동선 정렬된 필터 목록의 다음 항목 중 같은 구역 대상 칸
         for (let i = idx + 1; i < filtered.length; i++) {
           const z = filtered[i].gLineNorm || normalizeZone(filtered[i].gLine);
-          if (z === curZone && isTodo(filtered[i].code)) return filtered[i].code;
+          if (z === curZone && isTarget(filtered[i].code)) return filtered[i].code;
         }
-        // 2순위: 현재 필터 목록의 다음 항목 중 아무 미조사 칸
+        // 2순위: 현재 필터 목록의 다음 항목 중 아무 대상 칸
         for (let i = idx + 1; i < filtered.length; i++) {
-          if (isTodo(filtered[i].code)) return filtered[i].code;
+          if (isTarget(filtered[i].code)) return filtered[i].code;
         }
         // 3순위: 현재 필터 목록의 바로 다음 칸 (재검수 포함)
         if (idx + 1 < filtered.length) return filtered[idx + 1].code;
       }
 
-      // 4순위: 직접 스캔해서 들어온 경우 같은 구역의 전산재고 중 다음 미조사 칸
+      // 4순위: 직접 스캔해서 들어온 경우 같은 구역 전산재고 중 현재 동선 순서로 다음 대상 칸
       const sameZoneTodo = allData.filter(d => {
         const z = d.gLineNorm || normalizeZone(d.gLine);
         if (z !== curZone) return false;
         const c = String(d.code || '').toUpperCase();
         if (c === upperCur) return false;
         const sys = auditSysByLocMap.get(c);
-        return !!(sys && sys.totalQty > 0 && isTodo(c));
+        return !!(sys && sys.totalQty > 0 && isTarget(c));
       });
       if (sameZoneTodo.length > 0) {
-        const after = sameZoneTodo.find(d => String(d.code).localeCompare(upperCur) > 0);
+        const after = sameZoneTodo.find(d => compareLocCodeByFlowOrder(d.code, upperCur) > 0);
         return after ? after.code : sameZoneTodo[0].code;
       }
       return '';
@@ -7785,13 +8478,15 @@ function onFallbackScanSuccess(decodedText) {
     function updateAuditNextButtonLabel(curLoc) {
       const btn = document.getElementById('btnAuditSaveNext');
       if (!btn) return;
+      const chk2nd = document.getElementById('chkSecondConfirm');
+      const is2nd = !!(currentAuditCanRecheck && chk2nd && chk2nd.checked);
       const nextLoc = findNextAuditLocation(curLoc);
       if (nextLoc) {
         const shortLoc = nextLoc.replace(FLOOR_PREFIX_REGEX, '');
-        btn.textContent = `⚡ 저장 + ${shortLoc} ▶`;
+        btn.textContent = is2nd ? `✅ 2차확정 + ${shortLoc} ▶` : `⚡ 저장 + ${shortLoc} ▶`;
         btn.style.display = 'block';
       } else {
-        btn.textContent = '⚡ 저장 + 다음 ▶';
+        btn.textContent = is2nd ? '✅ 2차확정 + 다음 ▶' : '⚡ 저장 + 다음 ▶';
         btn.style.display = 'none';
       }
     }
@@ -7860,7 +8555,9 @@ function onFallbackScanSuccess(decodedText) {
         return;
       }
 
-      const tail = `${memo ? ' | 사유: ' + memo : ''} (작업자: ${worker})`;
+      const chk2ndK = document.getElementById('chkSecondConfirm');
+      const k2Tag = (currentAuditCanRecheck && chk2ndK && chk2ndK.checked) ? ' [2차확정]' : '';
+      const tail = `${k2Tag}${memo ? ' | 사유: ' + memo : ''} (작업자: ${worker})`;
       const reportText = lines.length === 1
         ? `${lines[0]}${tail}`
         : `${lines.join('\n')}\n${memo ? '사유: ' + memo + ' · ' : ''}작업자: ${worker}`;
@@ -8505,9 +9202,10 @@ function onFallbackScanSuccess(decodedText) {
       let matchesSearch = true;
       if (searchQuery) {
         const allocTxt = alloc ? `${alloc.reason || ''} ${alloc.skuId || ''} ${alloc.skuName || ''} ${alloc.toLoc || ''} ${alloc.palletId || ''}` : '';
-        const sysTxt = sysInfo ? `${sysInfo.firstSkuName || ''} ${sysInfo.holdStatusLabel || ''} ${sysInfo.minExpYmd || ''}` : '';
+        const sysAllBlob = (sysInfo && Array.isArray(sysInfo.searchParts)) ? sysInfo.searchParts.join(' ') : '';
+        const sysTxt = sysInfo ? `${sysAllBlob} ${sysInfo.firstSkuName || ''} ${sysInfo.holdStatusLabel || ''} ${sysInfo.minExpYmd || ''}` : '';
         const auditTxt = aInfo
-          ? `${aInfo.firstSys ? aInfo.firstSys.skuId + ' ' + aInfo.firstSys.lot + ' ' + aInfo.firstSys.barcode + ' ' + (aInfo.firstSys.palletId || '') : ''} ${aInfo.firstExtra ? aInfo.firstExtra.skuId + ' ' + aInfo.firstExtra.skuName : ''} ${aInfo.worker || ''}`
+          ? `${aInfo.extraSearchBlob || ''} ${aInfo.worker || ''} ${aInfo.secondWorker || ''}`
           : '';
         const hay = `${item.code} ${item.worker} ${item.memo} ${allocTxt} ${sysTxt} ${auditTxt}`.toUpperCase();
         matchesSearch = hay.includes(searchQuery);
