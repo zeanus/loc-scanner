@@ -5,7 +5,7 @@
   <meta name="google" content="notranslate">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-09-v26.1-2d-rack-map-3f-layout-fixed -->
+  <!-- Build: 2026-12-09-v26.3-printable-audit-sheet -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1614,7 +1614,7 @@
       <div id="bottomToolbarDefault" class="bottom-toolbar">
         <button type="button" class="btn btn-primary" onclick="copySelected()">📋 빈자리 복사</button>
         <button type="button" class="btn btn-audit" onclick="copyAuditDiffs()">📋 오차 복사</button>
-        <button type="button" class="btn btn-green" onclick="downloadAuditExcel()">📥 엑셀</button>
+        <button type="button" class="btn btn-green" onclick="downloadAuditExcel()">📥 실사지·엑셀</button>
         <button type="button" class="btn btn-dark" style="flex:0.34;" onclick="loadList()">🔄</button>
       </div>
       <!-- 선택 모드 -->
@@ -5538,6 +5538,51 @@ function onFallbackScanSuccess(decodedText) {
 
     let currentMultiLotGroups = []; // [{ gIdx, skuId, skuName, pack, sysTotal, indices: [...] }]
 
+    // 파렛트ID(=실제 제품 LOT)와 WMS 입고LOT을 구분/병합하는 공통 헬퍼
+    function isValidLotToken(v) {
+      const s = String(v || '').trim();
+      return !!(s && s !== '-' && s.toUpperCase() !== 'NAN');
+    }
+
+    function formatAuditLotForSheet(palletId, sysLot) {
+      const p = isValidLotToken(palletId) ? String(palletId).trim() : '';
+      const l = isValidLotToken(sysLot) ? String(sysLot).trim() : '';
+      if (p && l) {
+        if (l.includes(p)) return l;
+        return `${p} (입고:${l})`;
+      }
+      return p || l || '';
+    }
+
+    function resolveProductAndSysLot(it, sysRowMap) {
+      const sysRow = (sysRowMap && it && it.rowKey) ? sysRowMap.get(String(it.rowKey)) : null;
+      let prodLot = isValidLotToken(it && it.palletId) ? String(it.palletId).trim() : '';
+      let sysLot = isValidLotToken(sysRow && sysRow.lot) ? String(sysRow.lot).trim() : '';
+      const rawLot = String((it && it.lot) || '').trim();
+
+      if (!prodLot && sysRow && isValidLotToken(sysRow.palletId)) {
+        prodLot = String(sysRow.palletId).trim();
+      }
+      if (!prodLot && rawLot) {
+        const mParen = rawLot.match(/^([^\s/(]+)\s*\(입고:([^)]+)\)/);
+        const mPlt = rawLot.match(/PLT:([^\s/]+)/i);
+        const mMfg = rawLot.match(/제조LOT:([^\s/]+)/i);
+        if (mParen) {
+          prodLot = mParen[1].trim();
+          if (!sysLot) sysLot = mParen[2].trim();
+        } else if (mPlt) {
+          prodLot = mPlt[1].trim();
+        } else if (mMfg) {
+          prodLot = mMfg[1].trim();
+        }
+      }
+      if (!sysLot && rawLot) {
+        const mParen = rawLot.match(/\(입고:([^)]+)\)/);
+        sysLot = mParen ? mParen[1].trim() : rawLot;
+      }
+      return { prodLot, sysLot };
+    }
+
     function openAuditModalForCode(rawCode) {
       stopPhysicalScan(false);
       isModalOpen = true;
@@ -5738,7 +5783,7 @@ function onFallbackScanSuccess(decodedText) {
             <div class="audit-item-box ${boxCls}" id="auditBox_${idx}">
               <div class="audit-item-sku">${statusWarn}[${escapeHtml(item.skuId)}] ${escapeHtml(item.skuName)}</div>
               <div class="audit-item-sub">
-                LOT: <strong>${escapeHtml(item.lot || '-')}</strong> · 유통일: ${escapeHtml(item.expDate || '-')} · 파렛트: ${escapeHtml(item.palletId || '-')}
+                제품LOT(PLT): <strong style="color:#0369a1; font-size:12px;">${escapeHtml(item.palletId || '-')}</strong> · 유통일: ${escapeHtml(item.expDate || '-')} · 입고LOT: ${escapeHtml(item.lot || '-')}
               </div>
               <div class="audit-sys-bar">
                 <span>전산: <strong>${item.sysQty.toLocaleString()}</strong> EA${sysBoxText}</span>
@@ -6694,7 +6739,7 @@ function onFallbackScanSuccess(decodedText) {
               <div>
                 <span class="badge badge-extra" style="margin-left:0; margin-bottom:3px;">${escapeHtml(it.sourceLabel || '실물 발견')}</span>
                 <div class="audit-item-sku">[${escapeHtml(it.skuId)}] ${escapeHtml(it.skuName)}</div>
-                <div class="audit-item-sub">LOT: <strong>${escapeHtml(it.lot || '-')}</strong> · 입수: ${pack} EA</div>
+                <div class="audit-item-sub">${isValidLotToken(it.palletId) ? `제품LOT(PLT): <strong style="color:#0369a1;">${escapeHtml(it.palletId)}</strong> · ` : ''}${isValidLotToken(it.lot) ? `입고/상세: <strong>${escapeHtml(it.lot)}</strong> · ` : ''}입수: ${pack} EA</div>
                 ${originBadge}
               </div>
               <button type="button" class="btn-mini" onclick="removeFoundItem(${fIdx})">삭제</button>
@@ -6822,7 +6867,8 @@ function onFallbackScanSuccess(decodedText) {
             type: '전산품목',
             skuId: row.skuId,
             skuName: row.skuName,
-            lot: row.lot,
+            lot: formatAuditLotForSheet(row.palletId, row.lot),
+            palletId: row.palletId || '',
             expDate: row.expDate,
             packQty: row.packQty,
             sysQty: row.sysQty,
@@ -6842,8 +6888,9 @@ function onFallbackScanSuccess(decodedText) {
         const actEl = document.getElementById(`foundAct_${fIdx}`);
         const qty = actEl ? (Number(actEl.value) || 0) : (Number(it.actualQty) || 0);
         if (qty > 0) {
-          const lotMemo = [it.lot, it.palletId ? `PLT:${it.palletId}` : '', it.originLoc ? `원위치:${it.originLoc}` : '']
-            .filter(Boolean).join(' / ');
+          const baseLot = formatAuditLotForSheet(it.palletId, it.lot);
+          const origPart = (it.originLoc && !baseLot.includes(`원위치:${it.originLoc}`)) ? `원위치:${it.originLoc}` : '';
+          const lotMemo = [baseLot, origPart].filter(Boolean).join(' / ');
           itemsToSave.push({
             rowKey: it.rowKey,
             floor: fl,
@@ -6950,17 +6997,20 @@ function onFallbackScanSuccess(decodedText) {
 
     function copyAuditDiffs() {
       const merged = getMergedAuditMap();
+      const sysRowMap = new Map(auditSysRows.map(r => [String(r.rowKey), r]));
       const rows = [];
       merged.forEach(it => {
         if (it.floor !== selectedFloor) return;
         if (selectedZones.size > 0 && !selectedZones.has(it.zone)) return;
         if (it.judge !== '일치') {
+          const lotPair = resolveProductAndSysLot(it, sysRowMap);
           rows.push([
             it.loc,
             it.judge,
             it.skuId,
             it.skuName,
-            it.lot || '',
+            lotPair.prodLot || '',
+            lotPair.sysLot || '',
             it.sysQty,
             it.actualQty,
             it.diffQty,
@@ -6975,8 +7025,28 @@ function onFallbackScanSuccess(decodedText) {
         return;
       }
 
-      const header = ['로케이션', '판정', 'SKU ID', 'SKU명', 'LOT', '전산수량', '실사수량', '오차', '실사자', '메모'].join('\t');
+      const header = ['로케이션', '판정', 'SKU ID', 'SKU명', '제품LOT(파렛트ID)', '입고LOT', '전산수량', '실사수량', '오차', '실사자', '메모'].join('\t');
       copyToClipboard(header + '\n' + rows.join('\n'), `오차·추가 ${rows.length}건 복사 완료! 엑셀에 붙여넣으세요.`);
+    }
+
+    function compareLocZoneTierBay(locA, locB) {
+      const pa = parseCodeParts(locA, selectedFloor);
+      const pb = parseCodeParts(locB, selectedFloor);
+      const za = normalizeZone(pa.zone);
+      const zb = normalizeZone(pb.zone);
+      const zCmp = compareZoneCodes(za, zb);
+      if (zCmp !== 0) return zCmp;
+      const ta = parseInt(normalizeTier(pa.level), 10);
+      const tb = parseInt(normalizeTier(pb.level), 10);
+      const taVal = isNaN(ta) ? 9999 : ta;
+      const tbVal = isNaN(tb) ? 9999 : tb;
+      if (taVal !== tbVal) return taVal - tbVal; // 단수 우선
+      const ba = parseInt(pa.bay, 10);
+      const bb = parseInt(pb.bay, 10);
+      const baVal = isNaN(ba) ? 9999 : ba;
+      const bbVal = isNaN(bb) ? 9999 : bb;
+      if (baVal !== bbVal) return baVal - bbVal; // 열 순서
+      return String(locA).localeCompare(String(locB));
     }
 
     function downloadAuditExcel() {
@@ -6986,6 +7056,33 @@ function onFallbackScanSuccess(decodedText) {
       }
 
       const merged = getMergedAuditMap();
+      const sysRowMap = new Map(auditSysRows.map(r => [String(r.rowKey), r]));
+
+      // 1) 현장 재고실사지 양식 시트 데이터 구축 (구역 → 단수 우선 → 열 순서, 1차 검수 자동 반영)
+      const locSet = new Set();
+      const sysByLoc = new Map();
+      const extrasByLoc = new Map();
+
+      allData.forEach(item => {
+        const z = item.gLineNorm || normalizeZone(item.gLine);
+        if (selectedZones.size > 0 && !selectedZones.has(z)) return;
+        if (!matchesTierFilter(item)) return;
+        const loc = String(item.code || '').toUpperCase();
+        if (!loc) return;
+        if (selectedFloor === '3F' && z === 'G33' && parseInt(item.bay, 10) < 3) return;
+        locSet.add(loc);
+      });
+
+      auditSysRows.forEach(row => {
+        if ((Number(row.sysQty) || 0) <= 0) return;
+        if (selectedZones.size > 0 && !selectedZones.has(row.zone)) return;
+        if (selectedTiers.size > 0 && !selectedTiers.has(normalizeTier(row.level))) return;
+        if (selectedFloor === '3F' && row.zone === 'G33' && parseInt(row.bay, 10) < 3) return;
+        locSet.add(row.loc);
+        if (!sysByLoc.has(row.loc)) sysByLoc.set(row.loc, []);
+        sysByLoc.get(row.loc).push(row);
+      });
+
       const diffRows = [];
       const allRows = [];
 
@@ -6993,21 +7090,30 @@ function onFallbackScanSuccess(decodedText) {
         if (it.floor !== selectedFloor) return;
         if (selectedZones.size > 0 && !selectedZones.has(it.zone)) return;
 
+        const loc = String(it.loc || '').toUpperCase();
+        if (it.isExtra && (Number(it.actualQty) || 0) > 0) {
+          locSet.add(loc);
+          if (!extrasByLoc.has(loc)) extrasByLoc.set(loc, []);
+          extrasByLoc.get(loc).push(it);
+        }
+
         const pack = Number(it.packQty) || 1;
         const diffQty = Number(it.diffQty) || 0;
         const boxDiffText = pack > 1
           ? `${Math.trunc(diffQty / pack)}박스${diffQty % pack !== 0 ? ' ' + (diffQty % pack) + 'EA' : ''}`
           : `${diffQty}EA`;
         const dtStr = it.ts ? new Date(it.ts).toLocaleString('ko-KR') : '';
+        const lotPair = resolveProductAndSysLot(it, sysRowMap);
 
         const rowObj = {
           '층': it.floor || selectedFloor,
           '구역': it.zone || '',
-          '로케이션': it.loc || '',
+          '로케이션': loc,
           '판정': it.judge || '',
           'SKU ID': it.skuId || '',
           'SKU명': it.skuName || '',
-          'LOT/상세': it.lot || '',
+          '제품LOT(파렛트ID)': lotPair.prodLot || '',
+          '입고LOT': lotPair.sysLot || '',
           '유통일': it.expDate || '',
           '입수': pack,
           '전산수량(EA)': Number(it.sysQty) || 0,
@@ -7025,20 +7131,96 @@ function onFallbackScanSuccess(decodedText) {
         }
       });
 
-      if (allRows.length === 0) {
-        showToast('다운로드할 실사 기록이 없습니다.');
+      const sortedLocs = Array.from(locSet).sort(compareLocZoneTierBay);
+      if (sortedLocs.length === 0 && allRows.length === 0) {
+        showToast('다운로드할 로케이션/실사 데이터가 없습니다.');
         return;
       }
 
-      allRows.sort((a, b) => String(a['로케이션']).localeCompare(String(b['로케이션'])));
-      diffRows.sort((a, b) => String(a['로케이션']).localeCompare(String(b['로케이션'])));
+      const workerHdr = document.getElementById('workerName').value.trim();
+      const formAoa = [
+        [workerHdr ? `검수자 : ${workerHdr}` : '검수자', '', '', '', '', '', '', '', '', '', '', '', ''],
+        ['NO', '로케이션', 'SKU ID', 'LOT', '유통기한', 'SKU명', '박스입수', '전산재고수량', '1차 검수', '오차', '판정', '앱 검수자', '메모']
+      ];
+
+      let seqNo = 1;
+      let filledCount = 0;
+
+      sortedLocs.forEach(loc => {
+        const sList = (sysByLoc.get(loc) || []).slice();
+        const exList = (extrasByLoc.get(loc) || []).slice();
+
+        sList.sort((a, b) => {
+          if (a.skuId !== b.skuId) return String(a.skuId).localeCompare(String(b.skuId));
+          if (a.expDate !== b.expDate) return String(a.expDate).localeCompare(String(b.expDate));
+          return String(a.palletId || a.lot).localeCompare(String(b.palletId || b.lot));
+        });
+
+        if (sList.length === 0) {
+          if (exList.length > 0) {
+            exList.forEach(ex => {
+              const lotPair = resolveProductAndSysLot(ex, sysRowMap);
+              filledCount++;
+              formAoa.push([
+                seqNo++, loc, ex.skuId || '', lotPair.prodLot || ex.lot || '', ex.expDate || '',
+                ex.skuName || '', Number(ex.packQty) || 1, 0, Number(ex.actualQty) || 0,
+                Number(ex.actualQty) || 0, '전산외발견', ex.worker || '', ex.memo || ''
+              ]);
+            });
+          } else {
+            const emptyRes = merged.get(`${loc}|EMPTY|0|0`);
+            const firstChk = emptyRes ? (Number(emptyRes.actualQty) || 0) : '';
+            const diffVal = emptyRes ? (Number(emptyRes.actualQty) || 0) : '';
+            if (emptyRes) filledCount++;
+            formAoa.push([
+              seqNo++, loc, '', '', '', '', '', '', firstChk,
+              diffVal, emptyRes ? (emptyRes.judge || '일치') : '', emptyRes ? (emptyRes.worker || '') : '', emptyRes ? (emptyRes.memo || '') : ''
+            ]);
+          }
+        } else {
+          sList.forEach(row => {
+            const res = merged.get(row.rowKey);
+            const displayLot = isValidLotToken(row.palletId) ? row.palletId : (isValidLotToken(row.lot) ? row.lot : '');
+            const firstChk = res ? (Number(res.actualQty) || 0) : '';
+            const diffVal = res ? ((Number(res.actualQty) || 0) - row.sysQty) : '';
+            if (res) filledCount++;
+            formAoa.push([
+              seqNo++, loc, row.skuId, displayLot, row.expDate || '',
+              row.skuName, row.packQty, row.sysQty, firstChk,
+              diffVal, res ? (res.judge || '') : '', res ? (res.worker || '') : '', res ? (res.memo || '') : ''
+            ]);
+          });
+          exList.forEach(ex => {
+            const lotPair = resolveProductAndSysLot(ex, sysRowMap);
+            filledCount++;
+            formAoa.push([
+              seqNo++, loc, ex.skuId || '', lotPair.prodLot || ex.lot || '', ex.expDate || '',
+              ex.skuName || '', Number(ex.packQty) || 1, 0, Number(ex.actualQty) || 0,
+              Number(ex.actualQty) || 0, '전산외발견', ex.worker || '', ex.memo || ''
+            ]);
+          });
+        }
+      });
+
+      allRows.sort((a, b) => compareLocZoneTierBay(a['로케이션'], b['로케이션']));
+      diffRows.sort((a, b) => compareLocZoneTierBay(a['로케이션'], b['로케이션']));
 
       const wb = XLSX.utils.book_new();
+
+      const wsForm = XLSX.utils.aoa_to_sheet(formAoa);
+      wsForm['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 8 } }];
+      wsForm['!cols'] = [
+        { wch: 6 }, { wch: 15 }, { wch: 15 }, { wch: 14 }, { wch: 12 },
+        { wch: 44 }, { wch: 9 }, { wch: 13 }, { wch: 11 },
+        { wch: 9 }, { wch: 10 }, { wch: 10 }, { wch: 20 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsForm, '재고실사지');
+
       const diffSheetData = diffRows.length > 0
         ? diffRows
         : [{ '안내': '오차 및 전산외 추가 항목이 없습니다 (전량 일치)' }];
       const wsDiff = XLSX.utils.json_to_sheet(diffSheetData);
-      const wsAll = XLSX.utils.json_to_sheet(allRows);
+      const wsAll = XLSX.utils.json_to_sheet(allRows.length > 0 ? allRows : [{ '안내': '아직 저장된 실사 기록이 없습니다.' }]);
 
       XLSX.utils.book_append_sheet(wb, wsDiff, '재고조정_오차내역');
       XLSX.utils.book_append_sheet(wb, wsAll, '전체_실사결과');
@@ -7046,10 +7228,10 @@ function onFallbackScanSuccess(decodedText) {
       const now = new Date();
       const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}_${String(now.getHours()).padStart(2, '0')}${String(now.getMinutes()).padStart(2, '0')}`;
       const zoneSuffix = selectedZones.size === 1 ? `_${Array.from(selectedZones)[0]}` : '';
-      const filename = `재고조사_결과_${selectedFloor}${zoneSuffix}_${stamp}.xlsx`;
+      const filename = `재고실사지_${selectedFloor}${zoneSuffix}_${stamp}.xlsx`;
 
       XLSX.writeFile(wb, filename);
-      showToast(`📥 엑셀 다운로드 완료! (오차 ${diffRows.length}건 / 전체 ${allRows.length}건)`);
+      showToast(`📥 재고실사지 엑셀 다운로드 완료! (총 ${seqNo - 1}행 · 1차검수 ${filledCount}건 반영)`);
     }
 
     // ================= 30일 이동 · 변동 경위 추적 로직 =================
@@ -7088,8 +7270,8 @@ function onFallbackScanSuccess(decodedText) {
       const qtyColor = qtyPrefix === '+' ? '#15803d' : (qtyPrefix === '-' ? '#b91c1c' : '#0f172a');
 
       const metaParts = [];
-      if (it.lot) metaParts.push(`LOT: ${escapeHtml(it.lot)}`);
-      if (it.palletId) metaParts.push(`PLT: ${escapeHtml(it.palletId)}`);
+      if (isValidLotToken(it.palletId)) metaParts.push(`제품LOT(PLT): <strong>${escapeHtml(it.palletId)}</strong>`);
+      if (isValidLotToken(it.lot)) metaParts.push(`입고LOT: ${escapeHtml(it.lot)}`);
       if (it.worker) metaParts.push(`👤 ${escapeHtml(it.worker)}`);
       const detailHtml = it.detail ? `<div style="margin-top:2px; color:#334155;">💬 ${escapeHtml(it.detail)}</div>` : '';
 
@@ -7456,7 +7638,7 @@ function onFallbackScanSuccess(decodedText) {
               <span class="sku-loc-qty">${r.sysQty.toLocaleString()} EA<span style="font-size:11px; font-weight:700; color:#475569;">${boxTxt}</span></span>
             </div>
             <div class="sku-loc-meta">
-              LOT: <strong>${escapeHtml(r.lot || '-')}</strong> · 유통일: <strong>${escapeHtml(r.expDate || '-')}</strong> · PLT: ${escapeHtml(r.palletId || '-')}
+              제품LOT(PLT): <strong style="color:#0369a1;">${escapeHtml(r.palletId || '-')}</strong> · 유통일: <strong>${escapeHtml(r.expDate || '-')}</strong> · 입고LOT: ${escapeHtml(r.lot || '-')}
             </div>
           </div>
         `;
@@ -7649,10 +7831,11 @@ function onFallbackScanSuccess(decodedText) {
           const actEl = document.getElementById(`auditAct_${idx}`);
           const act = actEl ? (Number(actEl.value) || 0) : row.sysQty;
           const diff = act - row.sysQty;
+          const lotTag = isValidLotToken(row.palletId) ? ` [LOT:${row.palletId}]` : (isValidLotToken(row.lot) ? ` [LOT:${row.lot}]` : '');
           const stTag = row.isHoldStatus ? ` [상태:${row.status}]` : '';
           const expTag = row.isExpiringSoon ? (row.isExpired ? ` [만료:${row.expDate}]` : ` [유통임박 D-${row.daysToExp}]`) : '';
           const diffStr = diff === 0 ? '일치' : formatBoxDiffStr(diff, row.packQty);
-          const line = `[${loc}] [${row.skuId}] ${row.skuName}${stTag}${expTag} | 전산 ${row.sysQty.toLocaleString()} → 실사 ${act.toLocaleString()} (${diffStr})`;
+          const line = `[${loc}] [${row.skuId}] ${row.skuName}${lotTag}${stTag}${expTag} | 전산 ${row.sysQty.toLocaleString()} → 실사 ${act.toLocaleString()} (${diffStr})`;
           allLines.push(line);
           if (diff !== 0 || row.isHoldStatus || row.isExpiringSoon) issueLines.push(line);
         });
@@ -7666,8 +7849,9 @@ function onFallbackScanSuccess(decodedText) {
         if (qty > 0) {
           const pack = it.packQty > 0 ? it.packQty : 1;
           const boxStr = pack > 1 ? ` (${Math.floor(qty / pack)}박스${qty % pack > 0 ? '+' + (qty % pack) : ''})` : '';
+          const lotTag = isValidLotToken(it.palletId) ? ` [LOT:${it.palletId}]` : '';
           const origStr = it.originLoc ? ` / 원위치:${it.originLoc}` : '';
-          lines.push(`[${loc}] +실물발견 [${it.skuId}] ${it.skuName} ${qty.toLocaleString()}EA${boxStr}${origStr}`);
+          lines.push(`[${loc}] +실물발견 [${it.skuId}] ${it.skuName}${lotTag} ${qty.toLocaleString()}EA${boxStr}${origStr}`);
         }
       });
 
@@ -7935,12 +8119,15 @@ function onFallbackScanSuccess(decodedText) {
         const entry = skuMap.get(r.skuId);
         // Merge duplicate rows on the same loc
         let existingRack = entry.racks.find(x => x.loc === r.loc);
+        const realLot = isValidLotToken(r.palletId) ? String(r.palletId).trim() : (isValidLotToken(r.lot) ? String(r.lot).trim() : '-');
         if (!existingRack) {
           existingRack = {
             loc: r.loc,
             zone: r.zone,
             qty: r.sysQty,
             lot: r.lot || '',
+            palletId: r.palletId || '',
+            realLot: realLot,
             expDate: r.expDate || '',
             boxes: pack > 1 ? Math.round((r.sysQty / pack) * 10) / 10 : r.sysQty
           };
@@ -7950,7 +8137,7 @@ function onFallbackScanSuccess(decodedText) {
           existingRack.boxes = pack > 1 ? Math.round((existingRack.qty / pack) * 10) / 10 : existingRack.qty;
         }
 
-        const lotKey = r.lot || '-';
+        const lotKey = realLot;
         if (!entry.lotMap.has(lotKey)) entry.lotMap.set(lotKey, new Set());
         entry.lotMap.get(lotKey).add(r.loc);
       });
@@ -8096,7 +8283,8 @@ function onFallbackScanSuccess(decodedText) {
       ];
       c.racks.forEach(rk => {
         const boxTxt = c.packQty > 1 ? `${rk.boxes}박스 (${rk.qty}EA)` : `${rk.qty}EA`;
-        lines.push(`- ${rk.loc} | ${boxTxt} | LOT:${rk.lot || '-'}`);
+        const lotTxt = formatAuditLotForSheet(rk.palletId, rk.lot) || '-';
+        lines.push(`- ${rk.loc} | ${boxTxt} | 제품LOT:${lotTxt}`);
       });
       copyToClipboard(lines.join('\n'), `📋 [${c.skuId}] 합적 목록 복사 완료!`);
     }
