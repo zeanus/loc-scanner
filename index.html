@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-10-v30-pda-live-inbound -->
+  <!-- Build: 2026-12-10-v31-daily-merged-report -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -2420,6 +2420,18 @@
       <!-- 검수 품목 리스트 -->
       <div id="ibItemsList" style="max-height:38vh; overflow-y:auto; margin-bottom:10px;"></div>
 
+      <!-- 하단 마감 보고 범위 선택 (해당 날짜 전체 통합 vs 현재 전표만) -->
+      <div style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:9px; padding:6px 7px; margin-bottom:6px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+          <span style="font-size:11px; font-weight:800; color:#334155;">📑 보고서·엑셀 범위</span>
+          <span id="ibReportDateHint" style="font-size:11px; font-weight:800; color:#0284c7;"></span>
+        </div>
+        <div class="status-seg" id="ibReportMergeSeg" style="width:100%;">
+          <button type="button" class="seg-btn active" data-rm="DATE" style="flex:1;" onclick="setIbReportDateMerge('DATE')">📅 해당 날짜 전체 합산</button>
+          <button type="button" class="seg-btn" data-rm="SESSION" style="flex:1;" onclick="setIbReportDateMerge('SESSION')">📄 현재 전표만</button>
+        </div>
+      </div>
+
       <!-- 하단 마감 보고 액션 바 -->
       <div class="row-flex" style="gap:5px; margin-bottom:6px;">
         <button type="button" class="btn btn-amber" style="padding:10px 4px; font-size:12px;" onclick="copyInboundKakaoReport(false)">💬 전체 카톡복사</button>
@@ -2687,13 +2699,20 @@
         <button type="button" class="btn-xs" onclick="closeInboundReportModal()">닫기 ✕</button>
       </div>
 
+      <div class="row-flex no-print" style="gap:6px; margin-bottom:6px; flex-wrap:wrap;">
+        <div class="status-seg" id="ibReportMergeModalSeg" style="flex:1;">
+          <button type="button" class="seg-btn active" data-rm="DATE" style="flex:1;" onclick="setIbReportDateMerge('DATE')">📅 해당 날짜 전체 합산</button>
+          <button type="button" class="seg-btn" data-rm="SESSION" style="flex:1;" onclick="setIbReportDateMerge('SESSION')">📄 현재 전표만</button>
+        </div>
+      </div>
       <div class="row-flex no-print" style="gap:6px; margin-bottom:10px; flex-wrap:wrap;">
         <div class="status-seg" id="ibReportScopeSeg" style="flex:1;">
           <button type="button" class="seg-btn active" data-rs="ISSUE" onclick="setIbReportScope('ISSUE')">⚠️ 이상·오류 건만</button>
           <button type="button" class="seg-btn" data-rs="ALL" onclick="setIbReportScope('ALL')">📋 전체 품목</button>
         </div>
-        <button type="button" class="btn-xs" style="background:#2563eb; color:#fff; border-color:#2563eb; padding:7px 11px;" onclick="window.print()">🖨️ PDF 저장 / 인쇄</button>
-        <button type="button" class="btn-xs" style="background:#0d9488; color:#fff; border-color:#0d9488; padding:7px 10px;" onclick="copyInboundKakaoReport(ibReportScope === 'ISSUE')">💬 카톡 복사</button>
+        <button type="button" class="btn-xs" style="background:#16a34a; color:#fff; border-color:#16a34a; padding:7px 10px;" onclick="downloadInboundExcel()">📥 엑셀</button>
+        <button type="button" class="btn-xs" style="background:#2563eb; color:#fff; border-color:#2563eb; padding:7px 10px;" onclick="window.print()">🖨️ PDF</button>
+        <button type="button" class="btn-xs" style="background:#0d9488; color:#fff; border-color:#0d9488; padding:7px 10px;" onclick="copyInboundKakaoReport(ibReportScope === 'ISSUE')">💬 카톡</button>
       </div>
 
       <div id="inboundReportPrintArea"></div>
@@ -10402,6 +10421,7 @@ function onFallbackScanSuccess(decodedText) {
     let ibEditAssignedLocs = [];
     let ibEditingPltIdx = -1;
     let ibReportScope = 'ISSUE';
+    let ibReportDateMerge = 'DATE'; // 'DATE'(해당 날짜 전체 합산) | 'SESSION'(현재 전표만)
     let ibCloudStatus = 'idle'; // 'idle' | 'ok' | 'not_installed' | 'error'
     let ibLastCloudSyncTs = 0;
     let ibAutoSyncTimer = null;
@@ -10869,6 +10889,7 @@ function onFallbackScanSuccess(decodedText) {
       if (memoEl) memoEl.value = s.memo || '';
 
       renderInboundItemsList();
+      updateIbReportMergeUI();
     }
 
     function renderInboundItemsList() {
@@ -12315,69 +12336,157 @@ function onFallbackScanSuccess(decodedText) {
       apiPost({ action: 'clearInboundSession', sessionId: sess.id }).catch(() => {});
     }
 
+    // --- 마감 보고 공통: 현재 전표 vs 해당 날짜 전체 통합 컨텍스트 ---
+    function extractShortSlipTag(sess) {
+      const t = String((sess && sess.title) || '').trim();
+      const m = t.match(/\[([^\]]+)\]/);
+      if (m && m[1]) return m[1].trim();
+      const cleaned = t.replace(/^\d{4}-\d{2}-\d{2}\s*/, '').trim();
+      return cleaned || (sess && sess.id) || '입고';
+    }
+
+    function getInboundReportContext(forceMode) {
+      const activeSess = getActiveInboundSession();
+      const targetDate = activeSess.date || getTodayYmd();
+      const mode = forceMode || ibReportDateMerge || 'DATE';
+      const isDateMerged = (mode === 'DATE');
+
+      let targetSessions = [];
+      if (isDateMerged) {
+        targetSessions = ibSessions.filter(s => s && s.date === targetDate && Array.isArray(s.items) && s.items.length > 0);
+        if (targetSessions.length === 0) targetSessions = [activeSess];
+        targetSessions.sort((a, b) => String(a.title || a.id).localeCompare(String(b.title || b.id)));
+      } else {
+        targetSessions = [activeSess];
+      }
+
+      const entries = [];
+      targetSessions.forEach(s => {
+        const slipLabel = extractShortSlipTag(s);
+        (s.items || []).forEach(it => {
+          entries.push({ sess: s, item: it, slipLabel: slipLabel });
+        });
+      });
+
+      return {
+        date: targetDate,
+        activeSess: activeSess,
+        isDateMerged: isDateMerged,
+        sessions: targetSessions,
+        entries: entries
+      };
+    }
+
+    function updateIbReportMergeUI() {
+      const activeSess = getActiveInboundSession();
+      const targetDate = activeSess.date || getTodayYmd();
+      const sameDaySess = ibSessions.filter(s => s && s.date === targetDate && Array.isArray(s.items) && s.items.length > 0);
+      const daySlipCnt = sameDaySess.length;
+      const dayItemCnt = sameDaySess.reduce((acc, s) => acc + (s.items || []).length, 0);
+      const curItemCnt = (activeSess.items || []).length;
+
+      const hintEl = document.getElementById('ibReportDateHint');
+      if (hintEl) {
+        hintEl.textContent = ibReportDateMerge === 'DATE'
+          ? `${targetDate} 전체 ${daySlipCnt}전표 · ${dayItemCnt}품목`
+          : `현재 전표 · ${curItemCnt}품목`;
+      }
+
+      document.querySelectorAll('#ibReportMergeSeg .seg-btn, #ibReportMergeModalSeg .seg-btn').forEach(b => {
+        const isOn = b.dataset.rm === ibReportDateMerge;
+        b.classList.toggle('active', isOn);
+        if (b.dataset.rm === 'DATE') {
+          b.textContent = `📅 ${targetDate.slice(5)} 전체 (${daySlipCnt}전표)`;
+        } else {
+          b.textContent = `📄 현재 전표만 (${curItemCnt})`;
+        }
+      });
+    }
+
+    function setIbReportDateMerge(mode) {
+      ibReportDateMerge = (mode === 'SESSION') ? 'SESSION' : 'DATE';
+      updateIbReportMergeUI();
+      if (document.getElementById('inboundReportModal').classList.contains('open')) {
+        renderInboundReportPrintArea();
+      }
+    }
+
     // --- 마감 보고 1: 카톡 보고 문구 복사 ---
     function copyInboundKakaoReport(issuesOnly) {
-      const sess = getActiveInboundSession();
+      const ctx = getInboundReportContext();
       const worker = document.getElementById('workerName').value.trim() || '현장작업자';
-      const targetItems = (sess.items || []).filter(it => !issuesOnly || computeInboundItemMetrics(it).isIssue);
-      if (targetItems.length === 0) {
+      const targetEntries = ctx.entries.filter(e => !issuesOnly || computeInboundItemMetrics(e.item).isIssue);
+      if (targetEntries.length === 0) {
         showToast(issuesOnly ? '보고할 입고 이상·오류 건이 없습니다.' : '복사할 입고 검수 내역이 없습니다.');
         return;
       }
 
-      let totPlt = 0, totFull = 0, totPartial = 0, totIssue = 0;
-      (sess.items || []).forEach(it => {
-        const m = computeInboundItemMetrics(it);
+      let totPlt = 0, totFull = 0, totPartial = 0, totIssue = 0, totAsn = 0, totEff = 0;
+      ctx.entries.forEach(e => {
+        const m = computeInboundItemMetrics(e.item);
         totPlt += m.palletCount;
         totFull += m.fullBoxes;
         totPartial += m.partialBoxes;
+        totAsn += m.asnQty;
+        totEff += m.effectiveEa;
         if (m.isIssue) totIssue++;
       });
 
+      const scopeTag = ctx.isDateMerged && ctx.sessions.length > 1
+        ? `일일 통합 ${ctx.sessions.length}전표`
+        : `${ctx.activeSess.inType || '일반입고'}${ctx.activeSess.memo ? ' · ' + ctx.activeSess.memo : ''}`;
       const title = issuesOnly
-        ? `[입고오류 보고] ${sess.date} (${sess.inType || '일반입고'})${sess.memo ? ' · ' + sess.memo : ''}`
-        : `[입고검수 보고] ${sess.date} (${sess.inType || '일반입고'})${sess.memo ? ' · ' + sess.memo : ''}`;
+        ? `[입고오류 보고] ${ctx.date} (${scopeTag})`
+        : `[입고검수 보고] ${ctx.date} (${scopeTag})`;
 
       const lines = [
         title,
-        `요약: 총 ${(sess.items || []).length}품목 / ${totPlt}PLT (완${totFull}+잔${totPartial}박스) · 이상 ${totIssue}건`
+        `요약: 총 ${ctx.entries.length}품목 / 실입고 ${totEff.toLocaleString()}EA${totAsn > 0 ? ' (ASN ' + totAsn.toLocaleString() + 'EA)' : ''}${totPlt > 0 ? ` · ${totPlt}PLT (완${totFull}+잔${totPartial}박스)` : ''} · 이상 ${totIssue}건`
       ];
 
-      targetItems.forEach((it, idx) => {
+      targetEntries.forEach((e, idx) => {
+        const it = e.item;
         const m = computeInboundItemMetrics(it);
         const lotTxt = m.lots.length > 0 ? m.lots.join(',') : '-';
         const expTxt = m.minExp || '-';
-        const boxBreakdown = (m.partialBoxes > 0 || m.partialEa > 0)
-          ? `완 ${m.fullBoxes}박스(${m.fullEa.toLocaleString()}EA) + 잔량 ${m.partialBoxes}박스(${m.partialEa.toLocaleString()}EA) = ${m.totalEa.toLocaleString()}EA`
-          : `완 ${m.fullBoxes}박스 = ${m.totalEa.toLocaleString()}EA`;
+        let qtyLine = '';
+        if (m.hasAppCount) {
+          qtyLine = (m.partialBoxes > 0 || m.partialEa > 0)
+            ? `완 ${m.fullBoxes}박스(${m.fullEa.toLocaleString()}EA) + 잔량 ${m.partialBoxes}박스(${m.partialEa.toLocaleString()}EA) = ${m.totalEa.toLocaleString()}EA (${m.palletCount}PLT, 입수 ${m.pack})`
+            : `완 ${m.fullBoxes}박스 = ${m.totalEa.toLocaleString()}EA (${m.palletCount}PLT, 입수 ${m.pack})`;
+        } else if (m.hasPda) {
+          qtyLine = `PDA 정상 ${m.pdaNormQty.toLocaleString()}EA${m.pdaFaultQty > 0 ? ' · 불량 ' + m.pdaFaultQty.toLocaleString() + 'EA' : ''}${m.pdaRemQty > 0 ? ' · 잔여 ' + m.pdaRemQty.toLocaleString() + 'EA' : ''} (${m.pdaPct}%, 입수 ${m.pack})`;
+        } else {
+          qtyLine = `0 EA (입수 ${m.pack})`;
+        }
         const asnPart = m.asnQty > 0 ? ` / ASN ${m.asnQty.toLocaleString()}EA` : '';
         const issueTags = m.manualIssues.length > 0 ? ` [${m.manualIssues.join(',')}]` : '';
         const dmgPart = m.dmgEa > 0 ? ` · 파손 ${m.dmgEa.toLocaleString()}EA` : '';
+        const slipPrefix = ctx.isDateMerged && ctx.sessions.length > 1 ? `[${e.slipLabel}] ` : '';
 
-        lines.push(`${idx + 1}) [${it.skuId}] ${it.skuName}`);
+        lines.push(`${idx + 1}) ${slipPrefix}[${it.skuId}] ${it.skuName}`);
         lines.push(`   - 판정: ${m.judge}${issueTags}${dmgPart} | LOT: ${lotTxt} | EXP: ${expTxt}`);
-        lines.push(`   - 수량: ${boxBreakdown}${asnPart} (${m.palletCount}PLT, 입수 ${m.pack})`);
+        lines.push(`   - 수량: ${qtyLine}${asnPart}`);
         if (it.assignedLocs && it.assignedLocs.length > 0) {
           lines.push(`   - 적치선점: ${it.assignedLocs.join(', ')}`);
         }
-        if (it.memo || (it.procStatus && it.procStatus !== '검수완료')) {
+        if (it.memo || (it.procStatus && it.procStatus !== '검수완료' && it.procStatus !== '미검수')) {
           lines.push(`   - 비고: ${it.memo || '-'} [${it.procStatus || '검수완료'}]`);
         }
       });
       lines.push(`(검수자: ${worker})`);
 
-      copyToClipboard(lines.join('\n'), `💬 ${issuesOnly ? '입고오류' : '입고검수'} ${targetItems.length}건 카톡 보고 복사 완료!`);
+      copyToClipboard(lines.join('\n'), `💬 ${ctx.isDateMerged ? ctx.date + ' 일일통합 ' : ''}${issuesOnly ? '입고오류' : '입고검수'} ${targetEntries.length}건 복사 완료!`);
     }
 
-    // --- 마감 보고 2: 엑셀 (.xlsx) 3시트 자동 생성 (카톡 공유 OK) ---
-    function downloadInboundExcel() {
+    // --- 마감 보고 2: 엑셀 (.xlsx) 일일통합 / 전표별 4시트 자동 생성 ---
+    function downloadInboundExcel(forceMode) {
       if (typeof XLSX === 'undefined') {
         showToast('엑셀 라이브러리가 준비 중입니다. 잠시 후 다시 눌러주세요.');
         return;
       }
-      const sess = getActiveInboundSession();
-      const items = sess.items || [];
-      if (items.length === 0) {
+      const ctx = getInboundReportContext(forceMode);
+      if (ctx.entries.length === 0) {
         showToast('내보낼 입고 검수 내역이 없습니다.');
         return;
       }
@@ -12386,13 +12495,67 @@ function onFallbackScanSuccess(decodedText) {
       const allSheetRows = [];
       const pltSheetRows = [];
       const errSheetRows = [];
+      const slipSummaryRows = [];
 
-      items.forEach((it, idx) => {
+      let sumAsn = 0, sumPdaNorm = 0, sumPdaFault = 0, sumPdaRem = 0;
+      let sumFullBox = 0, sumFullEa = 0, sumPartBox = 0, sumPartEa = 0;
+      let sumEffEa = 0, sumDiff = 0, sumPlt = 0, sumDmg = 0, sumPhoto = 0;
+
+      ctx.sessions.forEach((s, sIdx) => {
+        const sSlip = extractShortSlipTag(s);
+        let sAsn = 0, sPdaN = 0, sPdaF = 0, sEff = 0, sPlt = 0, sIss = 0;
+        (s.items || []).forEach(it => {
+          const m = computeInboundItemMetrics(it);
+          sAsn += m.asnQty;
+          sPdaN += m.pdaNormQty;
+          sPdaF += m.pdaFaultQty;
+          sEff += m.effectiveEa;
+          sPlt += m.palletCount;
+          if (m.isIssue) sIss++;
+        });
+        slipSummaryRows.push({
+          'NO': sIdx + 1,
+          '입고일자': s.date,
+          '전표/세션명': sSlip,
+          '입고구분': s.inType || '일반입고',
+          '품목수': (s.items || []).length,
+          'ASN합계(EA)': sAsn,
+          'PDA정상(EA)': sPdaN,
+          'PDA불량(EA)': sPdaF,
+          '실입고합계(EA)': sEff,
+          '과부족(EA)': sAsn > 0 ? (sEff - sAsn) : 0,
+          '파렛트수(PLT)': sPlt,
+          '이상건수': sIss,
+          '전표메모': s.memo || ''
+        });
+      });
+
+      ctx.entries.forEach((e, idx) => {
+        const s = e.sess;
+        const it = e.item;
         const m = computeInboundItemMetrics(it);
+        const diffVal = m.asnQty > 0 ? m.diffQty : 0;
+        const photoCnt = (it.photos || []).length;
+
+        sumAsn += m.asnQty;
+        sumPdaNorm += m.pdaNormQty;
+        sumPdaFault += m.pdaFaultQty;
+        sumPdaRem += m.pdaRemQty;
+        sumFullBox += m.fullBoxes;
+        sumFullEa += m.fullEa;
+        sumPartBox += m.partialBoxes;
+        sumPartEa += m.partialEa;
+        sumEffEa += m.effectiveEa;
+        sumDiff += diffVal;
+        sumPlt += m.palletCount;
+        sumDmg += m.dmgEa;
+        sumPhoto += photoCnt;
+
         const rowObj = {
           'NO': idx + 1,
-          '입고일자': sess.date,
-          '입고구분': it.inType || sess.inType || '일반입고',
+          '입고일자': s.date,
+          '전표/세션명': e.slipLabel,
+          '입고구분': it.inType || s.inType || '일반입고',
           'SKU ID': it.skuId,
           'SKU명': it.skuName,
           '제조LOT(파렛트ID)': m.lots.join(', '),
@@ -12407,29 +12570,30 @@ function onFallbackScanSuccess(decodedText) {
           '완박스수량(EA)': m.fullEa,
           '잔량박스(수)': m.partialBoxes,
           '잔량수량(EA)': m.partialEa,
-          '실입고합계(EA)': m.totalEa,
-          '환산박스표기': m.boxSummaryText,
-          '과부족(EA)': m.asnQty > 0 ? m.diffQty : 0,
+          '실입고합계(EA)': m.effectiveEa,
+          '환산박스표기': m.hasAppCount ? m.boxSummaryText : (m.hasPda ? `PDA ${m.pdaPct}%` : '-'),
+          '과부족(EA)': diffVal,
           '파렛트수(PLT)': m.palletCount,
           '검수판정': m.judge,
           '이상유형': m.manualIssues.join(', '),
           '파손수량(EA)': m.dmgEa,
           '처리상태': it.procStatus || '검수완료',
           '배정로케이션': (it.assignedLocs || []).join(', '),
-          '첨부사진(장)': (it.photos || []).length,
+          '첨부사진(장)': photoCnt,
           '비고 및 상세내역': it.memo || '',
-          '검수자': worker
+          '검수자': it.worker || worker
         };
         allSheetRows.push(rowObj);
-        if (m.isIssue) errSheetRows.push(rowObj);
+        if (m.isIssue) errSheetRows.push(Object.assign({}, rowObj, { 'NO': errSheetRows.length + 1 }));
 
         (it.pallets || []).forEach((p, pIdx) => {
           const fb = Number(p.fullBoxes) || 0;
           const pb = Number(p.partialBoxes) || 0;
           const pe = Number(p.partialEa) || 0;
           pltSheetRows.push({
-            '입고일자': sess.date,
-            '입고구분': it.inType || sess.inType || '일반입고',
+            '입고일자': s.date,
+            '전표/세션명': e.slipLabel,
+            '입고구분': it.inType || s.inType || '일반입고',
             'SKU ID': it.skuId,
             'SKU명': it.skuName,
             '파렛트순번': `${pIdx + 1} PLT`,
@@ -12441,21 +12605,64 @@ function onFallbackScanSuccess(decodedText) {
             '파렛트합계(EA)': (fb * m.pack) + pe,
             '제조LOT(파렛트ID)': p.prodLot || '',
             '유통기한': p.expDate || '',
-            '잔량/파렛트메모': p.partialNote || ''
+            '잔량/파렛트메모': p.partialNote || '',
+            '작업자': p.worker || it.worker || worker
           });
         });
+      });
+
+      // 하단 합계 행 추가
+      allSheetRows.push({
+        'NO': '합계',
+        '입고일자': ctx.date,
+        '전표/세션명': `총 ${ctx.sessions.length}전표`,
+        '입고구분': '',
+        'SKU ID': `총 ${ctx.entries.length}품목`,
+        'SKU명': '',
+        '제조LOT(파렛트ID)': '',
+        '유통기한': '',
+        '박스입수': '',
+        'ASN등록수량(EA)': sumAsn,
+        'PDA정상(EA)': sumPdaNorm,
+        'PDA불량(EA)': sumPdaFault,
+        'PDA잔여(EA)': sumPdaRem,
+        'WMS상태': '',
+        '완박스(수)': sumFullBox,
+        '완박스수량(EA)': sumFullEa,
+        '잔량박스(수)': sumPartBox,
+        '잔량수량(EA)': sumPartEa,
+        '실입고합계(EA)': sumEffEa,
+        '환산박스표기': sumFullBox > 0 || sumPartBox > 0 ? `완${sumFullBox}+잔${sumPartBox}` : '',
+        '과부족(EA)': sumDiff,
+        '파렛트수(PLT)': sumPlt,
+        '검수판정': `이상 ${errSheetRows.length}건`,
+        '이상유형': '',
+        '파손수량(EA)': sumDmg,
+        '처리상태': '',
+        '배정로케이션': '',
+        '첨부사진(장)': sumPhoto,
+        '비고 및 상세내역': '',
+        '검수자': worker
       });
 
       const wb = XLSX.utils.book_new();
       const wsAll = XLSX.utils.json_to_sheet(allSheetRows);
       wsAll['!cols'] = [
-        { wch: 5 }, { wch: 11 }, { wch: 10 }, { wch: 15 }, { wch: 36 },
-        { wch: 14 }, { wch: 12 }, { wch: 9 }, { wch: 13 }, { wch: 10 },
-        { wch: 12 }, { wch: 10 }, { wch: 11 }, { wch: 13 }, { wch: 16 },
-        { wch: 11 }, { wch: 10 }, { wch: 14 }, { wch: 16 }, { wch: 11 },
-        { wch: 13 }, { wch: 22 }, { wch: 10 }, { wch: 24 }, { wch: 10 }
+        { wch: 6 }, { wch: 11 }, { wch: 16 }, { wch: 10 }, { wch: 15 }, { wch: 36 },
+        { wch: 14 }, { wch: 12 }, { wch: 9 }, { wch: 13 }, { wch: 12 }, { wch: 11 },
+        { wch: 11 }, { wch: 10 }, { wch: 10 }, { wch: 12 }, { wch: 10 }, { wch: 11 },
+        { wch: 13 }, { wch: 16 }, { wch: 11 }, { wch: 11 }, { wch: 15 }, { wch: 16 },
+        { wch: 11 }, { wch: 13 }, { wch: 22 }, { wch: 10 }, { wch: 24 }, { wch: 10 }
       ];
       XLSX.utils.book_append_sheet(wb, wsAll, '입고검수_전체');
+
+      const wsSlip = XLSX.utils.json_to_sheet(slipSummaryRows);
+      wsSlip['!cols'] = [
+        { wch: 5 }, { wch: 11 }, { wch: 18 }, { wch: 10 }, { wch: 8 },
+        { wch: 13 }, { wch: 12 }, { wch: 11 }, { wch: 13 }, { wch: 11 },
+        { wch: 11 }, { wch: 9 }, { wch: 32 }
+      ];
+      XLSX.utils.book_append_sheet(wb, wsSlip, '전표별_요약');
 
       const wsErr = XLSX.utils.json_to_sheet(errSheetRows.length > 0 ? errSheetRows : [{ '안내': '입고 이상·오류 내역이 없습니다 (전량 정상)' }]);
       XLSX.utils.book_append_sheet(wb, wsErr, '입고오류_내역');
@@ -12463,17 +12670,24 @@ function onFallbackScanSuccess(decodedText) {
       const wsPlt = XLSX.utils.json_to_sheet(pltSheetRows.length > 0 ? pltSheetRows : [{ '안내': '파렛트 상세 내역 없음' }]);
       XLSX.utils.book_append_sheet(wb, wsPlt, '파렛트별_상세');
 
-      const stamp = sess.date.replace(/-/g, '') + '_' + String(new Date().getHours()).padStart(2, '0') + String(new Date().getMinutes()).padStart(2, '0');
-      XLSX.writeFile(wb, `입고검수_보고서_${stamp}.xlsx`);
-      showToast(`📥 입고검수 엑셀(.xlsx) 다운로드 완료! (전체 ${allSheetRows.length}건 · 오류 ${errSheetRows.length}건)`);
+      const now = new Date();
+      const hhmm = String(now.getHours()).padStart(2, '0') + String(now.getMinutes()).padStart(2, '0');
+      const ymdClean = ctx.date.replace(/-/g, '');
+      const safeSlip = extractShortSlipTag(ctx.activeSess).replace(/[^A-Za-z0-9가-힣_-]/g, '_');
+      const fname = ctx.isDateMerged
+        ? `입고검수_일일통합_${ymdClean}_${hhmm}.xlsx`
+        : `입고검수_${ymdClean}_${safeSlip}_${hhmm}.xlsx`;
+
+      XLSX.writeFile(wb, fname);
+      showToast(`📥 ${ctx.isDateMerged ? ctx.date + ' 일일통합 (' + ctx.sessions.length + '전표)' : safeSlip} 엑셀 다운로드 완료! (${ctx.entries.length}품목 · 오류 ${errSheetRows.length}건)`);
     }
 
     // --- 마감 보고 3: 현장 사진 포함 인쇄/PDF 보고서 ---
     function openInboundReportModal() {
-      ibReportScope = 'ISSUE';
-      const sess = getActiveInboundSession();
-      const hasIssue = (sess.items || []).some(it => computeInboundItemMetrics(it).isIssue);
-      if (!hasIssue) ibReportScope = 'ALL';
+      updateIbReportMergeUI();
+      const ctx = getInboundReportContext();
+      const hasIssue = ctx.entries.some(e => computeInboundItemMetrics(e.item).isIssue);
+      ibReportScope = hasIssue ? 'ISSUE' : 'ALL';
       setIbReportScope(ibReportScope);
       document.getElementById('inboundReportModal').classList.add('open');
     }
@@ -12493,39 +12707,56 @@ function onFallbackScanSuccess(decodedText) {
     function renderInboundReportPrintArea() {
       const area = document.getElementById('inboundReportPrintArea');
       if (!area) return;
-      const sess = getActiveInboundSession();
+      const ctx = getInboundReportContext();
       const worker = document.getElementById('workerName').value.trim() || '현장작업자';
-      const list = (sess.items || []).filter(it => ibReportScope === 'ALL' || computeInboundItemMetrics(it).isIssue);
+      const list = ctx.entries.filter(e => ibReportScope === 'ALL' || computeInboundItemMetrics(e.item).isIssue);
 
       if (list.length === 0) {
         area.innerHTML = '<div class="card" style="text-align:center; padding:24px; color:#64748b;">표시할 입고 내역이 없습니다. 위에서 [📋 전체 품목]을 눌러 확인해 주세요.</div>';
         return;
       }
 
-      const rowsHtml = list.map((it, idx) => {
+      let totAsn = 0, totFull = 0, totPart = 0, totEff = 0;
+      const showSlipTag = ctx.isDateMerged && ctx.sessions.length > 1;
+
+      const rowsHtml = list.map((e, idx) => {
+        const it = e.item;
+        const s = e.sess;
         const m = computeInboundItemMetrics(it);
+        totAsn += m.asnQty;
+        totFull += m.fullBoxes;
+        totPart += m.partialBoxes;
+        totEff += m.effectiveEa;
+
         const partialStr = (m.partialBoxes > 0 || m.partialEa > 0) ? `잔${m.partialBoxes}(${m.partialEa}EA)` : '-';
+        const boxCell = m.hasAppCount
+          ? `완${m.fullBoxes}<br>${partialStr}`
+          : (m.hasPda ? `<span style="color:#0369a1; font-weight:800;">PDA<br>${m.pdaPct}%</span>` : '-');
+        const slipSub = showSlipTag ? `<br><span style="font-size:9.5px; color:#0369a1; font-weight:800;">${escapeHtml(e.slipLabel)}</span>` : '';
+
         return `
           <tr>
             <td>${idx + 1}</td>
-            <td>${escapeHtml(it.inType || sess.inType || '일반입고')}</td>
+            <td>${escapeHtml(it.inType || s.inType || '일반입고')}${slipSub}</td>
             <td class="left"><b>${escapeHtml(it.skuId)}</b><br><span style="color:#475569;">${escapeHtml(it.skuName || '')}</span></td>
             <td>${escapeHtml(m.lots.join(', ') || '-')}<br><span style="color:#64748b;">${escapeHtml(m.minExp || '')}</span></td>
             <td>${m.asnQty > 0 ? m.asnQty.toLocaleString() : '-'}</td>
-            <td>완${m.fullBoxes}<br>${partialStr}</td>
-            <td><b>${m.totalEa.toLocaleString()}</b></td>
+            <td>${boxCell}</td>
+            <td><b>${m.effectiveEa.toLocaleString()}</b></td>
             <td style="color:${m.isIssue ? '#dc2626' : '#16a34a'}; font-weight:800;">${escapeHtml(m.judge)}</td>
             <td class="left">${escapeHtml(it.memo || '')}${m.dmgEa > 0 ? ` (파손 ${m.dmgEa}EA)` : ''} [${escapeHtml(it.procStatus || '검수완료')}]</td>
           </tr>
         `;
       }).join('');
 
-      const photoBlocksHtml = list.filter(it => it.photos && it.photos.length > 0).map((it, idx) => {
+      const photoBlocksHtml = list.filter(e => e.item.photos && e.item.photos.length > 0).map(e => {
+        const it = e.item;
         const m = computeInboundItemMetrics(it);
+        const slipPre = showSlipTag ? `[${escapeHtml(e.slipLabel)}] ` : '';
         return `
           <div class="ib-report-photo-block">
             <div style="font-size:12.5px; font-weight:900; color:#0f172a; margin-bottom:4px;">
-              📸 [${escapeHtml(it.skuId)}] ${escapeHtml(it.skuName)} — <span style="color:${m.isIssue ? '#dc2626' : '#0284c7'};">${escapeHtml(m.judge)}</span> (${m.boxSummaryText} / ${m.totalEa.toLocaleString()}EA)
+              📸 ${slipPre}[${escapeHtml(it.skuId)}] ${escapeHtml(it.skuName)} — <span style="color:${m.isIssue ? '#dc2626' : '#0284c7'};">${escapeHtml(m.judge)}</span> (${m.hasAppCount ? m.boxSummaryText + ' / ' : ''}${m.effectiveEa.toLocaleString()}EA)
             </div>
             ${it.memo ? `<div style="font-size:11.5px; color:#334155; margin-bottom:4px;">💬 ${escapeHtml(it.memo)}</div>` : ''}
             <div class="ib-report-photo-grid">
@@ -12540,21 +12771,34 @@ function onFallbackScanSuccess(decodedText) {
         `;
       }).join('');
 
+      const subInfo = ctx.isDateMerged
+        ? `일자: ${escapeHtml(ctx.date)} · <b>일일 전체 통합 (${ctx.sessions.length}개 전표)</b>`
+        : `일자: ${escapeHtml(ctx.activeSess.date)} · 전표: ${escapeHtml(extractShortSlipTag(ctx.activeSess))} · 구분: ${escapeHtml(ctx.activeSess.inType || '일반입고')}${ctx.activeSess.memo ? ' · ' + escapeHtml(ctx.activeSess.memo) : ''}`;
+
       area.innerHTML = `
         <div style="border-bottom:2px solid #0f172a; padding-bottom:6px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:flex-end; flex-wrap:wrap; gap:6px;">
           <div>
             <div style="font-size:16px; font-weight:900; color:#0f172a;">일일 입고검수 및 현장사진 보고서</div>
-            <div style="font-size:11.5px; color:#475569; margin-top:2px;">일자: ${escapeHtml(sess.date)} · 구분: ${escapeHtml(sess.inType || '일반입고')}${sess.memo ? ' · ' + escapeHtml(sess.memo) : ''}</div>
+            <div style="font-size:11.5px; color:#475569; margin-top:2px;">${subInfo}</div>
           </div>
           <div style="font-size:11.5px; font-weight:800; color:#334155;">검수자: ${escapeHtml(worker)} · 대상 ${list.length}품목</div>
         </div>
         <table class="ib-report-table">
           <thead>
             <tr>
-              <th>NO</th><th>구분</th><th>품목</th><th>LOT/유통</th><th>ASN</th><th>완/잔량</th><th>실입고</th><th>판정</th><th>비고/상태</th>
+              <th>NO</th><th>구분${showSlipTag ? '/전표' : ''}</th><th>품목</th><th>LOT/유통</th><th>ASN</th><th>완/잔량</th><th>실입고</th><th>판정</th><th>비고/상태</th>
             </tr>
           </thead>
           <tbody>${rowsHtml}</tbody>
+          <tfoot>
+            <tr style="background:#f1f5f9; font-weight:900;">
+              <td colspan="4">합 계 (${list.length}품목)</td>
+              <td>${totAsn.toLocaleString()}</td>
+              <td>${totFull > 0 || totPart > 0 ? `완${totFull}/잔${totPart}` : '-'}</td>
+              <td style="color:#0369a1;">${totEff.toLocaleString()}</td>
+              <td colspan="2"></td>
+            </tr>
+          </tfoot>
         </table>
         ${photoBlocksHtml || '<div style="font-size:11.5px; color:#64748b; text-align:center; padding:8px;">첨부된 현장 사진이 없습니다.</div>'}
       `;
