@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-10-v33.1-map-scroll-lock -->
+  <!-- Build: 2026-12-10-v33.2-all-in-one -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -9095,7 +9095,7 @@ function onFallbackScanSuccess(decodedText) {
             auditSysRows.forEach(r => { if (r.skuId === s && r.sysQty > 0) locSet.add(r.loc); });
             const cntLabel = locSet.size > 0 ? ` (${locSet.size}칸)` : '';
             return `<button type="button" class="hist-pivot-btn" style="border-color:#0284c7; color:#0369a1; background:#f0f9ff;" onclick="openSkuLocationsModal('${safeS}')">📍 ${escapeHtml(s)} 전체 위치${cntLabel}</button>` +
-                   `<button type="button" class="hist-pivot-btn" style="border-color:#0d9488; color:#0f766e;" onclick="openHistoryModal('${safeS}')">🔎 ${escapeHtml(s)} 30일 경로</button>`;
+                   `<button type="button" class="hist-pivot-btn" style="border-color:#0d9488; color:#0f766e;" onclick="openHistoryModal('${safeS}')">🔎 ${escapeHtml(s)} 전체 경로</button>`;
           }).join('') + `</div>`;
         } else {
           pivWrap.style.display = 'none';
@@ -9115,22 +9115,26 @@ function onFallbackScanSuccess(decodedText) {
       if (!inlineHistOpen) return;
 
       if (inlineHistLoadedLoc === currentAuditLoc) return;
-      body.innerHTML = '<div style="text-align:center; padding:12px; font-size:12px; color:#64748b;">⏳ 최근 30일 경위 불러오는 중...</div>';
+      body.innerHTML = '<div style="text-align:center; padding:12px; font-size:12px; color:#64748b;">⏳ 장기 누적 이력 불러오는 중...</div>';
 
       try {
-        const res = await fetch(`${GAS_API_URL}?action=history&loc=${encodeURIComponent(currentAuditLoc)}&limit=80&t=${Date.now()}`);
+        const res = await fetch(`${GAS_API_URL}?action=history&loc=${encodeURIComponent(currentAuditLoc)}&limit=100&t=${Date.now()}`);
         const json = await res.json();
         if (!json || !json.success) throw new Error((json && json.message) || '조회 실패');
 
         inlineHistLoadedLoc = currentAuditLoc;
         const items = json.items || [];
         const s = json.summary || {};
+        const ar = json.archiveRange || {};
+        const spanTxt = (ar.oldestDate && ar.newestDate)
+          ? `보유 ${ar.spanDays || 0}일치 (${ar.oldestDate}~${ar.newestDate})`
+          : '누적 이력';
         if (items.length === 0) {
-          body.innerHTML = '<div style="text-align:center; padding:10px; font-size:12px; color:#64748b;">최근 30일간 이 로케이션의 이동·속성변경 기록이 없습니다.</div>';
+          body.innerHTML = `<div style="text-align:center; padding:10px; font-size:12px; color:#64748b;">${escapeHtml(spanTxt)} 동안 이 로케이션의 이동·속성변경 기록이 없습니다.</div>`;
           return;
         }
         const sumLine = `<div style="font-size:11px; font-weight:800; color:#0f172a; margin-bottom:7px; padding:5px 8px; background:#e2e8f0; border-radius:6px;">` +
-          `최근 30일 요약: 유입 <span style="color:#15803d;">+${(s.inQty || 0).toLocaleString()}</span> · 유출 <span style="color:#b91c1c;">-${(s.outQty || 0).toLocaleString()}</span> (총 ${s.totalMatched || items.length}건)` +
+          `${escapeHtml(spanTxt)} 요약: 유입 <span style="color:#15803d;">+${(s.inQty || 0).toLocaleString()}</span> · 유출 <span style="color:#b91c1c;">-${(s.outQty || 0).toLocaleString()}</span> (총 ${s.totalMatched || items.length}건)` +
           `</div>`;
         body.innerHTML = sumLine + items.map(it => renderHistoryCardHtml(it, currentAuditLoc)).join('');
       } catch (err) {
