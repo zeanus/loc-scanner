@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-10-v31-daily-merged-report -->
+  <!-- Build: 2026-12-10-v32-pro-suite -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1747,6 +1747,79 @@
       padding: 5px 8px; margin-top: 5px; font-size: 11.5px;
     }
 
+    /* ================= v32: 팀 인수인계 보드 · 미처리 오류 추적함 · 사진 번호 마킹 & 2분할 비교 ================= */
+    .team-board-card {
+      background: #fffbeb; border: 1.5px solid #fcd34d; border-radius: 11px;
+      padding: 8px 10px; margin-bottom: 10px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .team-board-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+    }
+    .team-board-title {
+      font-size: 12px; font-weight: 900; color: #92400e;
+      display: flex; align-items: center; gap: 5px; cursor: pointer;
+    }
+    .team-board-list { margin-top: 6px; display: flex; flex-direction: column; gap: 5px; }
+    .team-note-row {
+      display: flex; align-items: flex-start; justify-content: space-between; gap: 6px;
+      background: #fff; border: 1px solid #fde68a; border-left: 4px solid #f59e0b;
+      border-radius: 8px; padding: 6px 8px; font-size: 12px;
+    }
+    .team-note-row.urgent { border-left-color: #dc2626; background: #fef2f2; border-color: #fecaca; }
+    .team-note-row.inbound { border-left-color: #059669; background: #ecfdf5; border-color: #a7f3d0; }
+    .team-note-row.done { opacity: 0.55; text-decoration: line-through; background: #f8fafc; border-left-color: #94a3b8; }
+    .team-note-tag {
+      display: inline-block; padding: 1px 5px; border-radius: 4px;
+      font-size: 10px; font-weight: 900; margin-right: 4px; vertical-align: middle;
+      background: #fef3c7; color: #92400e;
+    }
+    .team-note-tag.urgent { background: #fee2e2; color: #b91c1c; }
+    .team-note-tag.inbound { background: #d1fae5; color: #065f46; }
+    .team-note-tag.outbound { background: #dbeafe; color: #1d4ed8; }
+    .team-note-meta { font-size: 10px; color: #64748b; margin-top: 2px; }
+
+    .ib-unresolved-btn {
+      background: #fee2e2 !important; color: #b91c1c !important;
+      border-color: #f87171 !important; font-weight: 900 !important;
+    }
+    .ib-unresolved-card {
+      background: #fff; border: 1px solid #fca5a5; border-left: 5px solid #dc2626;
+      border-radius: 10px; padding: 10px; margin-bottom: 8px;
+    }
+    .ib-photo-tools-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      flex-wrap: wrap; margin-bottom: 6px; padding: 5px 7px;
+      background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 7px;
+      font-size: 11px; font-weight: 800; color: #334155;
+    }
+    .ib-photo-card-acts {
+      display: flex; gap: 3px; padding: 4px 5px 0 5px;
+    }
+    .ib-photo-card-acts button {
+      flex: 1; padding: 4px 4px; font-size: 10.5px; font-weight: 800;
+      border: 1px solid #cbd5e1; border-radius: 5px; background: #fff; color: #1e293b; cursor: pointer;
+    }
+    .ib-photo-card-acts button.mark-btn {
+      border-color: #f87171; color: #b91c1c; background: #fef2f2;
+    }
+    .annot-canvas-wrap {
+      width: 100%; background: #0f172a; border-radius: 10px; overflow: hidden;
+      display: flex; justify-content: center; align-items: center; margin-bottom: 8px;
+      border: 2px solid #334155; touch-action: manipulation;
+    }
+    #photoAnnotCanvas {
+      max-width: 100%; max-height: 54vh; display: block; cursor: crosshair;
+    }
+    .compare-pick-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 10px;
+    }
+    .compare-pick-box {
+      border: 1.5px solid #cbd5e1; border-radius: 9px; padding: 7px; background: #f8fafc;
+    }
+    .compare-pick-box img {
+      width: 100%; height: 100px; object-fit: cover; border-radius: 6px; margin-top: 5px; background: #0f172a;
+    }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -1899,6 +1972,39 @@
         <button type="button" class="sum-tool-btn t-report" onclick="copyAuditProgressReport()">
           📊 실사 요약
         </button>
+      </div>
+    </div>
+
+    <!-- 📌 현장 팀 공유 인수인계 보드 (구글 시트 [팀공지] 실시간 연동) -->
+    <div id="teamBoardCard" class="team-board-card">
+      <div class="team-board-head">
+        <div class="team-board-title" onclick="toggleTeamBoardCollapse()">
+          <span>📌 팀 인수인계 보드</span>
+          <span id="teamBoardCountBadge" class="badge badge-res" style="margin-left:0;">0건</span>
+        </div>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <button type="button" class="btn-xs" style="border-color:#d97706; color:#92400e; background:#fff;" onclick="toggleTeamNoteInputBox()">+ 공지 추가</button>
+          <button type="button" id="btnTeamBoardToggle" class="btn-xs" onclick="toggleTeamBoardCollapse()">접기 ▲</button>
+        </div>
+      </div>
+
+      <div id="teamNoteAddBox" style="display:none; margin-top:7px; padding-top:7px; border-top:1px dashed #fcd34d;">
+        <div class="row-flex" style="gap:5px; margin-bottom:5px;">
+          <select id="teamNoteTag" style="width:82px; padding:7px 4px; border:1px solid #cbd5e1; border-radius:7px; font-size:12px; font-weight:800;">
+            <option value="긴급">🚨 긴급</option>
+            <option value="입고">📥 입고</option>
+            <option value="출고">📤 출고</option>
+            <option value="일반" selected>📌 일반</option>
+          </select>
+          <input type="text" id="teamNoteInput" placeholder="예: 오후 4시 5톤 추가입고 / G12 통로 작업중" style="padding:7px 9px; font-size:12.5px;" onkeydown="if(event.key==='Enter') submitTeamNote()">
+          <button type="button" class="btn-xs" style="background:#d97706; color:#fff; border-color:#d97706; padding:7px 10px;" onclick="submitTeamNote()">등록</button>
+        </div>
+      </div>
+
+      <div id="teamBoardBody">
+        <div id="teamBoardList" class="team-board-list">
+          <div style="font-size:11.5px; color:#92400e; padding:3px 2px;">등록된 팀 인수인계 메모가 없습니다. [+ 공지 추가]로 현장 공유사항을 고정하세요.</div>
+        </div>
       </div>
     </div>
 
@@ -2328,11 +2434,12 @@
   <div id="inboundModal" class="modal-backdrop">
     <div class="modal-sheet" style="max-height:94vh; padding:13px;">
       <div class="modal-header">
-        <span class="modal-badge" style="background:#d1fae5; color:#065f46;">📥 입고검수 · 실시간 시트연동</span>
-        <div style="display:flex; gap:5px; align-items:center;">
-          <button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1;" onclick="syncInboundFromCloud(false)">🔄 동기화</button>
-          <button type="button" class="btn-xs" style="border-color:#059669; color:#065f46;" onclick="createNewInboundSessionPrompt()">+ 새 입고</button>
-          <button type="button" class="btn-xs" onclick="closeInboundModal()">닫기 ✕</button>
+        <span class="modal-badge" style="background:#d1fae5; color:#065f46;">📥 입고검수 · 실시간</span>
+        <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+          <button type="button" id="btnIbUnresolvedOpen" class="btn-xs ib-unresolved-btn" onclick="openUnresolvedIssuesModal()">🚨 미처리 (0)</button>
+          <button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1;" onclick="syncInboundFromCloud(false)">🔄</button>
+          <button type="button" class="btn-xs" style="border-color:#059669; color:#065f46;" onclick="createNewInboundSessionPrompt()">+ 새입고</button>
+          <button type="button" class="btn-xs" onclick="closeInboundModal()">✕</button>
         </div>
       </div>
 
@@ -2341,8 +2448,15 @@
         <span id="ibCloudSyncText">☁️ 구글 시트 [입고검수] 연결 확인 중...</span>
       </div>
 
-      <!-- 세션 선택 · 입고 구분 · ASN 엑셀 업로드 -->
+      <!-- 세션 선택 · 완료전표 숨김 토글 · ASN 엑셀 업로드 -->
       <div class="ib-session-bar">
+        <div style="display:flex; justify-content:space-between; align-items:center; width:100%; gap:5px; margin-bottom:4px;">
+          <div class="status-seg" id="ibSessionVisSeg" style="flex:1;">
+            <button type="button" class="seg-btn active" data-sv="ACTIVE" style="flex:1; font-size:11px; padding:4px 4px;" onclick="setIbSessionVisibility('ACTIVE')">🟢 진행중 전표만</button>
+            <button type="button" class="seg-btn" data-sv="ALL" style="flex:1; font-size:11px; padding:4px 4px;" onclick="setIbSessionVisibility('ALL')">📋 입고확정 포함</button>
+          </div>
+          <button type="button" class="btn-xs" style="border-color:#1e40af; color:#1e3a8a; background:#eff6ff; padding:4px 7px; font-size:11px;" onclick="runManualInboundBackup()">💾 마감백업</button>
+        </div>
         <select id="ibSessionSelect" onchange="switchInboundSession(this.value)"></select>
         <label class="btn-xs" style="background:#0d9488; color:#fff; border-color:#0d9488; cursor:pointer; padding:6px 9px;">
           📤 ASN 엑셀
@@ -2661,11 +2775,11 @@
         <input type="text" id="ibEditMemo" placeholder="상세 특이사항 메모 (선택)" style="padding:8px 10px; font-size:12.5px;">
       </div>
 
-      <!-- 📸 현장 사진 첨부 -->
+      <!-- 📸 현장 사진 첨부 (자동 워터마크 · 원터치 번호 마킹 · 2분할 비교) -->
       <div class="ib-section-box">
         <div class="card-title" style="margin-bottom:6px;">
-          <span>📸 현장 사진 첨부 (<span id="ibPhotoCount">0</span>/4장)</span>
-          <div style="display:flex; gap:5px;">
+          <span>📸 현장 사진 (<span id="ibPhotoCount">0</span>/4장)</span>
+          <div style="display:flex; gap:4px;">
             <label class="btn-xs" style="background:#2563eb; color:#fff; border-color:#2563eb; cursor:pointer;">
               📷 촬영
               <input type="file" id="ibPhotoCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleIbPhotoSelect(event)">
@@ -2675,6 +2789,13 @@
               <input type="file" id="ibPhotoGalInput" accept="image/*" multiple style="display:none;" onchange="handleIbPhotoSelect(event)">
             </label>
           </div>
+        </div>
+        <div class="ib-photo-tools-row">
+          <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+            <input type="checkbox" id="chkIbPhotoWatermark" checked onchange="saveIbWatermarkPref(this.checked)">
+            <span>🏷️ 일자·SKU·LOT 자동 워터마크</span>
+          </label>
+          <button type="button" id="btnIbComparePhoto" class="btn-xs" style="border-color:#7c3aed; color:#6d28d9; background:#f5f3ff;" onclick="openPhotoCompareModal()">🖼️ 2분할 비교</button>
         </div>
         <div id="ibPhotoGrid" class="ib-photo-grid"></div>
       </div>
@@ -2716,6 +2837,72 @@
       </div>
 
       <div id="inboundReportPrintArea"></div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 9: 미처리 입고오류 추적함 (전 날짜 통합 팔로업) ================= -->
+  <div id="inboundUnresolvedModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:92vh; padding:13px;">
+      <div class="modal-header">
+        <span class="modal-badge" style="background:#fee2e2; color:#b91c1c;">🚨 미처리 입고오류 추적함</span>
+        <button type="button" class="btn-xs" onclick="closeUnresolvedIssuesModal()">닫기 ✕</button>
+      </div>
+      <div style="font-size:11.5px; color:#475569; margin-bottom:8px; line-height:1.4;">
+        날짜가 지나도 <b>[처리완료]</b>가 아닌 이상·오류 건을 모두 모아 표시합니다. 처리 후 <b>[✅ 처리완료]</b>를 누르면 구글 시트에 즉시 마감됩니다.
+      </div>
+      <div id="ibUnresolvedList" style="max-height:66vh; overflow-y:auto;"></div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 10: 현장 사진 원터치 번호 마킹 (① ② ③ ④) ================= -->
+  <div id="photoAnnotateModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:94vh; max-width:580px; padding:13px;">
+      <div class="modal-header">
+        <span class="modal-badge" style="background:#fee2e2; color:#b91c1c;">🔢 현장 사진 번호 마킹</span>
+        <button type="button" class="btn-xs" onclick="closePhotoAnnotateModal()">닫기 ✕</button>
+      </div>
+      <div style="font-size:11.5px; color:#475569; margin-bottom:7px;">
+        사진 위 파손·이상 부위를 터치할 때마다 <b>① ② ③ ④</b> 빨간 번호가 찍힙니다.
+      </div>
+      <div class="annot-canvas-wrap">
+        <canvas id="photoAnnotCanvas" onclick="onPhotoAnnotCanvasClick(event)"></canvas>
+      </div>
+      <div class="row-flex" style="gap:5px; margin-bottom:7px;">
+        <button type="button" class="btn btn-outline" style="padding:9px 4px; font-size:12px;" onclick="undoPhotoAnnotMarker()">↩ 되돌리기</button>
+        <button type="button" class="btn btn-outline" style="padding:9px 4px; font-size:12px; color:#dc2626;" onclick="clearPhotoAnnotMarkers()">🗑️ 번호 초기화</button>
+        <button type="button" class="btn btn-green" style="flex:1.2; padding:9px 6px; font-size:13px;" onclick="savePhotoAnnotResult()">✅ 마킹 적용</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 11: 2분할 비교 사진 카드 생성 (좌: 파손 / 우: 정상카톤) ================= -->
+  <div id="photoCompareModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:92vh; max-width:560px; padding:13px;">
+      <div class="modal-header">
+        <span class="modal-badge" style="background:#f3e8ff; color:#6b21a8;">🖼️ 2분할 비교 사진 만들기</span>
+        <button type="button" class="btn-xs" onclick="closePhotoCompareModal()">닫기 ✕</button>
+      </div>
+      <div style="font-size:11.5px; color:#475569; margin-bottom:8px;">
+        좌측(파손/이상)과 우측(정상카톤 참고) 사진을 고르면 1장의 비교 이미지로 자동 합성해 보고서에 바로 첨부합니다.
+      </div>
+      <div class="compare-pick-grid">
+        <div class="compare-pick-box" style="border-color:#f87171;">
+          <label style="display:block; font-size:11px; font-weight:900; color:#b91c1c; margin-bottom:4px;">좌측 사진 (이상/파손)</label>
+          <select id="cmpLeftSelect" style="width:100%; padding:5px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700; margin-bottom:5px;" onchange="updatePhotoComparePreview()"></select>
+          <input type="text" id="cmpLeftLabel" value="파손 / 이상" style="padding:5px 7px; font-size:12px; font-weight:800;">
+          <img id="cmpLeftImg" alt="좌측 미리보기">
+        </div>
+        <div class="compare-pick-box" style="border-color:#4ade80;">
+          <label style="display:block; font-size:11px; font-weight:900; color:#15803d; margin-bottom:4px;">우측 사진 (정상 비교)</label>
+          <select id="cmpRightSelect" style="width:100%; padding:5px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px; font-weight:700; margin-bottom:5px;" onchange="updatePhotoComparePreview()"></select>
+          <input type="text" id="cmpRightLabel" value="정상카톤 여유마진 참고" style="padding:5px 7px; font-size:12px; font-weight:800;">
+          <img id="cmpRightImg" alt="우측 미리보기">
+        </div>
+      </div>
+      <div class="row-flex" style="gap:6px;">
+        <button type="button" class="btn btn-outline" style="flex:0.4; padding:10px 6px;" onclick="closePhotoCompareModal()">취소</button>
+        <button type="button" class="btn btn-primary" style="flex:1; padding:10px 6px;" onclick="buildAndAppendComparePhoto()">✨ 2분할 비교 사진 합성</button>
+      </div>
     </div>
   </div>
 
@@ -9121,7 +9308,7 @@ function onFallbackScanSuccess(decodedText) {
 
     // ================= v25 2단계: 합적 추천 · 적치 빈자리 추천 · 연속 실사 · 카톡 보고 =================
     function hasAnyOpenModal() {
-      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal'];
+      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal', 'inboundUnresolvedModal', 'photoAnnotateModal', 'photoCompareModal'];
       return ids.some(id => {
         const el = document.getElementById(id);
         return !!(el && el.classList.contains('open'));
@@ -10422,6 +10609,10 @@ function onFallbackScanSuccess(decodedText) {
     let ibEditingPltIdx = -1;
     let ibReportScope = 'ISSUE';
     let ibReportDateMerge = 'DATE'; // 'DATE'(해당 날짜 전체 합산) | 'SESSION'(현재 전표만)
+    let ibSessionVisibility = 'ACTIVE'; // 'ACTIVE'(진행중 전표만) | 'ALL'(입고확정 포함)
+    let teamNotesList = [];
+    let teamBoardCollapsed = false;
+    const IB_WATERMARK_PREF_KEY = 'wms_ib_photo_watermark_v1';
     let ibCloudStatus = 'idle'; // 'idle' | 'ok' | 'not_installed' | 'error'
     let ibLastCloudSyncTs = 0;
     let ibAutoSyncTimer = null;
@@ -10482,8 +10673,20 @@ function onFallbackScanSuccess(decodedText) {
         ibActiveSessionId = fresh.id;
         await InboundDB.saveSession(fresh);
       }
+      try {
+        const savedNotes = localStorage.getItem('wms_team_notes_cache_v1');
+        if (savedNotes) {
+          const parsedN = JSON.parse(savedNotes);
+          if (Array.isArray(parsedN)) teamNotesList = parsedN;
+        }
+        const wmPref = localStorage.getItem(IB_WATERMARK_PREF_KEY);
+        const wmChk = document.getElementById('chkIbPhotoWatermark');
+        if (wmChk && wmPref === '0') wmChk.checked = false;
+      } catch (e) {}
+      renderTeamBoard();
       updateInboundMainBadge();
-      // 앱 시작 시 구글 시트 [입고검수] 탭에서 동료 작업자 내역 자동 수신
+      updateUnresolvedBadgeCount();
+      // 앱 시작 시 구글 시트 [입고검수] 탭에서 동료 작업자 내역 + 팀공지 자동 수신
       syncInboundFromCloud(true);
     }
 
@@ -10577,10 +10780,16 @@ function onFallbackScanSuccess(decodedText) {
         }
         ibLastCloudSyncTs = Date.now();
         const changed = mergeInboundSessionsFromServer(json.sessions || []);
+        if (Array.isArray(json.teamNotes)) {
+          teamNotesList = json.teamNotes;
+          try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+          renderTeamBoard();
+        }
         const hhmm = formatShortHHMM('', ibLastCloudSyncTs);
         const totalSrvItems = (json.sessions || []).reduce((acc, s) => acc + ((s.items || []).length), 0);
         updateIbCloudBarUI('ok', `☁️ 구글 시트 [입고검수] 실시간 공유중 · ${hhmm} (최근 14일 ${totalSrvItems}건)`);
         updateInboundMainBadge();
+        updateUnresolvedBadgeCount();
 
         const modalOpen = document.getElementById('inboundModal').classList.contains('open');
         const itemOpen = document.getElementById('inboundItemModal').classList.contains('open');
@@ -10874,13 +11083,46 @@ function onFallbackScanSuccess(decodedText) {
       renderInboundItemsList();
     }
 
+    function isInboundSessionCompleted(sess) {
+      if (!sess) return false;
+      const title = String(sess.title || '');
+      if (title.includes('입고확정')) return true;
+      const items = Array.isArray(sess.items) ? sess.items : [];
+      if (items.length === 0) return false;
+      return items.every(it => String(it.pdaStat || '') === '40' || String(it.pdaStatNm || '').includes('입고확정'));
+    }
+
+    function setIbSessionVisibility(mode) {
+      ibSessionVisibility = (mode === 'ALL') ? 'ALL' : 'ACTIVE';
+      renderInboundModal();
+    }
+
     function renderInboundModal() {
-      const s = getActiveInboundSession();
+      const activeList = ibSessions.filter(x => !isInboundSessionCompleted(x));
+      const doneCnt = ibSessions.length - activeList.length;
+
+      document.querySelectorAll('#ibSessionVisSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.sv === ibSessionVisibility);
+        if (b.dataset.sv === 'ACTIVE') b.textContent = `🟢 진행중만 (${activeList.length})`;
+        else b.textContent = `📋 완료포함 (${ibSessions.length}${doneCnt > 0 ? ' · 확정' + doneCnt : ''})`;
+      });
+
+      let visibleSessions = (ibSessionVisibility === 'ACTIVE' && activeList.length > 0)
+        ? activeList.slice()
+        : ibSessions.slice();
+
+      let s = visibleSessions.find(x => x.id === ibActiveSessionId);
+      if (!s) {
+        s = visibleSessions[0] || getActiveInboundSession();
+        if (s) ibActiveSessionId = s.id;
+      }
+
       const sel = document.getElementById('ibSessionSelect');
       if (sel) {
-        sel.innerHTML = ibSessions.map(x =>
-          `<option value="${escapeHtml(x.id)}" ${x.id === s.id ? 'selected' : ''}>${escapeHtml(x.title)} (${(x.items || []).length}건)</option>`
-        ).join('');
+        sel.innerHTML = visibleSessions.map(x => {
+          const doneTag = isInboundSessionCompleted(x) ? '✓ ' : '';
+          return `<option value="${escapeHtml(x.id)}" ${x.id === s.id ? 'selected' : ''}>${doneTag}${escapeHtml(x.title)} (${(x.items || []).length}건)</option>`;
+        }).join('');
       }
       document.querySelectorAll('#ibSessionTypeSeg .seg-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.ibt === (s.inType || '일반입고'));
@@ -10890,6 +11132,7 @@ function onFallbackScanSuccess(decodedText) {
 
       renderInboundItemsList();
       updateIbReportMergeUI();
+      updateUnresolvedBadgeCount();
     }
 
     function renderInboundItemsList() {
@@ -11993,8 +12236,41 @@ function onFallbackScanSuccess(decodedText) {
       el.value = el.value ? `${el.value}, ${txt}` : txt;
     }
 
-    // --- 현장 사진 촬영·압축·캡션 ---
-    function compressImageFileToDataUrl(file, maxW, quality) {
+    // --- 현장 사진 촬영·압축·자동 워터마크·번호 마킹·2분할 비교 ---
+    function saveIbWatermarkPref(checked) {
+      try { localStorage.setItem(IB_WATERMARK_PREF_KEY, checked ? '1' : '0'); } catch (e) {}
+    }
+
+    function buildIbWatermarkLine() {
+      const now = new Date();
+      const dt = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const sku = String((document.getElementById('ibEditSkuId') || {}).value || '').trim().toUpperCase();
+      const pltLot = String((document.getElementById('ibPltLot') || {}).value || '').trim().toUpperCase()
+        || (ibEditPallets[0] && ibEditPallets[0].prodLot) || '';
+      const issuesArr = Array.from(ibEditIssues).filter(x => x && x !== '정상');
+      const parts = [dt];
+      if (sku) parts.push(`[${sku}]`);
+      if (pltLot) parts.push(`LOT:${pltLot}`);
+      if (issuesArr.length > 0) parts.push(issuesArr.slice(0, 2).join(','));
+      return parts.join(' | ');
+    }
+
+    function drawWatermarkOnCanvas(ctx, w, h, text) {
+      if (!text) return;
+      const barH = Math.max(26, Math.round(h * 0.055));
+      const fontSize = Math.max(13, Math.round(barH * 0.56));
+      ctx.save();
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.76)';
+      ctx.fillRect(0, h - barH, w, barH);
+      ctx.font = `bold ${fontSize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+      ctx.fillStyle = '#f8fafc';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'left';
+      ctx.fillText(text, 10, h - barH / 2, w - 20);
+      ctx.restore();
+    }
+
+    function compressImageFileToDataUrl(file, maxW, quality, watermarkText) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = (ev) => {
@@ -12008,6 +12284,7 @@ function onFallbackScanSuccess(decodedText) {
             cvs.height = h;
             const ctx = cvs.getContext('2d');
             ctx.drawImage(img, 0, 0, w, h);
+            if (watermarkText) drawWatermarkOnCanvas(ctx, w, h, watermarkText);
             resolve(cvs.toDataURL('image/jpeg', quality));
           };
           img.onerror = reject;
@@ -12023,13 +12300,16 @@ function onFallbackScanSuccess(decodedText) {
       evt.target.value = '';
       if (files.length === 0) return;
 
+      const wmOn = !!(document.getElementById('chkIbPhotoWatermark') && document.getElementById('chkIbPhotoWatermark').checked);
+      const wmText = wmOn ? buildIbWatermarkLine() : '';
+
       for (let i = 0; i < files.length; i++) {
         if (ibEditPhotos.length >= 4) {
           showToast('품목당 사진은 최대 4장까지 첨부할 수 있습니다.');
           break;
         }
         try {
-          const dataUrl = await compressImageFileToDataUrl(files[i], 1024, 0.78);
+          const dataUrl = await compressImageFileToDataUrl(files[i], 1024, 0.80, wmText);
           ibEditPhotos.push({
             id: 'ph_' + Date.now() + '_' + i,
             dataUrl: dataUrl,
@@ -12040,7 +12320,7 @@ function onFallbackScanSuccess(decodedText) {
         }
       }
       renderIbPhotosGrid();
-      showToast(`📸 현장 사진 ${ibEditPhotos.length}장 첨부됨`);
+      showToast(`📸 현장 사진 ${ibEditPhotos.length}장 첨부됨${wmOn ? ' (워터마크 적용)' : ''}`);
     }
 
     function getIbPhotoSrc(ph) {
@@ -12098,6 +12378,10 @@ function onFallbackScanSuccess(decodedText) {
           <div class="ib-photo-card">
             <img src="${src}" alt="현장사진 ${idx + 1}" onclick="previewIbPhoto(${idx})">
             ${cloudTag}
+            <div class="ib-photo-card-acts">
+              <button type="button" class="mark-btn" onclick="openPhotoAnnotateModal(${idx})">🔢 번호마킹</button>
+              <button type="button" onclick="previewIbPhoto(${idx})">🔍 확대</button>
+            </div>
             <div class="ib-photo-foot">
               <input type="text" value="${escapeHtml(ph.caption || '')}" placeholder="사진 설명(예: 파손)" onchange="updateIbPhotoCaption(${idx}, this.value)">
               <button type="button" class="btn-mini" style="padding:4px 6px;" onclick="removeIbPhoto(${idx})">✕</button>
@@ -12802,6 +13086,484 @@ function onFallbackScanSuccess(decodedText) {
         </table>
         ${photoBlocksHtml || '<div style="font-size:11.5px; color:#64748b; text-align:center; padding:8px;">첨부된 현장 사진이 없습니다.</div>'}
       `;
+    }
+
+    // ================= v32: 현장 팀 공유 인수인계 보드 =================
+    function toggleTeamBoardCollapse() {
+      teamBoardCollapsed = !teamBoardCollapsed;
+      const body = document.getElementById('teamBoardBody');
+      const btn = document.getElementById('btnTeamBoardToggle');
+      if (body) body.style.display = teamBoardCollapsed ? 'none' : 'block';
+      if (btn) btn.textContent = teamBoardCollapsed ? '펼치기 ▼' : '접기 ▲';
+    }
+
+    function toggleTeamNoteInputBox() {
+      if (teamBoardCollapsed) toggleTeamBoardCollapse();
+      const box = document.getElementById('teamNoteAddBox');
+      if (!box) return;
+      const show = box.style.display === 'none';
+      box.style.display = show ? 'block' : 'none';
+      if (show) {
+        const inp = document.getElementById('teamNoteInput');
+        if (inp) setTimeout(() => inp.focus(), 40);
+      }
+    }
+
+    function renderTeamBoard() {
+      const listEl = document.getElementById('teamBoardList');
+      const badgeEl = document.getElementById('teamBoardCountBadge');
+      if (!listEl) return;
+
+      const activeNotes = teamNotesList.filter(n => !n.done);
+      const doneNotes = teamNotesList.filter(n => n.done).slice(0, 3);
+      const shown = activeNotes.concat(doneNotes);
+
+      if (badgeEl) {
+        badgeEl.textContent = activeNotes.length > 0 ? `${activeNotes.length}건` : '0건';
+        badgeEl.className = activeNotes.some(n => n.tag === '긴급') ? 'badge badge-diff' : 'badge badge-res';
+      }
+
+      if (shown.length === 0) {
+        listEl.innerHTML = '<div style="font-size:11.5px; color:#92400e; padding:3px 2px;">등록된 팀 인수인계 메모가 없습니다. [+ 공지 추가]로 현장 공유사항을 고정하세요.</div>';
+        return;
+      }
+
+      listEl.innerHTML = shown.map(n => {
+        const safeId = String(n.id).replace(/'/g, "\\'");
+        const rowCls = n.done ? ' done' : (n.tag === '긴급' ? ' urgent' : (n.tag === '입고' ? ' inbound' : ''));
+        const tagCls = n.tag === '긴급' ? ' urgent' : (n.tag === '입고' ? ' inbound' : (n.tag === '출고' ? ' outbound' : ''));
+        return `
+          <div class="team-note-row${rowCls}">
+            <div style="flex:1; min-width:0; cursor:pointer;" onclick="toggleTeamNoteDone('${safeId}')">
+              <div>
+                <span class="team-note-tag${tagCls}">${escapeHtml(n.tag || '일반')}</span>
+                <strong>${escapeHtml(n.text)}</strong>
+              </div>
+              <div class="team-note-meta">
+                👤 ${escapeHtml(n.worker || '-')} · ${escapeHtml(n.createdAt || '')}${n.done ? ` · ✓ 완료(${escapeHtml(n.doneBy || '')})` : ''}
+              </div>
+            </div>
+            <div style="display:flex; gap:3px; flex-shrink:0;">
+              <button type="button" class="btn-xs" style="padding:3px 6px; font-size:11px;" onclick="toggleTeamNoteDone('${safeId}')">${n.done ? '↩' : '✓'}</button>
+              <button type="button" class="btn-xs" style="padding:3px 6px; font-size:11px; color:#dc2626;" onclick="deleteTeamNote('${safeId}')">✕</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function submitTeamNote() {
+      const inp = document.getElementById('teamNoteInput');
+      const tagEl = document.getElementById('teamNoteTag');
+      const text = String((inp && inp.value) || '').trim();
+      if (!text) {
+        showToast('공지·인수인계 내용을 입력해 주세요.');
+        return;
+      }
+      const tag = (tagEl && tagEl.value) || '일반';
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const newId = 'tn_' + Date.now();
+      const now = new Date();
+      const nowStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+
+      teamNotesList.unshift({ id: newId, createdAt: nowStr, tag: tag, text: text, worker: worker, done: false });
+      try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+      if (inp) inp.value = '';
+      document.getElementById('teamNoteAddBox').style.display = 'none';
+      renderTeamBoard();
+      showToast('📌 팀 인수인계 메모 등록 완료! (구글 시트 공유중)');
+
+      try {
+        const res = await apiPost({ action: 'saveInboundTeamNote', id: newId, tag: tag, text: text, worker: worker });
+        if (res && res.success && Array.isArray(res.teamNotes)) {
+          teamNotesList = res.teamNotes;
+          try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+          renderTeamBoard();
+        }
+      } catch (e) {}
+    }
+
+    async function toggleTeamNoteDone(noteId) {
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const item = teamNotesList.find(n => n.id === noteId);
+      if (item) {
+        item.done = !item.done;
+        item.doneBy = item.done ? worker : '';
+        try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+        renderTeamBoard();
+      }
+      try {
+        const res = await apiPost({ action: 'toggleInboundTeamNote', id: noteId, worker: worker });
+        if (res && res.success && Array.isArray(res.teamNotes)) {
+          teamNotesList = res.teamNotes;
+          try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+          renderTeamBoard();
+        }
+      } catch (e) {}
+    }
+
+    async function deleteTeamNote(noteId) {
+      if (!confirm('이 팀 인수인계 메모를 삭제할까요?')) return;
+      teamNotesList = teamNotesList.filter(n => n.id !== noteId);
+      try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+      renderTeamBoard();
+      apiPost({ action: 'deleteInboundTeamNote', id: noteId }).catch(() => {});
+    }
+
+    // ================= v32: 미처리 입고오류 추적함 + 수동 마감 백업 =================
+    function collectAllUnresolvedInboundIssues() {
+      const out = [];
+      ibSessions.forEach(s => {
+        (s.items || []).forEach(it => {
+          const m = computeInboundItemMetrics(it);
+          const proc = String(it.procStatus || '').trim();
+          const needsFollowUp = (m.isIssue || (proc && proc !== '검수완료' && proc !== '미검수' && proc !== '처리완료')) && proc !== '처리완료';
+          if (needsFollowUp) {
+            out.push({ sess: s, item: it, metrics: m });
+          }
+        });
+      });
+      out.sort((a, b) => String(b.sess.date || '').localeCompare(String(a.sess.date || '')));
+      return out;
+    }
+
+    function updateUnresolvedBadgeCount() {
+      const list = collectAllUnresolvedInboundIssues();
+      const btn = document.getElementById('btnIbUnresolvedOpen');
+      if (btn) {
+        btn.textContent = `🚨 미처리 (${list.length})`;
+        btn.style.opacity = list.length > 0 ? '1' : '0.6';
+      }
+    }
+
+    function openUnresolvedIssuesModal() {
+      renderUnresolvedIssuesModal();
+      document.getElementById('inboundUnresolvedModal').classList.add('open');
+    }
+
+    function closeUnresolvedIssuesModal() {
+      document.getElementById('inboundUnresolvedModal').classList.remove('open');
+    }
+
+    function renderUnresolvedIssuesModal() {
+      const box = document.getElementById('ibUnresolvedList');
+      if (!box) return;
+      const list = collectAllUnresolvedInboundIssues();
+      updateUnresolvedBadgeCount();
+      if (list.length === 0) {
+        box.innerHTML = '<div class="card" style="text-align:center; padding:26px; color:#15803d; font-weight:800;">✅ 현재 미처리된 입고오류가 없습니다!</div>';
+        return;
+      }
+      box.innerHTML = list.map(entry => {
+        const s = entry.sess;
+        const it = entry.item;
+        const m = entry.metrics;
+        const safeSid = String(s.id).replace(/'/g, "\\'");
+        const safeIid = String(it.id).replace(/'/g, "\\'");
+        const photoCnt = (it.photos || []).length;
+        return `
+          <div class="ib-unresolved-card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:4px;">
+              <div>
+                <span class="badge badge-sync" style="margin-left:0;">${escapeHtml(s.date)}</span>
+                <span class="badge badge-diff">${escapeHtml(m.judge)}</span>
+                <span class="badge badge-res">${escapeHtml(it.procStatus || '미처리')}</span>
+              </div>
+              <span style="font-size:11px; color:#64748b; font-weight:700;">${escapeHtml(extractShortSlipTag(s))}</span>
+            </div>
+            <div style="font-size:13px; font-weight:900; color:#0f172a; margin-bottom:2px;">[${escapeHtml(it.skuId)}] ${escapeHtml(it.skuName || '')}</div>
+            <div style="font-size:11.5px; color:#475569; margin-bottom:6px;">
+              실입고 <b>${m.effectiveEa.toLocaleString()}EA</b> / ASN <b>${m.asnQty.toLocaleString()}EA</b>${m.dmgEa > 0 ? ` · 파손 <b style="color:#dc2626;">${m.dmgEa}EA</b>` : ''}${photoCnt > 0 ? ` · 📸 ${photoCnt}장` : ''}
+              ${it.memo ? `<div style="margin-top:2px; color:#334155;">💬 ${escapeHtml(it.memo)}</div>` : ''}
+            </div>
+            <div class="row-flex" style="gap:6px;">
+              <button type="button" class="btn-xs" style="flex:1; padding:7px; text-align:center;" onclick="jumpToUnresolvedInboundItem('${safeSid}', '${safeIid}')">🔍 상세 열기</button>
+              <button type="button" class="btn-xs" style="flex:1; padding:7px; text-align:center; background:#16a34a; color:#fff; border-color:#16a34a;" onclick="markInboundIssueResolved('${safeSid}', '${safeIid}')">✅ 처리완료 마감</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function jumpToUnresolvedInboundItem(sid, iid) {
+      closeUnresolvedIssuesModal();
+      ibSessionVisibility = 'ALL';
+      ibActiveSessionId = sid;
+      renderInboundModal();
+      openInboundItemModal(iid);
+    }
+
+    async function markInboundIssueResolved(sid, iid) {
+      const sess = ibSessions.find(x => x.id === sid);
+      const item = sess && (sess.items || []).find(x => x.id === iid);
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      if (item) {
+        item.procStatus = '처리완료';
+        item.updatedAt = Date.now();
+        await InboundDB.saveSession(sess);
+      }
+      renderUnresolvedIssuesModal();
+      renderInboundModal();
+      showToast('✅ [처리완료] 마감 반영됨!');
+      apiPost({ action: 'resolveInboundIssue', sessionId: sid, itemId: iid, procStatus: '처리완료', worker: worker }).catch(() => {});
+    }
+
+    async function runManualInboundBackup() {
+      const sess = getActiveInboundSession();
+      const targetDate = (sess && sess.date) || getTodayYmd();
+      showToast(`⏳ ${targetDate} 마감 백업 저장 중...`);
+      try {
+        const res = await apiPost({ action: 'runInboundBackup', date: targetDate });
+        if (res && res.success) {
+          showToast(`💾 ${res.date} 마감 백업 완료! (${res.slips}전표 · ${res.items}품목 · 미처리 ${res.unresolved}건)`);
+        } else {
+          showToast(`⚠️ 마감 백업 실패: ${(res && res.message) || '입고검수.gs v32 배포 필요'}`);
+        }
+      } catch (e) {
+        showToast('⚠️ 네트워크 오류로 마감 백업에 실패했습니다.');
+      }
+    }
+
+    // ================= v32: 현장 사진 원터치 번호 마킹 (① ② ③ ④) =================
+    let annotPhotoIdx = -1;
+    let annotBaseImg = null;
+    let annotMarkers = []; // [{ xRatio, yRatio }]
+
+    function openPhotoAnnotateModal(idx) {
+      const ph = ibEditPhotos[idx];
+      if (!ph) return;
+      const src = getIbPhotoSrc(ph);
+      if (!src) {
+        showToast('사진 데이터를 불러올 수 없습니다.');
+        return;
+      }
+      annotPhotoIdx = idx;
+      annotMarkers = [];
+      const img = new Image();
+      img.crossOrigin = 'anonymous';
+      img.onload = () => {
+        annotBaseImg = img;
+        const cvs = document.getElementById('photoAnnotCanvas');
+        const maxW = 1024;
+        const scale = Math.min(1, maxW / img.width);
+        cvs.width = Math.max(1, Math.round(img.width * scale));
+        cvs.height = Math.max(1, Math.round(img.height * scale));
+        redrawPhotoAnnotCanvas();
+        document.getElementById('photoAnnotateModal').classList.add('open');
+      };
+      img.onerror = () => {
+        showToast('드라이브 원본 사진은 보안 정책상 편집이 제한될 수 있습니다. 폰에서 새로 촬영·첨부한 사진에서 마킹해 주세요.');
+      };
+      img.src = src;
+    }
+
+    function closePhotoAnnotateModal() {
+      document.getElementById('photoAnnotateModal').classList.remove('open');
+      annotPhotoIdx = -1;
+      annotBaseImg = null;
+      annotMarkers = [];
+    }
+
+    function redrawPhotoAnnotCanvas() {
+      const cvs = document.getElementById('photoAnnotCanvas');
+      if (!cvs || !annotBaseImg) return;
+      const ctx = cvs.getContext('2d');
+      ctx.clearRect(0, 0, cvs.width, cvs.height);
+      ctx.drawImage(annotBaseImg, 0, 0, cvs.width, cvs.height);
+
+      const radius = Math.max(20, Math.round(Math.min(cvs.width, cvs.height) * 0.042));
+      annotMarkers.forEach((m, i) => {
+        const cx = m.xRatio * cvs.width;
+        const cy = m.yRatio * cvs.height;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#dc2626';
+        ctx.fill();
+        ctx.lineWidth = Math.max(3, Math.round(radius * 0.14));
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = `900 ${Math.round(radius * 1.15)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(i + 1), cx, cy + 1);
+        ctx.restore();
+      });
+    }
+
+    function onPhotoAnnotCanvasClick(evt) {
+      const cvs = document.getElementById('photoAnnotCanvas');
+      if (!cvs || !annotBaseImg) return;
+      const rect = cvs.getBoundingClientRect();
+      const xRatio = Math.max(0, Math.min(1, (evt.clientX - rect.left) / rect.width));
+      const yRatio = Math.max(0, Math.min(1, (evt.clientY - rect.top) / rect.height));
+      annotMarkers.push({ xRatio, yRatio });
+      playBeep(1500, 0.04);
+      redrawPhotoAnnotCanvas();
+    }
+
+    function undoPhotoAnnotMarker() {
+      if (annotMarkers.length === 0) return;
+      annotMarkers.pop();
+      redrawPhotoAnnotCanvas();
+    }
+
+    function clearPhotoAnnotMarkers() {
+      annotMarkers = [];
+      redrawPhotoAnnotCanvas();
+    }
+
+    function savePhotoAnnotResult() {
+      if (annotPhotoIdx < 0 || !ibEditPhotos[annotPhotoIdx]) return;
+      const cvs = document.getElementById('photoAnnotCanvas');
+      try {
+        const markedUrl = cvs.toDataURL('image/jpeg', 0.84);
+        const ph = ibEditPhotos[annotPhotoIdx];
+        ph.dataUrl = markedUrl;
+        // 드라이브에 마킹본이 새로 업로드되도록 기존 url 초기화
+        ph.url = '';
+        ph.thumbUrl = '';
+        ph.fileId = '';
+        if (annotMarkers.length > 0 && (!ph.caption || ph.caption === '현장 확인')) {
+          ph.caption = `번호마킹 (${annotMarkers.length}곳)`;
+        }
+        renderIbPhotosGrid();
+        closePhotoAnnotateModal();
+        showToast(`🔢 사진 번호 마킹(${annotMarkers.length}개) 적용 완료!`);
+      } catch (e) {
+        showToast('사진 저장 중 보안 오류가 발생했습니다. 폰에서 직접 촬영한 사진으로 시도해 주세요.');
+      }
+    }
+
+    // ================= v32: 2분할 비교 사진 카드 (좌: 파손 / 우: 정상카톤 참고) =================
+    function openPhotoCompareModal() {
+      if (ibEditPhotos.length < 2) {
+        showToast('2분할 비교 사진을 만들려면 먼저 사진을 2장 이상 첨부해 주세요.');
+        return;
+      }
+      const leftSel = document.getElementById('cmpLeftSelect');
+      const rightSel = document.getElementById('cmpRightSelect');
+      const opts = ibEditPhotos.map((ph, i) =>
+        `<option value="${i}">사진 #${i + 1}${ph.caption ? ' (' + escapeHtml(ph.caption) + ')' : ''}</option>`
+      ).join('');
+      leftSel.innerHTML = opts;
+      rightSel.innerHTML = opts;
+      leftSel.value = '0';
+      rightSel.value = '1';
+      updatePhotoComparePreview();
+      document.getElementById('photoCompareModal').classList.add('open');
+    }
+
+    function closePhotoCompareModal() {
+      document.getElementById('photoCompareModal').classList.remove('open');
+    }
+
+    function updatePhotoComparePreview() {
+      const lIdx = Number(document.getElementById('cmpLeftSelect').value) || 0;
+      const rIdx = Number(document.getElementById('cmpRightSelect').value) || 0;
+      const lImg = document.getElementById('cmpLeftImg');
+      const rImg = document.getElementById('cmpRightImg');
+      if (lImg && ibEditPhotos[lIdx]) lImg.src = getIbPhotoSrc(ibEditPhotos[lIdx]);
+      if (rImg && ibEditPhotos[rIdx]) rImg.src = getIbPhotoSrc(ibEditPhotos[rIdx]);
+    }
+
+    function loadImgPromise(src) {
+      return new Promise((resolve, reject) => {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => resolve(im);
+        im.onerror = reject;
+        im.src = src;
+      });
+    }
+
+    function drawImageCover(ctx, img, x, y, w, h) {
+      const ir = img.width / img.height;
+      const tr = w / h;
+      let sx = 0, sy = 0, sw = img.width, sh = img.height;
+      if (ir > tr) {
+        sw = img.height * tr;
+        sx = (img.width - sw) / 2;
+      } else {
+        sh = img.width / tr;
+        sy = (img.height - sh) / 2;
+      }
+      ctx.drawImage(img, sx, sy, sw, sh, x, y, w, h);
+    }
+
+    async function buildAndAppendComparePhoto() {
+      const lIdx = Number(document.getElementById('cmpLeftSelect').value) || 0;
+      const rIdx = Number(document.getElementById('cmpRightSelect').value) || 0;
+      const lLbl = String(document.getElementById('cmpLeftLabel').value || '파손 / 이상').trim();
+      const rLbl = String(document.getElementById('cmpRightLabel').value || '정상카톤 참고').trim();
+
+      if (!ibEditPhotos[lIdx] || !ibEditPhotos[rIdx]) return;
+      try {
+        const [imgL, imgR] = await Promise.all([
+          loadImgPromise(getIbPhotoSrc(ibEditPhotos[lIdx])),
+          loadImgPromise(getIbPhotoSrc(ibEditPhotos[rIdx]))
+        ]);
+
+        const W = 1280, H = 720, hdrH = 54, gap = 6;
+        const halfW = Math.floor((W - gap) / 2);
+        const bodyH = H - hdrH;
+
+        const cvs = document.createElement('canvas');
+        cvs.width = W;
+        cvs.height = H;
+        const ctx = cvs.getContext('2d');
+
+        ctx.fillStyle = '#0f172a';
+        ctx.fillRect(0, 0, W, H);
+
+        // 상단 좌/우 라벨 바
+        ctx.fillStyle = '#b91c1c';
+        ctx.fillRect(0, 0, halfW, hdrH);
+        ctx.fillStyle = '#15803d';
+        ctx.fillRect(halfW + gap, 0, halfW, hdrH);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.font = '900 24px -apple-system, BlinkMacSystemFont, sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(lLbl, halfW / 2, hdrH / 2, halfW - 20);
+        ctx.fillText(rLbl, halfW + gap + halfW / 2, hdrH / 2, halfW - 20);
+
+        drawImageCover(ctx, imgL, 0, hdrH, halfW, bodyH);
+        drawImageCover(ctx, imgR, halfW + gap, hdrH, halfW, bodyH);
+
+        // 중앙 흰색 구분선
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(halfW, 0, gap, H);
+
+        // 하단 워터마크 바
+        drawWatermarkOnCanvas(ctx, W, H, `${buildIbWatermarkLine()} | 비교사진`);
+
+        const combinedUrl = cvs.toDataURL('image/jpeg', 0.84);
+        const newEntry = {
+          id: 'ph_cmp_' + Date.now(),
+          dataUrl: combinedUrl,
+          caption: `${lLbl} vs ${rLbl}`
+        };
+
+        if (ibEditPhotos.length >= 4) {
+          if (confirm('사진이 이미 4장입니다. 마지막(4번째) 사진을 2분할 비교 사진으로 교체할까요?')) {
+            ibEditPhotos[3] = newEntry;
+          } else {
+            return;
+          }
+        } else {
+          ibEditPhotos.push(newEntry);
+        }
+
+        renderIbPhotosGrid();
+        closePhotoCompareModal();
+        showToast('🖼️ 2분할 비교 사진 합성 완료! 보고서에 바로 반영됩니다.');
+      } catch (e) {
+        showToast('⚠️ 비교 사진 합성 실패 (폰에서 직접 촬영·첨부한 사진으로 시도해 주세요)');
+      }
     }
 
     function showToast(msg) {
