@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-10-v32-pro-suite -->
+  <!-- Build: 2026-12-10-v33.1-map-scroll-lock -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1693,15 +1693,30 @@
 
     @media print {
       body * { visibility: hidden !important; }
-      #inboundReportModal, #inboundReportModal * { visibility: visible !important; }
-      #inboundReportModal {
+      body:not(.print-mode-label) #inboundReportModal,
+      body:not(.print-mode-label) #inboundReportModal * { visibility: visible !important; }
+      body:not(.print-mode-label) #inboundReportModal {
         position: static !important; inset: auto !important;
         background: #fff !important; padding: 0 !important; display: block !important;
       }
-      #inboundReportModal .modal-sheet {
+      body:not(.print-mode-label) #inboundReportModal .modal-sheet {
         max-width: 100% !important; max-height: none !important;
         box-shadow: none !important; border-radius: 0 !important; padding: 8px !important;
         overflow: visible !important;
+      }
+      body.print-mode-label #labelPrintModal,
+      body.print-mode-label #labelPrintModal * { visibility: visible !important; }
+      body.print-mode-label #labelPrintModal {
+        position: static !important; inset: auto !important;
+        background: #fff !important; padding: 0 !important; display: block !important;
+      }
+      body.print-mode-label #labelPrintModal .modal-sheet {
+        max-width: 100% !important; max-height: none !important;
+        box-shadow: none !important; border-radius: 0 !important; padding: 0 !important;
+        overflow: visible !important; background: #fff !important;
+      }
+      body.print-mode-label #labelPrintArea {
+        padding: 0 !important; background: #fff !important;
       }
       .no-print { display: none !important; }
     }
@@ -1820,6 +1835,116 @@
       width: 100%; height: 100px; object-fit: cover; border-radius: 6px; margin-top: 5px; background: #0f172a;
     }
 
+    /* ================= v33: 오차 원인 자동 진단 + 파렛트/잔량박스 식별표 인쇄 ================= */
+    .diag-box {
+      border: 1.5px solid #f59e0b; border-radius: 11px; padding: 9px 10px;
+      margin-bottom: 10px; background: #fffbeb;
+    }
+    .diag-box.diag-ok { border-color: #cbd5e1; background: #f8fafc; }
+    .diag-box.diag-high { border-color: #ef4444; background: #fef2f2; }
+    .diag-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      margin-bottom: 6px; flex-wrap: wrap;
+    }
+    .diag-title { font-size: 12px; font-weight: 900; color: #92400e; }
+    .diag-box.diag-high .diag-title { color: #b91c1c; }
+    .diag-box.diag-ok .diag-title { color: #334155; }
+    .diag-clue {
+      background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #f59e0b;
+      border-radius: 8px; padding: 7px 8px; margin-bottom: 5px; font-size: 11.5px; line-height: 1.4;
+    }
+    .diag-clue:last-child { margin-bottom: 0; }
+    .diag-clue.sev-high { border-left-color: #dc2626; background: #fff5f5; }
+    .diag-clue.sev-info { border-left-color: #0284c7; background: #f0f9ff; }
+    .diag-clue.sev-stale { border-left-color: #7c3aed; background: #faf5ff; }
+    .diag-clue-acts {
+      display: flex; gap: 5px; flex-wrap: wrap; margin-top: 5px;
+    }
+
+    /* 현장 부착용 식별표 인쇄 카드 */
+    .lbl-preview-wrap {
+      background: #e2e8f0; border-radius: 10px; padding: 10px;
+      max-height: 58vh; overflow-y: auto;
+    }
+    .lbl-sheet {
+      display: flex; flex-direction: column; gap: 12px; align-items: center;
+    }
+    .lbl-card {
+      width: 100%; background: #fff; color: #000;
+      border: 2.5px solid #000; border-radius: 6px; padding: 12px 14px;
+      page-break-inside: avoid; break-inside: avoid;
+      box-sizing: border-box;
+    }
+    .lbl-card.sz-a4-half { max-width: 190mm; min-height: 124mm; }
+    .lbl-card.sz-a4-full { max-width: 194mm; min-height: 260mm; display: flex; flex-direction: column; justify-content: space-between; }
+    .lbl-card.sz-t100x150 { max-width: 100mm; min-height: 142mm; padding: 8px 10px; }
+    .lbl-card.sz-t100x100 { max-width: 100mm; min-height: 94mm; padding: 7px 9px; }
+
+    .lbl-top-bar {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      border-bottom: 2px solid #000; padding-bottom: 5px; margin-bottom: 8px;
+      font-size: 12px; font-weight: 900;
+    }
+    .lbl-partial-flag {
+      background: #000; color: #fff; padding: 2px 8px; border-radius: 4px;
+      font-size: 12px; font-weight: 900; letter-spacing: 0.5px;
+    }
+    .lbl-sku-id {
+      font-size: 28px; font-weight: 900; letter-spacing: 0.5px; line-height: 1.1;
+      color: #000; word-break: break-all;
+    }
+    .lbl-card.sz-t100x100 .lbl-sku-id { font-size: 20px; }
+    .lbl-card.sz-a4-full .lbl-sku-id { font-size: 40px; }
+    .lbl-sku-name {
+      font-size: 15px; font-weight: 800; color: #111; margin-top: 3px; line-height: 1.3;
+    }
+    .lbl-card.sz-t100x100 .lbl-sku-name { font-size: 12px; }
+    .lbl-card.sz-a4-full .lbl-sku-name { font-size: 22px; }
+
+    .lbl-qty-box {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+      margin: 10px 0; border: 2px solid #000; border-radius: 5px; overflow: hidden;
+    }
+    .lbl-qty-cell {
+      padding: 7px 4px; text-align: center; border-right: 1.5px solid #000;
+    }
+    .lbl-qty-cell:last-child { border-right: none; }
+    .lbl-qty-cell.partial-hi { background: #fef3c7; }
+    .lbl-qty-lbl { font-size: 10.5px; font-weight: 800; color: #333; }
+    .lbl-qty-val { font-size: 21px; font-weight: 900; color: #000; margin-top: 2px; line-height: 1.1; }
+    .lbl-card.sz-t100x100 .lbl-qty-val { font-size: 15px; }
+    .lbl-card.sz-a4-full .lbl-qty-val { font-size: 30px; }
+    .lbl-qty-sub { font-size: 11px; font-weight: 800; color: #111; margin-top: 2px; }
+
+    .lbl-meta-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px;
+    }
+    .lbl-meta-item {
+      border: 1.5px solid #000; border-radius: 4px; padding: 5px 8px;
+    }
+    .lbl-meta-k { font-size: 10px; font-weight: 800; color: #333; }
+    .lbl-meta-v { font-size: 17px; font-weight: 900; color: #000; margin-top: 1px; word-break: break-all; }
+    .lbl-card.sz-t100x100 .lbl-meta-v { font-size: 13px; }
+    .lbl-card.sz-a4-full .lbl-meta-v { font-size: 24px; }
+
+    .lbl-loc-banner {
+      border: 2px dashed #000; border-radius: 5px; padding: 6px 10px;
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      margin-bottom: 8px;
+    }
+    .lbl-loc-code { font-size: 24px; font-weight: 900; letter-spacing: 1px; color: #000; }
+    .lbl-card.sz-t100x100 .lbl-loc-code { font-size: 17px; }
+    .lbl-card.sz-a4-full .lbl-loc-code { font-size: 34px; }
+
+    .lbl-bc-row {
+      display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap;
+      margin-top: 6px; padding-top: 6px; border-top: 1px solid #94a3b8;
+    }
+    .lbl-bc-item { text-align: center; flex: 1; min-width: 140px; }
+    .lbl-bc-item svg { max-width: 100%; height: 46px; display: block; margin: 0 auto; }
+    .lbl-card.sz-t100x100 .lbl-bc-item svg { height: 34px; }
+    .lbl-bc-txt { font-size: 11px; font-weight: 900; letter-spacing: 1px; margin-top: 2px; color: #000; }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -1848,7 +1973,7 @@
         🔫 BT ON
       </button>
       <button type="button" class="top-act-btn hist-btn" onclick="openHistoryModal('')">
-        📜 30일
+        📜 이력
       </button>
       <label class="top-act-btn excel-btn" title="WMS 재고현황 엑셀 업로드">
         📤 엑셀
@@ -2181,7 +2306,10 @@
     <div class="modal-sheet">
       <div class="modal-header">
         <span class="modal-badge audit" id="auditModalBadge">🔍 재고조사 실사</span>
-        <span class="edit-hint" id="auditModalSubHint">파렛트·상품 라벨 겸용</span>
+        <div style="display:flex; gap:5px; align-items:center;">
+          <button type="button" class="btn-xs" style="border-color:#0f172a; color:#0f172a; background:#f8fafc;" onclick="openLabelPrintFromAudit()">🏷️ 식별표</button>
+          <span class="edit-hint" id="auditModalSubHint">파렛트·라벨 겸용</span>
+        </div>
       </div>
 
       <div class="modal-code-input" id="auditModalLocDisplay" style="font-size:22px; padding:10px; margin-bottom:8px; color:#5eead4; border-color:#2dd4bf;">
@@ -2190,6 +2318,9 @@
 
       <!-- 오차 건 2차 재검수 배너 -->
       <div id="auditRecheckBanner" class="recheck-banner"></div>
+
+      <!-- 💡 실사 오차 원인 자동 진단 박스 (장기 누적 아카이브 연동) -->
+      <div id="auditDiagBox" class="diag-box diag-ok" style="display:none;"></div>
 
       <!-- 물건이 다를 때 원터치 교체 / 추가 액션 버튼 -->
       <div class="swap-action-bar" id="auditSwapActionBar">
@@ -2206,7 +2337,7 @@
       <!-- 현재 로케이션 30일 이동·적치·출고 경위 바로 보기 -->
       <div class="hist-inline-wrap" id="auditLocHistoryWrap">
         <div class="hist-inline-head">
-          <span style="font-size:12px; font-weight:800; color:#0f172a;" id="auditLocHistTitle">📜 이 자리 30일 이동·변동 경위</span>
+          <span style="font-size:12px; font-weight:800; color:#0f172a;" id="auditLocHistTitle">📜 이 자리 전체 이동·변동 경위 (장기 아카이브)</span>
           <div style="display:flex; gap:5px;">
             <button type="button" class="btn-xs" style="border-color:#0d9488; color:#0f766e;" id="btnLoadInlineHist" onclick="toggleInlineLocHistory()">경위 불러오기 ▼</button>
             <button type="button" class="btn-xs" onclick="openHistoryModal(currentAuditLoc)">크게 보기</button>
@@ -2302,7 +2433,7 @@
   <div id="historyModal" class="modal-backdrop">
     <div class="modal-sheet" style="max-height:92vh;">
       <div class="modal-header">
-        <span class="modal-badge audit">📜 30일 이동 · 변동 경위 추적</span>
+        <span class="modal-badge audit">📜 장기 이동 · 변동 경위 추적 (누적 아카이브)</span>
         <button type="button" class="btn-xs" onclick="closeHistoryModal()">닫기 ✕</button>
       </div>
 
@@ -2564,13 +2695,14 @@
     <div class="modal-sheet" style="max-height:94vh; padding:13px;">
       <div class="modal-header">
         <span class="modal-badge" style="background:#dbeafe; color:#1d4ed8;" id="ibItemModalBadge">📦 입고 품목 검수</span>
-        <div style="display:flex; gap:5px; align-items:center;">
-          <select id="ibEditType" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:800;">
+        <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
+          <button type="button" class="btn-xs" style="background:#0f172a; color:#fff; border-color:#0f172a;" onclick="openLabelPrintFromInboundItem(-1)">🏷️ 식별표</button>
+          <select id="ibEditType" style="padding:4px 5px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px; font-weight:800;">
             <option value="일반입고">일반입고</option>
             <option value="재고이관">재고이관</option>
             <option value="회수">회수</option>
           </select>
-          <button type="button" class="btn-xs" onclick="closeInboundItemModal()">닫기 ✕</button>
+          <button type="button" class="btn-xs" onclick="closeInboundItemModal()">✕</button>
         </div>
       </div>
 
@@ -2902,6 +3034,57 @@
       <div class="row-flex" style="gap:6px;">
         <button type="button" class="btn btn-outline" style="flex:0.4; padding:10px 6px;" onclick="closePhotoCompareModal()">취소</button>
         <button type="button" class="btn btn-primary" style="flex:1; padding:10px 6px;" onclick="buildAndAppendComparePhoto()">✨ 2분할 비교 사진 합성</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= 모달 12: 파렛트 · 잔량박스 현장 부착용 식별표 1초 인쇄 ================= -->
+  <div id="labelPrintModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:94vh; max-width:680px; padding:13px;">
+      <div class="modal-header no-print">
+        <span class="modal-badge" style="background:#0f172a; color:#38bdf8;">🏷️ 파렛트 · 잔량박스 식별표 인쇄</span>
+        <button type="button" class="btn-xs" onclick="closeLabelPrintModal()">닫기 ✕</button>
+      </div>
+
+      <div class="no-print" style="background:#f8fafc; border:1px solid #cbd5e1; border-radius:10px; padding:8px; margin-bottom:8px;">
+        <div style="display:flex; gap:5px; align-items:center; flex-wrap:wrap; margin-bottom:6px;">
+          <span style="font-size:11px; font-weight:900; color:#334155;">용지 규격:</span>
+          <div class="status-seg" id="lblSizeSeg" style="flex:1;">
+            <button type="button" class="seg-btn active" data-lsz="a4-half" style="flex:1; font-size:11px; padding:5px 2px;" onclick="setLabelPrintSize('a4-half')">A4 반장</button>
+            <button type="button" class="seg-btn" data-lsz="a4-full" style="flex:1; font-size:11px; padding:5px 2px;" onclick="setLabelPrintSize('a4-full')">A4 대형</button>
+            <button type="button" class="seg-btn" data-lsz="t100x150" style="flex:1; font-size:11px; padding:5px 2px;" onclick="setLabelPrintSize('t100x150')">100×150</button>
+            <button type="button" class="seg-btn" data-lsz="t100x100" style="flex:1; font-size:11px; padding:5px 2px;" onclick="setLabelPrintSize('t100x100')">100×100</button>
+          </div>
+        </div>
+
+        <div class="row-flex" style="gap:6px; flex-wrap:wrap;">
+          <div style="flex:1.1; min-width:130px;">
+            <label style="display:block; font-size:10px; font-weight:800; color:#475569; margin-bottom:2px;">바코드 출력 항목</label>
+            <select id="lblBarcodeMode" style="width:100%; padding:5px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:800;" onchange="renderLabelPrintArea()">
+              <option value="BOTH">SKU + 배정 로케이션 (2종)</option>
+              <option value="SKU">SKU ID 바코드만</option>
+              <option value="LOC">배정 로케이션 바코드만</option>
+              <option value="LOT">제조 LOT 바코드만</option>
+            </select>
+          </div>
+          <div style="flex:1; min-width:120px;">
+            <label style="display:block; font-size:10px; font-weight:800; color:#475569; margin-bottom:2px;">배정 로케이션 (직접수정)</label>
+            <input type="text" id="lblOverrideLoc" placeholder="예: 3F-G05-12-01" style="padding:5px 7px; font-size:12px; font-weight:800; text-transform:uppercase;" oninput="renderLabelPrintArea()">
+          </div>
+          <div style="width:66px;">
+            <label style="display:block; font-size:10px; font-weight:800; color:#475569; margin-bottom:2px;">출력 매수</label>
+            <input type="number" id="lblCopyCount" min="1" max="10" value="1" style="padding:5px 4px; font-size:12.5px; font-weight:900; text-align:center;" oninput="renderLabelPrintArea()">
+          </div>
+        </div>
+
+        <div class="row-flex" style="gap:6px; margin-top:7px;">
+          <button type="button" class="btn btn-primary" style="padding:9px 8px; font-size:13px;" onclick="executeLabelPrint()">🖨️ 바로 인쇄 / PDF 저장</button>
+          <button type="button" class="btn btn-outline" style="flex:0.35; padding:9px 6px; font-size:12px;" onclick="closeLabelPrintModal()">닫기</button>
+        </div>
+      </div>
+
+      <div class="lbl-preview-wrap">
+        <div id="labelPrintArea" class="lbl-sheet"></div>
       </div>
     </div>
   </div>
@@ -3592,6 +3775,10 @@
       selectedTiers.clear();
       mapSelectedCodes.clear();
       activeMapZone = '';
+      mapGridScrollByKey = {};
+      lastRenderedMapKey = '';
+      const rmBoxClr = document.getElementById('rackMapContainer');
+      if (rmBoxClr) rmBoxClr._lastMapHtml = '';
       zoneRange = 'ALL';
       searchQuery = '';
       listRenderLimit = 120;
@@ -6613,6 +6800,7 @@ function onFallbackScanSuccess(decodedText) {
         if (isModalOpen || isQueueProcessing || syncQueue.length > 0) return;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         if (getCheckedCodes().length > 0) return;
+        if (viewMode === 'map' && (Date.now() - lastMapInteractTs) < 5000) return;
         loadListLight();
       }, 30000);
     }
@@ -7374,6 +7562,7 @@ function onFallbackScanSuccess(decodedText) {
       renderFoundItemsList();
       refreshAutoEmptyOptionVisibility();
       resetInlineLocHistory(loc, matchedSys);
+      resetAndRunAuditDiagnosis(loc, matchedSys);
       syncFlowOrderUI();
       syncRecheckSaveBtnLabels();
       document.getElementById('auditModal').classList.add('open');
@@ -7442,6 +7631,7 @@ function onFallbackScanSuccess(decodedText) {
       }
       updateCombinedDiffBadge(gIdx, totalQty);
       refreshAutoEmptyOptionVisibility();
+      refreshAuditDiagnosisLocal(false);
     }
 
     function syncCombinedGroupsFromLots() {
@@ -7563,6 +7753,7 @@ function onFallbackScanSuccess(decodedText) {
       if (!skipSyncCombined) {
         syncCombinedGroupsFromLots();
         refreshAutoEmptyOptionVisibility();
+        refreshAuditDiagnosisLocal(false);
       }
     }
 
@@ -8313,6 +8504,7 @@ function onFallbackScanSuccess(decodedText) {
         `;
       }).join('');
       refreshAutoEmptyOptionVisibility();
+      refreshAuditDiagnosisLocal(false);
     }
 
     function stepFoundBox(fIdx, delta) {
@@ -9015,10 +9207,14 @@ function onFallbackScanSuccess(decodedText) {
           : (s.moveOutQty || 0).toLocaleString();
         document.getElementById('hSumPick').textContent = `-${(s.pickQty || 0).toLocaleString()}`;
 
+        const ar = json.archiveRange || {};
+        const spanTxt = (ar.oldestDate && ar.newestDate)
+          ? `보유 ${ar.spanDays || 0}일치 (${ar.oldestDate} ~ ${ar.newestDate})`
+          : '누적 이력';
         const stockHint = (localStock && localStock.locs > 0) ? ` · 현재 전산 ${localStock.locs}칸 보관중` : '';
         metaEl.textContent = q
-          ? `[${q}] 최근 30일 일치 ${s.totalMatched || historyCacheItems.length}건 (최신순 ${historyCacheItems.length}건 표시${stockHint})`
-          : `최근 30일 전체 이력 최신 ${historyCacheItems.length}건 표시 (검색어로 로케이션·SKU·파렛트를 필터링하세요)`;
+          ? `[${q}] ${spanTxt} 중 일치 ${s.totalMatched || historyCacheItems.length}건 (최신순 ${historyCacheItems.length}건 표시${stockHint})`
+          : `${spanTxt} 최신 ${historyCacheItems.length}건 표시 (검색어로 로케이션·SKU·파렛트를 필터링하세요)`;
 
         renderHistoryModalList(historyLastFocusLoc);
       } catch (err) {
@@ -9308,7 +9504,7 @@ function onFallbackScanSuccess(decodedText) {
 
     // ================= v25 2단계: 합적 추천 · 적치 빈자리 추천 · 연속 실사 · 카톡 보고 =================
     function hasAnyOpenModal() {
-      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal', 'inboundUnresolvedModal', 'photoAnnotateModal', 'photoCompareModal'];
+      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal', 'inboundUnresolvedModal', 'photoAnnotateModal', 'photoCompareModal', 'labelPrintModal'];
       return ids.some(id => {
         const el = document.getElementById(id);
         return !!(el && el.classList.contains('open'));
@@ -9930,6 +10126,9 @@ function onFallbackScanSuccess(decodedText) {
     let mapSelectMode = false; // 2D 지도 칸 다중 선택 모드
     let mapRunMin = 0;         // 연속 빈자리 하이라이트: 0(끄기) | 2 | 3 | 4
     let mapSelectedCodes = new Set();
+    let mapGridScrollByKey = {};    // `${floor}|${zone}|${dual}|${rev}` -> scrollLeft
+    let lastRenderedMapKey = '';
+    let lastMapInteractTs = 0;
 
     function toggleViewMode() {
       setViewMode(viewMode === 'map' ? 'list' : 'map');
@@ -9979,7 +10178,9 @@ function onFallbackScanSuccess(decodedText) {
         return activeMapZone;
       }
       if (activeMapZone) {
-        const exists = allData.some(d => (d.gLineNorm || normalizeZone(d.gLine)) === activeMapZone);
+        const cfgCheck = FLOOR_CONFIG[selectedFloor];
+        const inDefaults = !!(cfgCheck && Array.isArray(cfgCheck.defaultZones) && cfgCheck.defaultZones.includes(activeMapZone));
+        const exists = inDefaults || allData.some(d => (d.gLineNorm || normalizeZone(d.gLine)) === activeMapZone);
         if (exists) return activeMapZone;
       }
       const cfg = FLOOR_CONFIG[selectedFloor];
@@ -10235,14 +10436,45 @@ function onFallbackScanSuccess(decodedText) {
       return { runCodeSet, runs };
     }
 
+    function bindMapScrollTrackers(curMapKey) {
+      const gridEl = document.getElementById('rmGridScroll');
+      if (gridEl && !gridEl._scrollBound) {
+        gridEl._scrollBound = true;
+        const markInteract = () => { lastMapInteractTs = Date.now(); };
+        gridEl.addEventListener('touchstart', markInteract, { passive: true });
+        gridEl.addEventListener('touchmove', markInteract, { passive: true });
+        gridEl.addEventListener('scroll', () => {
+          lastMapInteractTs = Date.now();
+          mapGridScrollByKey[curMapKey] = gridEl.scrollLeft;
+        }, { passive: true });
+      }
+      const fpEl = document.getElementById('floorPlanScroll');
+      if (fpEl && !fpEl._scrollBound) {
+        fpEl._scrollBound = true;
+        fpEl.addEventListener('scroll', () => { lastMapInteractTs = Date.now(); }, { passive: true });
+      }
+    }
+
     function render2DRackMap() {
       const container = document.getElementById('rackMapContainer');
       if (!container) return;
 
-      const prevFpScroll = (document.getElementById('floorPlanScroll') || {}).scrollLeft || 0;
+      const prevFpEl = document.getElementById('floorPlanScroll');
+      const prevGridEl = document.getElementById('rmGridScroll');
+      const prevRunEl = container.querySelector('.rm-run-list');
+      const prevFpScroll = prevFpEl ? prevFpEl.scrollLeft : 0;
+      const prevGridScroll = prevGridEl ? prevGridEl.scrollLeft : 0;
+      const prevRunScroll = prevRunEl ? prevRunEl.scrollLeft : 0;
+      const prevWinY = window.scrollY || 0;
+
+      if (lastRenderedMapKey && prevGridEl) {
+        mapGridScrollByKey[lastRenderedMapKey] = prevGridScroll;
+      }
+
       const curZone = ensureActiveMapZone();
       const partnerZone = (selectedFloor === '3F' && curZone) ? (FACING_AISLE_3F[curZone] || '') : '';
       const showDual = !!(mapDualAisle && partnerZone);
+      const curMapKey = `${selectedFloor}|${curZone}|${showDual ? 'D' : 'S'}|${mapReversed ? 'R' : 'N'}`;
 
       const floorPlanHtml = render3FFloorPlanHtml(curZone, partnerZone);
 
@@ -10369,7 +10601,7 @@ function onFallbackScanSuccess(decodedText) {
         ? `<button type="button" class="rm-ctrl-btn ${mapDualAisle ? 'on-teal' : ''}" onclick="toggleMapDualAisle()">↔ 맞은편 ${partnerZone} ${mapDualAisle ? '함께' : '보기'}</button>`
         : `<span style="font-size:11px; font-weight:700; color:#64748b; padding:4px 6px; background:#f1f5f9; border-radius:6px;">${singleLabel}</span>`;
 
-      container.innerHTML = `
+      const nextMapHtml = `
         ${floorPlanHtml}
         <div class="rackmap-card">
           <div class="rm-head">
@@ -10406,8 +10638,36 @@ function onFallbackScanSuccess(decodedText) {
         </div>
       `;
 
-      const fpEl = document.getElementById('floorPlanScroll');
-      if (fpEl && prevFpScroll > 0) fpEl.scrollLeft = prevFpScroll;
+      // 화면 내용이 완전히 동일하면 DOM을 재생성하지 않아 스크롤·터치 끊김 원천 차단
+      if (container._lastMapHtml === nextMapHtml && lastRenderedMapKey === curMapKey) {
+        bindMapScrollTrackers(curMapKey);
+        return;
+      }
+
+      const targetGridScroll = (curMapKey === lastRenderedMapKey)
+        ? prevGridScroll
+        : (mapGridScrollByKey[curMapKey] || 0);
+      const targetRunScroll = (curMapKey === lastRenderedMapKey) ? prevRunScroll : 0;
+
+      container.innerHTML = nextMapHtml;
+      container._lastMapHtml = nextMapHtml;
+      lastRenderedMapKey = curMapKey;
+
+      const restoreScrollNow = () => {
+        const fpEl = document.getElementById('floorPlanScroll');
+        if (fpEl && prevFpScroll > 0) fpEl.scrollLeft = prevFpScroll;
+        const gridEl = document.getElementById('rmGridScroll');
+        if (gridEl && targetGridScroll > 0) gridEl.scrollLeft = targetGridScroll;
+        const runEl = container.querySelector('.rm-run-list');
+        if (runEl && targetRunScroll > 0) runEl.scrollLeft = targetRunScroll;
+        if (prevWinY > 0 && Math.abs((window.scrollY || 0) - prevWinY) > 4) {
+          window.scrollTo(0, prevWinY);
+        }
+      };
+
+      restoreScrollNow();
+      requestAnimationFrame(restoreScrollNow);
+      bindMapScrollTrackers(curMapKey);
     }
 
     function onMapCellClick(locCode) {
@@ -12020,6 +12280,7 @@ function onFallbackScanSuccess(decodedText) {
             <div class="ib-plt-row-top">
               <strong style="font-size:12.5px; color:#0f172a;">#${idx + 1} PLT · ${totEa.toLocaleString()} EA</strong>
               <div class="ib-plt-row-acts">
+                <button type="button" class="btn-xs" style="background:#0f172a; color:#fff; border-color:#0f172a;" onclick="openLabelPrintFromInboundItem(${idx})">🏷️ 라벨</button>
                 <button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1;" onclick="duplicateIbPallet(${idx})">📋 복제</button>
                 <button type="button" class="btn-xs" onclick="editIbPallet(${idx})">수정</button>
                 <button type="button" class="btn-xs" style="color:#dc2626;" onclick="deleteIbPallet(${idx})">삭제</button>
@@ -13564,6 +13825,680 @@ function onFallbackScanSuccess(decodedText) {
       } catch (e) {
         showToast('⚠️ 비교 사진 합성 실패 (폰에서 직접 촬영·첨부한 사진으로 시도해 주세요)');
       }
+    }
+
+    // ================= v33: 장기 누적 이력 기반 실사 오차 원인 자동 진단 =================
+    let diagServerCache = new Map(); // loc -> response json
+    let diagFetchInFlightLoc = '';
+
+    function calcDaysAgoYmd(dtStr) {
+      const m = String(dtStr || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (!m) return null;
+      const d = new Date(+m[1], +m[2] - 1, +m[3]);
+      const now = new Date();
+      const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      return Math.max(0, Math.floor((today.getTime() - d.getTime()) / 86400000));
+    }
+
+    function collectCurrentAuditDiscrepancyState() {
+      let totalSys = 0, totalAct = 0;
+      const diffItems = [];
+      const skus = new Set();
+      const pallets = new Set();
+
+      if (currentAuditModalRows.length > 0) {
+        currentAuditModalRows.forEach((row, idx) => {
+          const el = document.getElementById(`auditAct_${idx}`);
+          const act = el ? (Number(el.value) || 0) : row.sysQty;
+          totalSys += row.sysQty;
+          totalAct += act;
+          if (row.skuId) skus.add(row.skuId.toUpperCase());
+          if (isValidLotToken(row.palletId)) pallets.add(row.palletId.toUpperCase());
+          const d = act - row.sysQty;
+          if (d !== 0) {
+            diffItems.push({ skuId: row.skuId, skuName: row.skuName, palletId: row.palletId || '', sysQty: row.sysQty, actQty: act, diff: d, pack: row.packQty || 1 });
+          }
+        });
+      }
+      currentFoundItems.forEach((it, fIdx) => {
+        const el = document.getElementById(`foundAct_${fIdx}`);
+        const qty = el ? (Number(el.value) || 0) : (Number(it.actualQty) || 0);
+        totalAct += qty;
+        if (it.skuId) skus.add(String(it.skuId).toUpperCase());
+        if (isValidLotToken(it.palletId)) pallets.add(String(it.palletId).toUpperCase());
+        if (qty > 0) {
+          diffItems.push({ skuId: it.skuId, skuName: it.skuName, palletId: it.palletId || '', sysQty: 0, actQty: qty, diff: qty, pack: it.packQty || 1, isExtra: true });
+        }
+      });
+
+      const netDiff = totalAct - totalSys;
+      const hasDiscrepancy = diffItems.length > 0 || currentFoundItems.length > 0;
+      return {
+        loc: currentAuditLoc,
+        totalSys, totalAct, netDiff,
+        absNetDiff: Math.abs(netDiff),
+        hasDiscrepancy,
+        diffItems,
+        skus: Array.from(skus),
+        pallets: Array.from(pallets)
+      };
+    }
+
+    function resetAndRunAuditDiagnosis(loc, matchedSys) {
+      const box = document.getElementById('auditDiagBox');
+      if (!box) return;
+      const st = collectCurrentAuditDiscrepancyState();
+      const hasAlloc = wmsAllocByLocMap.has(loc) || (matchedSys || []).some(r => (Number(r.holdQty) || 0) > 0);
+      if (st.hasDiscrepancy || hasAlloc) {
+        renderAuditDiagnosisBox(false);
+        if (st.hasDiscrepancy) {
+          fetchDeepDiagnosisForCurrentLoc(false);
+        }
+      } else {
+        // 오차 없어도 1-tap 정밀진단 진입바를 작게 표시
+        box.style.display = 'block';
+        box.className = 'diag-box diag-ok';
+        box.innerHTML = `
+          <div class="diag-head" style="margin-bottom:0;">
+            <span class="diag-title">💡 오차 원인 자동 진단 (전산 일치 상태)</span>
+            <button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1; background:#fff;" onclick="fetchDeepDiagnosisForCurrentLoc(true)">🔎 장기이력 진단</button>
+          </div>
+        `;
+      }
+    }
+
+    function refreshAuditDiagnosisLocal(autoFetchServer) {
+      const st = collectCurrentAuditDiscrepancyState();
+      renderAuditDiagnosisBox(false);
+      if (st.hasDiscrepancy && !diagServerCache.has(currentAuditLoc) && diagFetchInFlightLoc !== currentAuditLoc) {
+        fetchDeepDiagnosisForCurrentLoc(false);
+      } else if (autoFetchServer) {
+        fetchDeepDiagnosisForCurrentLoc(true);
+      }
+    }
+
+    async function fetchDeepDiagnosisForCurrentLoc(forceReload) {
+      const loc = currentAuditLoc;
+      if (!loc) return;
+      if (!forceReload && diagServerCache.has(loc)) {
+        renderAuditDiagnosisBox(false);
+        return;
+      }
+      const st = collectCurrentAuditDiscrepancyState();
+      diagFetchInFlightLoc = loc;
+      renderAuditDiagnosisBox(true);
+
+      try {
+        const url = `${GAS_API_URL}?action=diagnoseDiff&loc=${encodeURIComponent(loc)}&skus=${encodeURIComponent(st.skus.join(','))}&pallets=${encodeURIComponent(st.pallets.join(','))}&t=${Date.now()}`;
+        const res = await fetch(url);
+        const json = await res.json();
+        if (json && json.success) {
+          diagServerCache.set(loc, json);
+        }
+      } catch (e) {
+        // fallback: try legacy history endpoint if Code.gs hasn't been updated yet
+        try {
+          const res2 = await fetch(`${GAS_API_URL}?action=history&loc=${encodeURIComponent(loc)}&limit=120&t=${Date.now()}`);
+          const j2 = await res2.json();
+          if (j2 && j2.success) {
+            diagServerCache.set(loc, {
+              success: true,
+              loc: loc,
+              archiveRange: j2.archiveRange || { oldestDate: '', newestDate: '', spanDays: 30, totalRows: (j2.items || []).length },
+              locEvents: j2.items || [],
+              palletEvents: [],
+              skuEvents: []
+            });
+          }
+        } catch (e2) {}
+      } finally {
+        if (diagFetchInFlightLoc === loc) diagFetchInFlightLoc = '';
+        if (currentAuditLoc === loc) {
+          renderAuditDiagnosisBox(false);
+        }
+      }
+    }
+
+    function applyDiagMemoSuggestion(reasonTxt) {
+      const el = document.getElementById('auditModalMemo');
+      if (!el || !reasonTxt) return;
+      if (!el.value.includes(reasonTxt)) {
+        el.value = el.value ? `${el.value}, ${reasonTxt}` : reasonTxt;
+      }
+      showToast(`💬 메모에 "${reasonTxt}" 반영됨`);
+    }
+
+    function renderAuditDiagnosisBox(isLoadingServer) {
+      const box = document.getElementById('auditDiagBox');
+      if (!box || !currentAuditLoc) return;
+
+      const st = collectCurrentAuditDiscrepancyState();
+      const loc = currentAuditLoc;
+      const clues = [];
+
+      // 1) 로컬 0초 진단: 미확정 출고·이동 할당 대조
+      const alloc = wmsAllocByLocMap.get(loc);
+      const sysHoldSum = currentAuditModalRows.reduce((acc, r) => acc + (Number(r.holdQty) || 0), 0);
+      if (alloc || sysHoldSum > 0) {
+        const aQty = alloc ? (Number(alloc.qty) || 0) : sysHoldSum;
+        const exactHit = (st.netDiff < 0 && aQty > 0 && Math.abs(st.netDiff) === aQty);
+        clues.push({
+          sev: exactHit ? 'high' : 'warn',
+          text: exactHit
+            ? `🎯 <b>오차 수량(${Math.abs(st.netDiff).toLocaleString()}EA)과 미확정 출고할당이 정확히 일치합니다!</b> (${alloc && alloc.toLoc ? '→ ' + escapeHtml(alloc.toLoc) : '할당 대기'}${alloc && alloc.reason ? ' · ' + escapeHtml(alloc.reason) : ''})`
+            : `🔒 이 자리에 <b>미확정 출고·이동 할당 ${aQty.toLocaleString()}EA</b>가 잡혀 있습니다. 작업자가 먼저 출고/피킹했을 가능성이 높습니다.`,
+          memoTag: '출고미차감',
+          jumpLoc: ''
+        });
+      }
+
+      // 2) 로컬 0초 진단: 같은 파렛트ID(제조LOT) 또는 동일 오차수량이 타 랙에 있는지 스캔
+      if (st.hasDiscrepancy) {
+        st.diffItems.forEach(di => {
+          if (di.diff < 0 && isValidLotToken(di.palletId)) {
+            const otherPalLocs = (auditPalletIndex.get(di.palletId.toUpperCase()) || []).filter(r => r.loc !== loc && r.sysQty > 0);
+            if (otherPalLocs.length > 0) {
+              const first = otherPalLocs[0];
+              clues.push({
+                sev: 'high',
+                text: `🏷️ 동일 제조LOT(파렛트ID <b>${escapeHtml(di.palletId)}</b>)가 타 랙 <b>${escapeHtml(first.loc)}</b> (${first.sysQty.toLocaleString()}EA)에도 존재합니다.`,
+                memoTag: `오적치(타랙:${first.loc})`,
+                jumpLoc: first.loc
+              });
+            }
+          }
+          if (di.diff !== 0 && di.skuId) {
+            const absD = Math.abs(di.diff);
+            const sameQtyOther = auditSysRows.find(r =>
+              r.loc !== loc && r.skuId === di.skuId && r.sysQty === absD && r.zone === normalizeZone(parseCodeParts(loc, selectedFloor).zone)
+            );
+            if (sameQtyOther) {
+              clues.push({
+                sev: 'info',
+                text: `📍 같은 구역 <b>${escapeHtml(sameQtyOther.loc)}</b>에 동일 품목·동일 수량(<b>${absD.toLocaleString()}EA</b>)이 보관 중입니다. (인접 랙 혼동·자리바뀜 점검)`,
+                memoTag: `인접랙확인(${sameQtyOther.loc})`,
+                jumpLoc: sameQtyOther.loc
+              });
+            }
+          }
+        });
+      }
+
+      // 3) 서버 장기 누적 이력(이동이력 + 이동이력_아카이브 전체) 정밀 진단
+      const srv = diagServerCache.get(loc);
+      let rangeLabel = '';
+      if (srv) {
+        const ar = srv.archiveRange || {};
+        if (ar.oldestDate && ar.newestDate) {
+          rangeLabel = `${ar.spanDays || 0}일치 (${ar.oldestDate} ~ ${ar.newestDate})`;
+        } else if (ar.totalRows > 0) {
+          rangeLabel = `누적 ${ar.totalRows.toLocaleString()}행 분석`;
+        }
+
+        const locEvs = Array.isArray(srv.locEvents) ? srv.locEvents : [];
+        const palEvs = Array.isArray(srv.palletEvents) ? srv.palletEvents : [];
+        const skuEvs = Array.isArray(srv.skuEvents) ? srv.skuEvents : [];
+
+        // 3A. 오차 수량(|diff|)과 정확히 일치하는 과거 이동·피킹·할당 기록 탐색 (기간 무제한!)
+        const targetAbsQtys = new Set(st.diffItems.map(d => Math.abs(d.diff)).filter(x => x > 0));
+        if (st.absNetDiff > 0) targetAbsQtys.add(st.absNetDiff);
+
+        const exactLocMatch = locEvs.find(ev => targetAbsQtys.has(Number(ev.qty) || 0));
+        if (exactLocMatch) {
+          const daysAgo = calcDaysAgoYmd(exactLocMatch.dt);
+          const agoTxt = daysAgo !== null ? `${daysAgo}일 전` : '';
+          const route = (exactLocMatch.fromLoc && exactLocMatch.toLoc) ? `${exactLocMatch.fromLoc} → ${exactLocMatch.toLoc}` : (exactLocMatch.toLoc || exactLocMatch.fromLoc);
+          clues.push({
+            sev: 'high',
+            text: `🎯 <b>오차 수량 일치 이력 발견 (${agoTxt} · ${escapeHtml(exactLocMatch.dt)}):</b> [${escapeHtml(exactLocMatch.type)}] ${escapeHtml(route)} · <b>${(Number(exactLocMatch.qty) || 0).toLocaleString()}EA</b>${exactLocMatch.worker ? ' (작업자:' + escapeHtml(exactLocMatch.worker) + ')' : ''}`,
+            memoTag: `${exactLocMatch.type}이력확인(${exactLocMatch.dt.slice(0, 10)})`,
+            jumpLoc: (exactLocMatch.toLoc && exactLocMatch.toLoc !== loc && /^(B?\d+F)-/.test(exactLocMatch.toLoc)) ? exactLocMatch.toLoc : ''
+          });
+        }
+
+        // 3B. 묵은 재고 판별 (이 로케이션 마지막 변동이 60일 이상 전이거나 기록 자체가 없음)
+        if (locEvs.length > 0) {
+          const latest = locEvs[0];
+          const oldest = locEvs[locEvs.length - 1];
+          const latestDays = calcDaysAgoYmd(latest.dt);
+          if (latestDays !== null && latestDays >= 60) {
+            clues.push({
+              sev: 'stale',
+              text: `📦 <b>장기 묵은 재고 (마지막 변동 ${latestDays}일 전):</b> 최근 기록 ${escapeHtml(latest.dt)} [${escapeHtml(latest.type)} ${Number(latest.qty).toLocaleString()}EA] · 최초 확인 ${escapeHtml(oldest.dt.slice(0, 10))}`,
+              memoTag: `묵은재고(${latestDays}일무변동)`,
+              jumpLoc: ''
+            });
+          } else if (!exactLocMatch) {
+            const route = (latest.fromLoc && latest.toLoc) ? `${latest.fromLoc} → ${latest.toLoc}` : (latest.toLoc || latest.fromLoc);
+            clues.push({
+              sev: 'info',
+              text: `🕒 이 자리 최근 변동 (${latestDays !== null ? latestDays + '일 전' : ''} · ${escapeHtml(latest.dt)}): [${escapeHtml(latest.type)}] ${escapeHtml(route)} · <b>${(Number(latest.qty) || 0).toLocaleString()}EA</b>`,
+              memoTag: '',
+              jumpLoc: ''
+            });
+          }
+        } else if (ar.totalRows > 0) {
+          clues.push({
+            sev: 'stale',
+            text: `📦 보유 이력 전체(${escapeHtml(rangeLabel || '아카이브')}) 동안 이 로케이션의 이동·변동 기록이 0건입니다. <b>장기 묵은 재고</b>이거나 과거 일괄 적치 품목입니다.`,
+            memoTag: '장기묵은재고(이력없음)',
+            jumpLoc: ''
+          });
+        }
+
+        // 3C. 타 랙으로 이동된 동일 파렛트(제조LOT) 추적 (실물 부족/0일 때 특히 강력!)
+        if (palEvs.length > 0) {
+          const topPal = palEvs[0];
+          const dAgo = calcDaysAgoYmd(topPal.dt);
+          const route = (topPal.fromLoc && topPal.toLoc) ? `${topPal.fromLoc} → ${topPal.toLoc}` : (topPal.toLoc || topPal.fromLoc);
+          clues.push({
+            sev: 'high',
+            text: `🏷️ <b>동일 파렛트(${escapeHtml(topPal.palletId)}) 타 랙 이력 (${dAgo !== null ? dAgo + '일 전' : ''} · ${escapeHtml(topPal.dt)}):</b> ${escapeHtml(route)} · ${(Number(topPal.qty) || 0).toLocaleString()}EA`,
+            memoTag: `파렛트이동(${topPal.toLoc || topPal.fromLoc})`,
+            jumpLoc: (topPal.toLoc && topPal.toLoc !== loc && /^(B?\d+F)-/.test(topPal.toLoc)) ? topPal.toLoc : ''
+          });
+        }
+
+        // 3D. 동일 SKU 타 랙 이동 중 오차 수량과 일치하는 건 추적
+        if (!exactLocMatch && skuEvs.length > 0 && targetAbsQtys.size > 0) {
+          const skuQtyHit = skuEvs.find(ev => targetAbsQtys.has(Number(ev.qty) || 0));
+          if (skuQtyHit) {
+            const dAgo = calcDaysAgoYmd(skuQtyHit.dt);
+            const route = (skuQtyHit.fromLoc && skuQtyHit.toLoc) ? `${skuQtyHit.fromLoc} → ${skuQtyHit.toLoc}` : (skuQtyHit.toLoc || skuQtyHit.fromLoc);
+            clues.push({
+              sev: 'info',
+              text: `🔎 동일 SKU 타 랙에서 오차 수량(${(Number(skuQtyHit.qty) || 0).toLocaleString()}EA) 일치 이동 발견 (${dAgo !== null ? dAgo + '일 전' : ''} · ${escapeHtml(skuQtyHit.dt)}): ${escapeHtml(route)}`,
+              memoTag: '전산미반영',
+              jumpLoc: (skuQtyHit.toLoc && skuQtyHit.toLoc !== loc && /^(B?\d+F)-/.test(skuQtyHit.toLoc)) ? skuQtyHit.toLoc : ''
+            });
+          }
+        }
+      }
+
+      if (!st.hasDiscrepancy && clues.length === 0 && !isLoadingServer) {
+        box.style.display = 'block';
+        box.className = 'diag-box diag-ok';
+        box.innerHTML = `
+          <div class="diag-head" style="margin-bottom:0;">
+            <span class="diag-title">💡 오차 원인 자동 진단 (전산 일치)</span>
+            <button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1; background:#fff;" onclick="fetchDeepDiagnosisForCurrentLoc(true)">🔎 장기이력 진단</button>
+          </div>
+        `;
+        return;
+      }
+
+      const hasHigh = clues.some(c => c.sev === 'high');
+      box.style.display = 'block';
+      box.className = `diag-box ${hasHigh ? 'diag-high' : (st.hasDiscrepancy ? '' : 'diag-ok')}`;
+
+      const diffTag = st.hasDiscrepancy
+        ? (st.netDiff > 0 ? `과잉 +${st.netDiff.toLocaleString()}EA` : (st.netDiff < 0 ? `부족 ${st.netDiff.toLocaleString()}EA` : '전산외·교체'))
+        : '점검';
+
+      const cluesHtml = clues.map(c => {
+        const cls = c.sev === 'high' ? ' sev-high' : (c.sev === 'stale' ? ' sev-stale' : (c.sev === 'info' ? ' sev-info' : ''));
+        const safeTag = String(c.memoTag || '').replace(/'/g, "\\'");
+        const safeJump = String(c.jumpLoc || '').replace(/'/g, "\\'");
+        return `
+          <div class="diag-clue${cls}">
+            <div>${c.text}</div>
+            ${(c.memoTag || c.jumpLoc) ? `
+              <div class="diag-clue-acts">
+                ${c.memoTag ? `<button type="button" class="btn-xs" style="background:#fff; border-color:#d97706; color:#92400e;" onclick="applyDiagMemoSuggestion('${safeTag}')">✏️ 메모 반영</button>` : ''}
+                ${c.jumpLoc ? `<button type="button" class="btn-xs" style="background:#fff; border-color:#0284c7; color:#0369a1;" onclick="openAuditModalForCode('${safeJump}')">📍 ${escapeHtml(c.jumpLoc)} 열기</button>` : ''}
+              </div>
+            ` : ''}
+          </div>
+        `;
+      }).join('');
+
+      const loadingHtml = isLoadingServer
+        ? '<div style="font-size:11.5px; color:#0369a1; font-weight:800; padding:4px 2px;">⏳ 장기 누적 이력(아카이브 포함) 전체 대조 중...</div>'
+        : '';
+
+      box.innerHTML = `
+        <div class="diag-head">
+          <span class="diag-title">💡 오차 원인 자동 진단 (${escapeHtml(diffTag)})${rangeLabel ? ` · <span style="font-weight:700; opacity:0.85;">${escapeHtml(rangeLabel)}</span>` : ''}</span>
+          <div style="display:flex; gap:4px;">
+            <button type="button" class="btn-xs" style="background:#fff; border-color:#0284c7; color:#0369a1;" onclick="fetchDeepDiagnosisForCurrentLoc(true)">🔄 재진단</button>
+            <button type="button" class="btn-xs" style="background:#fff;" onclick="openHistoryModal(currentAuditLoc)">📜 전체이력</button>
+          </div>
+        </div>
+        ${loadingHtml}
+        ${cluesHtml || (!isLoadingServer ? '<div style="font-size:11.5px; color:#64748b;">장기 이력에서 직접 일치하는 변동 기록이 없습니다. [📜 전체이력]에서 SKU 전체 이동 경로를 확인해 보세요.</div>' : '')}
+      `;
+    }
+
+    // ================= v33: 오프라인 벡터 Code 128B 바코드 생성기 + 파렛트/잔량박스 식별표 1초 인쇄 =================
+    const CODE128_PATTERNS = [
+      '212222','222122','222221','121223','121322','131222','122213','122312','132212','221213',
+      '221312','231212','112232','122132','122231','113222','123122','123221','223211','221132',
+      '221231','213212','223112','312131','311222','321122','321221','312212','322112','322211',
+      '212123','212321','232121','111323','131123','131321','112313','132113','132311','211313',
+      '231113','231311','112133','112331','132131','113123','113321','133121','313121','211331',
+      '231131','213113','213311','213131','311123','311321','331121','312113','312311','332111',
+      '314111','221411','431111','111224','111422','121124','121421','141122','141221','112214',
+      '112412','122114','122411','142112','142211','241211','221114','413111','241112','134111',
+      '111242','121142','121241','114212','124112','124211','411212','421112','421211','212141',
+      '214121','412121','111143','111341','131141','114113','114311','411113','411311','113141',
+      '114131','311141','411131','211412','211214','211232','2331112'
+    ];
+
+    function buildCode128Svg(rawText, barHeight) {
+      const clean = String(rawText || '').replace(/[^\x20-\x7E]/g, '').trim();
+      if (!clean) return '';
+      const h = barHeight || 48;
+      const codes = [104]; // Start Code B
+      let sum = 104;
+      for (let i = 0; i < clean.length; i++) {
+        const val = clean.charCodeAt(i) - 32;
+        if (val < 0 || val > 94) continue;
+        codes.push(val);
+        sum += val * (i + 1);
+      }
+      codes.push(sum % 103); // Check digit
+      codes.push(106);       // Stop code
+
+      const quiet = 10;
+      let x = quiet;
+      const rects = [];
+      for (let c = 0; c < codes.length; c++) {
+        const pat = CODE128_PATTERNS[codes[c]];
+        if (!pat) continue;
+        for (let j = 0; j < pat.length; j++) {
+          const w = parseInt(pat[j], 10);
+          if (j % 2 === 0) {
+            rects.push(`<rect x="${x}" y="0" width="${w}" height="${h}" fill="#000"/>`);
+          }
+          x += w;
+        }
+      }
+      const totalW = x + quiet;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges"><rect x="0" y="0" width="${totalW}" height="${h}" fill="#fff"/>${rects.join('')}</svg>`;
+    }
+
+    let lblPrintSourceCards = []; // [{ date, inType, pltTag, skuId, skuName, pack, fullBoxes, fullEa, partialBoxes, partialEa, totalEa, prodLot, expDate, loc, memo, hasPartial }]
+    let lblPrintSize = 'a4-half';
+
+    function setLabelPrintSize(sz) {
+      lblPrintSize = sz;
+      document.querySelectorAll('#lblSizeSeg .seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.lsz === sz);
+      });
+      renderLabelPrintArea();
+    }
+
+    function openLabelPrintFromInboundItem(palletIdx) {
+      const sess = getActiveInboundSession();
+      const skuId = String((document.getElementById('ibEditSkuId') || {}).value || '').trim().toUpperCase();
+      const skuName = String((document.getElementById('ibEditSkuName') || {}).value || '').trim();
+      const inType = String((document.getElementById('ibEditType') || {}).value || sess.inType || '일반입고');
+      const pack = Math.max(1, Number((document.getElementById('ibEditPack') || {}).value) || 1);
+      const itemMemo = String((document.getElementById('ibEditMemo') || {}).value || '').trim();
+      const defaultLoc = (ibEditAssignedLocs && ibEditAssignedLocs[0]) ? ibEditAssignedLocs[0] : '';
+
+      const cards = [];
+      if (palletIdx >= 0 && ibEditPallets[palletIdx]) {
+        const p = ibEditPallets[palletIdx];
+        const fb = Number(p.fullBoxes) || 0;
+        const pb = Number(p.partialBoxes) || 0;
+        const pe = Number(p.partialEa) || 0;
+        cards.push({
+          date: sess.date || getTodayYmd(),
+          inType: inType,
+          pltTag: `${palletIdx + 1} / ${ibEditPallets.length} PLT`,
+          skuId: skuId || '미등록',
+          skuName: skuName || '',
+          pack: pack,
+          fullBoxes: fb,
+          fullEa: fb * pack,
+          partialBoxes: pb,
+          partialEa: pe,
+          totalEa: (fb * pack) + pe,
+          prodLot: p.prodLot || '',
+          expDate: p.expDate || '',
+          loc: ibEditAssignedLocs[palletIdx] || defaultLoc,
+          memo: [p.partialNote || '', itemMemo].filter(Boolean).join(' / '),
+          hasPartial: (pb > 0 || pe > 0)
+        });
+      } else if (ibEditPallets.length > 0) {
+        ibEditPallets.forEach((p, idx) => {
+          const fb = Number(p.fullBoxes) || 0;
+          const pb = Number(p.partialBoxes) || 0;
+          const pe = Number(p.partialEa) || 0;
+          cards.push({
+            date: sess.date || getTodayYmd(),
+            inType: inType,
+            pltTag: `${idx + 1} / ${ibEditPallets.length} PLT`,
+            skuId: skuId || '미등록',
+            skuName: skuName || '',
+            pack: pack,
+            fullBoxes: fb,
+            fullEa: fb * pack,
+            partialBoxes: pb,
+            partialEa: pe,
+            totalEa: (fb * pack) + pe,
+            prodLot: p.prodLot || '',
+            expDate: p.expDate || '',
+            loc: ibEditAssignedLocs[idx] || defaultLoc,
+            memo: [p.partialNote || '', itemMemo].filter(Boolean).join(' / '),
+            hasPartial: (pb > 0 || pe > 0)
+          });
+        });
+      } else {
+        // 파렛트 미입력 상태(PDA 수량만 있을 때)도 즉시 식별표 생성 가능
+        const curItem = (sess.items || []).find(x => x.id === ibEditingItemId) || {};
+        const pdaN = Number(curItem.pdaNormQty) || 0;
+        const asn = Number((document.getElementById('ibEditAsnQty') || {}).value) || 0;
+        const baseEa = pdaN > 0 ? pdaN : asn;
+        const fb = Math.floor(baseEa / pack);
+        const rem = baseEa % pack;
+        cards.push({
+          date: sess.date || getTodayYmd(),
+          inType: inType,
+          pltTag: '1 PLT',
+          skuId: skuId || '미등록',
+          skuName: skuName || '',
+          pack: pack,
+          fullBoxes: fb,
+          fullEa: fb * pack,
+          partialBoxes: rem > 0 ? 1 : 0,
+          partialEa: rem,
+          totalEa: baseEa,
+          prodLot: (Array.isArray(curItem.pdaLots) && curItem.pdaLots[0]) || curItem.defaultLot || '',
+          expDate: curItem.pdaExp || curItem.defaultExp || '',
+          loc: defaultLoc,
+          memo: itemMemo,
+          hasPartial: rem > 0
+        });
+      }
+
+      openLabelPrintModalWithCards(cards, defaultLoc);
+    }
+
+    function openLabelPrintFromAudit() {
+      const loc = currentAuditLoc || '';
+      const memo = String((document.getElementById('auditModalMemo') || {}).value || '').trim();
+      const cards = [];
+
+      if (currentAuditModalRows.length > 0) {
+        currentAuditModalRows.forEach((row, idx) => {
+          const el = document.getElementById(`auditAct_${idx}`);
+          const act = el ? (Number(el.value) || 0) : row.sysQty;
+          if (act <= 0 && currentAuditModalRows.length > 1) return;
+          const pack = row.packQty > 0 ? row.packQty : 1;
+          const fb = Math.floor(act / pack);
+          const rem = act % pack;
+          cards.push({
+            date: getTodayYmd(),
+            inType: '재고식별표',
+            pltTag: `${idx + 1} / ${currentAuditModalRows.length}`,
+            skuId: row.skuId,
+            skuName: row.skuName,
+            pack: pack,
+            fullBoxes: fb,
+            fullEa: fb * pack,
+            partialBoxes: rem > 0 ? 1 : 0,
+            partialEa: rem,
+            totalEa: act,
+            prodLot: row.palletId || row.lot || '',
+            expDate: row.expDate || '',
+            loc: loc,
+            memo: memo,
+            hasPartial: rem > 0
+          });
+        });
+      }
+      currentFoundItems.forEach((it, idx) => {
+        const pack = it.packQty > 0 ? it.packQty : 1;
+        const act = Number(it.actualQty) || 0;
+        const fb = Math.floor(act / pack);
+        const rem = act % pack;
+        cards.push({
+          date: getTodayYmd(),
+          inType: '실물식별표',
+          pltTag: `추가 #${idx + 1}`,
+          skuId: it.skuId,
+          skuName: it.skuName,
+          pack: pack,
+          fullBoxes: fb,
+          fullEa: fb * pack,
+          partialBoxes: rem > 0 ? 1 : 0,
+          partialEa: rem,
+          totalEa: act,
+          prodLot: it.palletId || it.lot || '',
+          expDate: it.expDate || '',
+          loc: loc,
+          memo: memo,
+          hasPartial: rem > 0
+        });
+      });
+
+      if (cards.length === 0) {
+        showToast('식별표를 출력할 품목 정보가 없습니다.');
+        return;
+      }
+      openLabelPrintModalWithCards(cards, loc);
+    }
+
+    function openLabelPrintModalWithCards(cards, initLoc) {
+      lblPrintSourceCards = cards;
+      const locInp = document.getElementById('lblOverrideLoc');
+      if (locInp) locInp.value = initLoc || '';
+      const cntInp = document.getElementById('lblCopyCount');
+      if (cntInp) cntInp.value = '1';
+      renderLabelPrintArea();
+      document.getElementById('labelPrintModal').classList.add('open');
+    }
+
+    function closeLabelPrintModal() {
+      document.body.classList.remove('print-mode-label');
+      document.getElementById('labelPrintModal').classList.remove('open');
+    }
+
+    function renderLabelPrintArea() {
+      const area = document.getElementById('labelPrintArea');
+      if (!area) return;
+      const bcMode = (document.getElementById('lblBarcodeMode') || {}).value || 'BOTH';
+      const overrideLoc = String((document.getElementById('lblOverrideLoc') || {}).value || '').trim().toUpperCase();
+      const copies = Math.min(10, Math.max(1, Number((document.getElementById('lblCopyCount') || {}).value) || 1));
+      const szCls = `sz-${lblPrintSize}`;
+
+      const expanded = [];
+      for (let c = 0; c < copies; c++) {
+        lblPrintSourceCards.forEach(card => expanded.push(card));
+      }
+
+      area.innerHTML = expanded.map(card => {
+        const useLoc = overrideLoc || card.loc || '';
+        const bcHtmlParts = [];
+        if ((bcMode === 'BOTH' || bcMode === 'SKU') && card.skuId) {
+          bcHtmlParts.push(`
+            <div class="lbl-bc-item">
+              ${buildCode128Svg(card.skuId, 46)}
+              <div class="lbl-bc-txt">SKU: ${escapeHtml(card.skuId)}</div>
+            </div>
+          `);
+        }
+        if ((bcMode === 'BOTH' || bcMode === 'LOC') && useLoc) {
+          bcHtmlParts.push(`
+            <div class="lbl-bc-item">
+              ${buildCode128Svg(useLoc, 46)}
+              <div class="lbl-bc-txt">LOC: ${escapeHtml(useLoc)}</div>
+            </div>
+          `);
+        }
+        if (bcMode === 'LOT' && card.prodLot) {
+          bcHtmlParts.push(`
+            <div class="lbl-bc-item">
+              ${buildCode128Svg(card.prodLot, 46)}
+              <div class="lbl-bc-txt">LOT: ${escapeHtml(card.prodLot)}</div>
+            </div>
+          `);
+        }
+
+        return `
+          <div class="lbl-card ${szCls}">
+            <div>
+              <div class="lbl-top-bar">
+                <span>${escapeHtml(card.date)} · ${escapeHtml(card.inType)} · ${escapeHtml(card.pltTag)}</span>
+                ${card.hasPartial ? '<span class="lbl-partial-flag">★ 상단 잔량박스 포함</span>' : '<span>완박스 파렛트</span>'}
+              </div>
+              <div class="lbl-sku-id">${escapeHtml(card.skuId)}</div>
+              <div class="lbl-sku-name">${escapeHtml(card.skuName || '-')}</div>
+
+              <div class="lbl-qty-box">
+                <div class="lbl-qty-cell">
+                  <div class="lbl-qty-lbl">완박스 (입수 ${card.pack})</div>
+                  <div class="lbl-qty-val">${card.fullBoxes.toLocaleString()}박스</div>
+                  <div class="lbl-qty-sub">${card.fullEa.toLocaleString()} EA</div>
+                </div>
+                <div class="lbl-qty-cell${card.hasPartial ? ' partial-hi' : ''}">
+                  <div class="lbl-qty-lbl">🔸 잔량박스</div>
+                  <div class="lbl-qty-val">${card.hasPartial ? `${card.partialBoxes}박스` : '-'}</div>
+                  <div class="lbl-qty-sub">${card.hasPartial ? `${card.partialEa.toLocaleString()} EA` : '없음'}</div>
+                </div>
+                <div class="lbl-qty-cell">
+                  <div class="lbl-qty-lbl">총 합계 (EA)</div>
+                  <div class="lbl-qty-val">${card.totalEa.toLocaleString()}</div>
+                  <div class="lbl-qty-sub">EA</div>
+                </div>
+              </div>
+
+              <div class="lbl-meta-grid">
+                <div class="lbl-meta-item">
+                  <div class="lbl-meta-k">제조 LOT (파렛트ID)</div>
+                  <div class="lbl-meta-v">${escapeHtml(card.prodLot || '-')}</div>
+                </div>
+                <div class="lbl-meta-item">
+                  <div class="lbl-meta-k">유통기한 (EXP)</div>
+                  <div class="lbl-meta-v">${escapeHtml(card.expDate || '-')}</div>
+                </div>
+              </div>
+
+              <div class="lbl-loc-banner">
+                <div>
+                  <div class="lbl-meta-k">적치 / 배정 로케이션</div>
+                  <div class="lbl-loc-code">${escapeHtml(useLoc || '미배정 (도크 대기)')}</div>
+                </div>
+                ${card.memo ? `<div style="font-size:12px; font-weight:800; text-align:right; max-width:45%;">${escapeHtml(card.memo)}</div>` : ''}
+              </div>
+            </div>
+
+            ${bcHtmlParts.length > 0 ? `<div class="lbl-bc-row">${bcHtmlParts.join('')}</div>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    function executeLabelPrint() {
+      document.body.classList.add('print-mode-label');
+      setTimeout(() => {
+        window.print();
+        setTimeout(() => {
+          document.body.classList.remove('print-mode-label');
+        }, 600);
+      }, 80);
     }
 
     function showToast(msg) {
