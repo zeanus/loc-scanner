@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-10-v33.2-all-in-one -->
+  <!-- Build: 2026-12-11-v34-heatmap-fast-pwa -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -1945,6 +1945,85 @@
     .lbl-card.sz-t100x100 .lbl-bc-item svg { height: 34px; }
     .lbl-bc-txt { font-size: 11px; font-weight: 900; letter-spacing: 1px; margin-top: 2px; color: #000; }
 
+    /* ================= v34: 실사 전용 히트맵 모드 + PWA 자동 업데이트 배너 ================= */
+    .pwa-update-bar {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 12px;
+      background: linear-gradient(90deg, #065f46 0%, #0d9488 100%);
+      color: #ecfdf5; border-bottom: 1px solid #34d399;
+      font-size: 12px; font-weight: 800;
+      animation: slideDown 0.18s ease-out;
+    }
+    .pwa-update-bar.show { display: flex; }
+    .pwa-update-btn {
+      padding: 5px 11px; border: none; border-radius: 7px;
+      background: #fef08a; color: #0f172a; font-size: 12px; font-weight: 900;
+      cursor: pointer; white-space: nowrap;
+      box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+    }
+    .pwa-update-btn:active { transform: scale(0.96); }
+
+    .rm-ctrl-btn.on-heat {
+      background: linear-gradient(135deg, #ea580c 0%, #dc2626 100%);
+      color: #fff; border-color: #ea580c;
+      box-shadow: 0 2px 6px rgba(234, 88, 12, 0.30);
+    }
+    .rm-heat-summary {
+      background: #fff7ed; border: 1.5px solid #fdba74; border-radius: 10px;
+      padding: 8px 10px; margin-bottom: 8px;
+    }
+    .rm-heat-top {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 6px; flex-wrap: wrap; margin-bottom: 5px;
+    }
+    .rm-heat-stats {
+      font-size: 11.5px; font-weight: 900; color: #9a3412;
+      display: flex; gap: 7px; flex-wrap: wrap; align-items: center;
+    }
+    .rm-heat-track {
+      height: 6px; background: #fed7aa; border-radius: 99px; overflow: hidden;
+    }
+    .rm-heat-fill {
+      height: 100%; background: linear-gradient(90deg, #16a34a 0%, #0d9488 100%);
+      transition: width 0.25s ease;
+    }
+    .btn-hm-jump {
+      padding: 4px 9px; border-radius: 7px; border: none;
+      background: #ea580c; color: #fff; font-size: 11px; font-weight: 900;
+      cursor: pointer; white-space: nowrap;
+    }
+    .btn-hm-jump:active { background: #c2410c; }
+
+    /* 히트맵 전용 셀 색상: 미조사(주황 강조) · 오차/2차대기(빨강 강조) · 완료/빈자리(흐림) */
+    .rm-cell.st-hm-todo {
+      background: #ffedd5; border: 2px solid #ea580c; color: #9a3412;
+      box-shadow: inset 0 0 0 1px rgba(251, 146, 60, 0.35);
+    }
+    .rm-cell.st-hm-diff {
+      background: #fee2e2; border: 2px solid #dc2626; color: #991b1b;
+      box-shadow: 0 0 0 1.5px rgba(220, 38, 38, 0.35);
+    }
+    .rm-cell.st-hm-done {
+      background: #ecfdf5; border-color: #86efac; color: #15803d;
+      opacity: 0.40;
+    }
+    .rm-cell.st-hm-empty {
+      background: #f1f5f9; border-color: #cbd5e1; color: #94a3b8;
+      opacity: 0.26;
+    }
+    .rm-cell.rm-jump-pulse {
+      animation: hmJumpPulse 1.1s ease-in-out 2;
+      z-index: 5;
+    }
+    @keyframes hmJumpPulse {
+      0%, 100% { box-shadow: 0 0 0 2px #ea580c; transform: scale(1); }
+      50% { box-shadow: 0 0 0 5px rgba(234, 88, 12, 0.75); transform: scale(1.12); }
+    }
+
+    .fp-line-btn.fp-hm-todo .fp-cnt { background: #ffedd5; color: #c2410c; }
+    .fp-line-btn.fp-hm-diff .fp-cnt { background: #fee2e2; color: #b91c1c; }
+    .fp-line-btn.fp-hm-done .fp-cnt { background: #dcfce7; color: #15803d; }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -1990,6 +2069,15 @@
       <div style="display:flex; align-items:center; gap:4px;">
         <button type="button" class="pwa-install-btn" onclick="triggerPwaInstall()">앱 설치</button>
         <button type="button" class="pwa-dismiss-btn" onclick="dismissPwaInstallBar()">✕</button>
+      </div>
+    </div>
+
+    <!-- PWA 새 버전 자동 감지 업데이트 배너 (GitHub index.html / sw.js 교체 즉시 감지) -->
+    <div id="pwaUpdateBar" class="pwa-update-bar">
+      <span id="pwaUpdateText">🆕 새 버전이 배포되었습니다</span>
+      <div style="display:flex; align-items:center; gap:4px;">
+        <button type="button" id="btnApplyPwaUpdate" class="pwa-update-btn" onclick="applyPwaUpdateNow()">⚡ 지금 업데이트</button>
+        <button type="button" class="pwa-dismiss-btn" style="color:#d1fae5;" onclick="dismissPwaUpdateBar()">✕</button>
       </div>
     </div>
 
@@ -6112,7 +6200,7 @@ function onFallbackScanSuccess(decodedText) {
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || []);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · 자동절전 동기화`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v34 자동동기화`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -9215,10 +9303,11 @@ function onFallbackScanSuccess(decodedText) {
         const spanTxt = (ar.oldestDate && ar.newestDate)
           ? `보유 ${ar.spanDays || 0}일치 (${ar.oldestDate} ~ ${ar.newestDate})`
           : '누적 이력';
+        const speedTxt = (typeof json.elapsedMs === 'number') ? ` · ⚡${(json.elapsedMs / 1000).toFixed(2)}초` : '';
         const stockHint = (localStock && localStock.locs > 0) ? ` · 현재 전산 ${localStock.locs}칸 보관중` : '';
         metaEl.textContent = q
-          ? `[${q}] ${spanTxt} 중 일치 ${s.totalMatched || historyCacheItems.length}건 (최신순 ${historyCacheItems.length}건 표시${stockHint})`
-          : `${spanTxt} 최신 ${historyCacheItems.length}건 표시 (검색어로 로케이션·SKU·파렛트를 필터링하세요)`;
+          ? `[${q}] ${spanTxt} 중 일치 ${s.totalMatched || historyCacheItems.length}건 (최신순 ${historyCacheItems.length}건 표시${stockHint}${speedTxt})`
+          : `${spanTxt} 최신 ${historyCacheItems.length}건 표시${speedTxt} (검색어로 로케이션·SKU·파렛트를 필터링하세요)`;
 
         renderHistoryModalList(historyLastFocusLoc);
       } catch (err) {
@@ -10129,6 +10218,8 @@ function onFallbackScanSuccess(decodedText) {
     let mapReversed = false;   // 통로 반대 진입 좌우 반전
     let mapSelectMode = false; // 2D 지도 칸 다중 선택 모드
     let mapRunMin = 0;         // 연속 빈자리 하이라이트: 0(끄기) | 2 | 3 | 4
+    let mapAuditHeatmap = false; // v34: 실사 전용 히트맵 모드 (미조사·오차 강조 / 완료 흐림)
+    try { mapAuditHeatmap = (localStorage.getItem('wms_map_audit_heatmap_v1') === '1'); } catch (e) {}
     let mapSelectedCodes = new Set();
     let mapGridScrollByKey = {};    // `${floor}|${zone}|${dual}|${rev}` -> scrollLeft
     let lastRenderedMapKey = '';
@@ -10226,6 +10317,66 @@ function onFallbackScanSuccess(decodedText) {
       render2DRackMap();
     }
 
+    function toggleMapAuditHeatmap() {
+      mapAuditHeatmap = !mapAuditHeatmap;
+      try { localStorage.setItem('wms_map_audit_heatmap_v1', mapAuditHeatmap ? '1' : '0'); } catch (e) {}
+      render2DRackMap();
+      showToast(mapAuditHeatmap
+        ? '🔥 실사 전용 히트맵 ON: 미조사(주황)·오차(빨강) 강조 / 완료 칸 흐림'
+        : '🗺️ 기본 재고 지도 모드로 복귀');
+    }
+
+    function buildZoneAuditStatsMap() {
+      const statsMap = new Map();
+      const ensure = (z) => {
+        if (!statsMap.has(z)) statsMap.set(z, { target: 0, done: 0, todo: 0, diff: 0, match: 0 });
+        return statsMap.get(z);
+      };
+      allData.forEach(item => {
+        const z = item.gLineNorm || normalizeZone(item.gLine);
+        if (!z) return;
+        const upperCode = String(item.code || '').toUpperCase();
+        const sysInfo = auditSysByLocMap.get(upperCode);
+        const hasStock = !!(sysInfo && (Number(sysInfo.totalQty) || 0) > 0);
+        const aInfo = auditStateByLocMap.get(upperCode);
+        const st = ensure(z);
+
+        if (aInfo && (aInfo.state === 'DIFF' || aInfo.state === 'EXTRA')) {
+          st.target++;
+          st.done++;
+          st.diff++;
+        } else if (aInfo && aInfo.state === 'MATCH') {
+          st.target++;
+          st.done++;
+          st.match++;
+        } else if (hasStock || (aInfo && aInfo.state === 'TODO')) {
+          st.target++;
+          st.todo++;
+        }
+      });
+      return statsMap;
+    }
+
+    function jumpToNextUnauditedOnMap() {
+      const container = document.getElementById('rackMapContainer');
+      if (!container) return;
+      const targets = Array.from(container.querySelectorAll('.rm-cell.st-hm-diff, .rm-cell.st-hm-todo'));
+      if (targets.length === 0) {
+        showToast('🎉 현재 표시된 구역에 남은 미조사·오차 칸이 없습니다!');
+        return;
+      }
+      // 동선 기준(단수우선 / 열우선) 정렬 후 가장 앞 미조사/오차 칸으로 스크롤 점프
+      targets.sort((a, b) => compareLocCodeByFlowOrder(a.dataset.loc || '', b.dataset.loc || ''));
+      const firstEl = targets[0];
+      firstEl.classList.remove('rm-jump-pulse');
+      void firstEl.offsetWidth;
+      firstEl.classList.add('rm-jump-pulse');
+      firstEl.scrollIntoView({ behavior: 'smooth', block: 'center', inline: 'center' });
+      const locCode = firstEl.dataset.loc || '';
+      const kindTxt = firstEl.classList.contains('st-hm-diff') ? '오차·2차대기' : '미조사';
+      showToast(`🎯 다음 ${kindTxt} 칸: ${locCode} (총 ${targets.length}칸 남음)`);
+    }
+
     function getMapCellInfo(item) {
       const upperCode = String(item.code || '').toUpperCase();
       const isRes = item.status === '선점중';
@@ -10284,7 +10435,39 @@ function onFallbackScanSuccess(decodedText) {
       }
 
       const isAuditMatch = !!(aInfo && aInfo.state === 'MATCH');
+      const isAuditDiff = !!(aInfo && (aInfo.state === 'DIFF' || aInfo.state === 'EXTRA'));
+      const isAuditDone = isAuditMatch || (isAuditDiff && aInfo.hasSecondConfirmed);
       const isPureEmpty = (!isRes && !isAlloc && !hasSysStock && !isWarn);
+
+      // v34: 실사 전용 히트맵 모드 — 완료·빈칸은 흐리게, 미조사·오차만 진하게 강조
+      if (mapAuditHeatmap) {
+        if (isAuditDiff && !aInfo.hasSecondConfirmed) {
+          cls = 'st-hm-diff';
+          topTxt = (aInfo.state === 'EXTRA') ? '전산외' : '오차';
+          const dVal = (Number(aInfo.actQty) || 0) - (Number(aInfo.sysQty) || 0);
+          subTxt = dVal !== 0 ? (dVal > 0 ? `+${dVal}` : `${dVal}`) : '2차대기';
+        } else if (isAuditDone) {
+          cls = 'st-hm-done';
+          topTxt = (isAuditDiff && aInfo.hasSecondConfirmed) ? '2차✓' : '완료';
+          subTxt = '';
+        } else if (hasSysStock || (aInfo && aInfo.state === 'TODO')) {
+          cls = 'st-hm-todo';
+          const firstSys = aInfo && aInfo.firstSys;
+          const pack = (firstSys && firstSys.packQty > 1) ? firstSys.packQty : 1;
+          if (pack > 1 && hasSysStock) {
+            topTxt = `${Math.round(sysQty / pack)}B`;
+          } else if (hasSysStock) {
+            topTxt = sysQty >= 1000 ? `${(sysQty / 1000).toFixed(1)}k` : `${sysQty}`;
+          } else {
+            topTxt = '대상';
+          }
+          subTxt = '미조사';
+        } else {
+          cls = 'st-hm-empty';
+          topTxt = '빈';
+          subTxt = '';
+        }
+      }
 
       // 필터·검색 매칭 여부
       const matchesFilter = matchesUnifiedStatusFilter(item) && matchesTierFilter(item);
@@ -10306,22 +10489,43 @@ function onFallbackScanSuccess(decodedText) {
     function render3FFloorPlanHtml(curZone, partnerZone) {
       if (selectedFloor !== '3F') return '';
       const zoneCounts = buildZoneCounts();
+      const zoneAuditMap = mapAuditHeatmap ? buildZoneAuditStatsMap() : null;
 
       const blocksHtml = LAYOUT_3F_BLOCKS.map(blk => {
         const unitsHtml = blk.units.map(pair => {
           const btns = pair.map(z => {
-            const cnt = zoneCounts.get(z) || 0;
             const isCur = (z === curZone);
             const isPart = (mapDualAisle && partnerZone && z === partnerZone);
+            let cntTxt = String(zoneCounts.get(z) || 0);
+            let extraCls = (zoneCounts.get(z) || 0) === 0 ? 'fp-zero' : '';
+
+            if (mapAuditHeatmap && zoneAuditMap) {
+              const st = zoneAuditMap.get(z) || { target: 0, done: 0, todo: 0, diff: 0, match: 0 };
+              const rem = st.todo;
+              if (st.target === 0) {
+                cntTxt = '-';
+                extraCls = 'fp-zero';
+              } else if (st.diff > 0 && rem === 0) {
+                cntTxt = `오${st.diff}`;
+                extraCls = 'fp-hm-diff';
+              } else if (rem > 0) {
+                cntTxt = `${rem}`;
+                extraCls = st.diff > 0 ? 'fp-hm-diff' : 'fp-hm-todo';
+              } else {
+                cntTxt = '✓';
+                extraCls = 'fp-hm-done';
+              }
+            }
+
             const cls = [
               'fp-line-btn',
-              cnt === 0 ? 'fp-zero' : '',
+              extraCls,
               isCur ? 'fp-active' : (isPart ? 'fp-partner' : '')
             ].filter(Boolean).join(' ');
             const shortZ = z.replace(/^G0/, 'G');
             return `<button type="button" class="${cls}" onclick="selectMapZone('${z}')">
               <span class="fp-name">${shortZ}</span>
-              <span class="fp-cnt">${cnt}</span>
+              <span class="fp-cnt">${cntTxt}</span>
             </button>`;
           }).join('');
           return `<div class="fp-unit">${btns}</div>`;
@@ -10341,11 +10545,17 @@ function onFallbackScanSuccess(decodedText) {
       }).join('');
 
       const filterLbl = statusFilter === 'ALL' ? '전체' : statusFilter;
+      const fpTitle = mapAuditHeatmap
+        ? '🔥 3층 실사 진행 평면도 (남은 미조사·오차 구역 한눈에 보기)'
+        : '🏢 3층 실측 평면도 (방화셔터 · 백투백 · 통로)';
+      const fpHint = mapAuditHeatmap
+        ? '숫자: 미조사 잔여 칸 · 오N: 오차 · ✓: 완료'
+        : `숫자: [${escapeHtml(filterLbl)}] 건수 · 좌우 스크롤`;
       return `
         <div class="floorplan-card">
           <div class="floorplan-head">
-            <span class="floorplan-title">🏢 3층 실측 평면도 (방화셔터 · 백투백 · 통로)</span>
-            <span style="font-size:10.5px; font-weight:700; color:#64748b;">숫자: [${escapeHtml(filterLbl)}] 건수 · 좌우 스크롤</span>
+            <span class="floorplan-title">${fpTitle}</span>
+            <span style="font-size:10.5px; font-weight:700; color:#64748b;">${fpHint}</span>
           </div>
           <div class="floorplan-scroll" id="floorPlanScroll">${blocksHtml}</div>
         </div>
@@ -10498,7 +10708,7 @@ function onFallbackScanSuccess(decodedText) {
       if (mapReversed) orderedBays.reverse();
 
       const hasAnyFilterHighlight = (statusFilter !== 'ALL') || (selectedTiers.size > 0) || !!searchQuery;
-      const runResult = detectConsecutiveEmptyRuns(activeGrids, orderedBays, mapRunMin);
+      const runResult = mapAuditHeatmap ? { runCodeSet: new Set(), runs: [] } : detectConsecutiveEmptyRuns(activeGrids, orderedBays, mapRunMin);
       window._lastMapEmptyRuns = runResult.runs;
 
       // Build column structure with automatic gap columns when bay numbers jump (pillars/shutters)
@@ -10614,26 +10824,59 @@ function onFallbackScanSuccess(decodedText) {
           </div>
 
           <div class="rm-controls">
+            <button type="button" class="rm-ctrl-btn ${mapAuditHeatmap ? 'on-heat' : ''}" onclick="toggleMapAuditHeatmap()">🔥 실사 히트맵</button>
             ${dualBtnHtml}
             <button type="button" class="rm-ctrl-btn ${mapReversed ? 'on' : ''}" onclick="toggleMapReversed()">◀▶ 좌우반전</button>
             <button type="button" class="rm-ctrl-btn ${mapSelectMode ? 'on-blue' : ''}" onclick="toggleMapSelectMode()">☑️ 다중선택 ${mapSelectedCodes.size > 0 ? '(' + mapSelectedCodes.size + ')' : ''}</button>
           </div>
 
-          <div class="rm-run-bar">
-            <span>🎯 연속 빈자리:</span>
-            <button type="button" class="rm-ctrl-btn ${mapRunMin === 2 ? 'on-teal' : ''}" onclick="setMapRunMin(2)">2칸+</button>
-            <button type="button" class="rm-ctrl-btn ${mapRunMin === 3 ? 'on-teal' : ''}" onclick="setMapRunMin(3)">3칸+</button>
-            <button type="button" class="rm-ctrl-btn ${mapRunMin === 4 ? 'on-teal' : ''}" onclick="setMapRunMin(4)">4칸+</button>
-            ${mapRunMin > 0 ? `<button type="button" class="rm-ctrl-btn" onclick="setMapRunMin(0)">끄기</button>` : ''}
-          </div>
-          ${runChipsHtml}
+          ${mapAuditHeatmap ? (() => {
+            const zMap = buildZoneAuditStatsMap();
+            const s1 = zMap.get(curZone) || { target: 0, done: 0, todo: 0, diff: 0, match: 0 };
+            const s2 = (showDual && partnerZone) ? (zMap.get(partnerZone) || { target: 0, done: 0, todo: 0, diff: 0, match: 0 }) : { target: 0, done: 0, todo: 0, diff: 0, match: 0 };
+            const tTot = s1.target + s2.target;
+            const dTot = s1.done + s2.done;
+            const todoTot = s1.todo + s2.todo;
+            const diffTot = s1.diff + s2.diff;
+            const pct = tTot > 0 ? Math.min(100, Math.round((dTot / tTot) * 100)) : 100;
+            const scopeLbl = (showDual && partnerZone) ? `${curZone}·${partnerZone}` : curZone;
+            return `
+              <div class="rm-heat-summary">
+                <div class="rm-heat-top">
+                  <div class="rm-heat-stats">
+                    <span>🔥 ${escapeHtml(scopeLbl)} 실사 ${pct}% (${dTot}/${tTot})</span>
+                    <span style="color:#ea580c;">🟠 미조사 ${todoTot}</span>
+                    ${diffTot > 0 ? `<span style="color:#dc2626;">🔴 오차 ${diffTot}</span>` : ''}
+                  </div>
+                  <button type="button" class="btn-hm-jump" onclick="jumpToNextUnauditedOnMap()">🎯 미조사 점프</button>
+                </div>
+                <div class="rm-heat-track"><div class="rm-heat-fill" style="width:${pct}%;"></div></div>
+              </div>
+            `;
+          })() : `
+            <div class="rm-run-bar">
+              <span>🎯 연속 빈자리:</span>
+              <button type="button" class="rm-ctrl-btn ${mapRunMin === 2 ? 'on-teal' : ''}" onclick="setMapRunMin(2)">2칸+</button>
+              <button type="button" class="rm-ctrl-btn ${mapRunMin === 3 ? 'on-teal' : ''}" onclick="setMapRunMin(3)">3칸+</button>
+              <button type="button" class="rm-ctrl-btn ${mapRunMin === 4 ? 'on-teal' : ''}" onclick="setMapRunMin(4)">4칸+</button>
+              ${mapRunMin > 0 ? `<button type="button" class="rm-ctrl-btn" onclick="setMapRunMin(0)">끄기</button>` : ''}
+            </div>
+            ${runChipsHtml}
+          `}
 
           <div class="rm-legend">
-            <span><span class="rm-leg-dot" style="background:#22c55e;"></span>빈자리</span>
-            <span><span class="rm-leg-dot" style="background:#38bdf8;"></span>재고</span>
-            <span><span class="rm-leg-dot" style="background:#f97316;"></span>할당</span>
-            <span><span class="rm-leg-dot" style="background:#f59e0b;"></span>선점</span>
-            <span><span class="rm-leg-dot" style="background:#ef4444;"></span>보류·오차·임박</span>
+            ${mapAuditHeatmap ? `
+              <span><span class="rm-leg-dot" style="background:#ea580c;"></span>미조사(강조)</span>
+              <span><span class="rm-leg-dot" style="background:#dc2626;"></span>오차·2차대기(강조)</span>
+              <span><span class="rm-leg-dot" style="background:#86efac; opacity:0.55;"></span>실사완료(흐림)</span>
+              <span><span class="rm-leg-dot" style="background:#cbd5e1; opacity:0.45;"></span>빈자리(흐림)</span>
+            ` : `
+              <span><span class="rm-leg-dot" style="background:#22c55e;"></span>빈자리</span>
+              <span><span class="rm-leg-dot" style="background:#38bdf8;"></span>재고</span>
+              <span><span class="rm-leg-dot" style="background:#f97316;"></span>할당</span>
+              <span><span class="rm-leg-dot" style="background:#f59e0b;"></span>선점</span>
+              <span><span class="rm-leg-dot" style="background:#ef4444;"></span>보류·오차·임박</span>
+            `}
           </div>
 
           ${orderedBays.length > 0
@@ -10761,15 +11004,144 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
+    const APP_BUILD_ID = '2026-12-11-v34-heatmap-fast-pwa';
+    let pwaSwReg = null;
+    let pwaWaitingWorker = null;
+    let pwaRemoteBuildId = '';
+    let pwaLastUpdateCheckTs = 0;
+    let pwaUpdateDismissedFor = '';
+
+    function extractShortVerLabel(buildStr) {
+      const m = String(buildStr || '').match(/\b(v\d+(?:\.\d+)*)\b/i);
+      return m ? m[1] : '최신';
+    }
+
+    function showPwaUpdateBanner(remoteBuild) {
+      const targetKey = remoteBuild || 'SW_NEW';
+      if (pwaUpdateDismissedFor === targetKey) return;
+      pwaRemoteBuildId = remoteBuild || pwaRemoteBuildId;
+      const bar = document.getElementById('pwaUpdateBar');
+      const txt = document.getElementById('pwaUpdateText');
+      if (!bar || !txt) return;
+      const curVer = extractShortVerLabel(APP_BUILD_ID);
+      const newVer = remoteBuild ? extractShortVerLabel(remoteBuild) : '최신';
+      txt.textContent = (newVer && newVer !== curVer)
+        ? `🆕 새 버전(${curVer} → ${newVer}) 배포됨`
+        : '🆕 새 버전 업데이트가 준비되었습니다';
+      bar.classList.add('show');
+    }
+
+    function dismissPwaUpdateBar() {
+      pwaUpdateDismissedFor = pwaRemoteBuildId || 'SW_NEW';
+      const bar = document.getElementById('pwaUpdateBar');
+      if (bar) bar.classList.remove('show');
+    }
+
+    async function checkRemoteAppUpdate(forceNow) {
+      if (!window.isSecureContext || navigator.onLine === false) return;
+      const now = Date.now();
+      if (!forceNow && (now - pwaLastUpdateCheckTs) < 60000) return;
+      pwaLastUpdateCheckTs = now;
+
+      // 1) 서비스 워커 업데이트 체크
+      if (pwaSwReg && typeof pwaSwReg.update === 'function') {
+        try { await pwaSwReg.update(); } catch (e) {}
+        if (pwaSwReg.waiting) {
+          pwaWaitingWorker = pwaSwReg.waiting;
+          showPwaUpdateBanner(pwaRemoteBuildId || '');
+        }
+      }
+
+      // 2) index.html Build 태그 직접 비교 (sw.js를 안 건드리고 index.html만 교체해도 즉시 감지!)
+      try {
+        const res = await fetch(`./index.html?vchk=${now}`, { cache: 'no-store' });
+        if (!res || !res.ok) return;
+        const text = await res.text();
+        const m = text.slice(0, 3000).match(/<!--\s*Build:\s*([^\s>]+)\s*-->/i);
+        if (m && m[1] && m[1] !== APP_BUILD_ID) {
+          showPwaUpdateBanner(m[1]);
+        }
+      } catch (e) {}
+    }
+
+    async function applyPwaUpdateNow() {
+      const btn = document.getElementById('btnApplyPwaUpdate');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '적용 중...';
+      }
+      if (syncQueue && syncQueue.length > 0) {
+        persistQueue();
+      }
+      try {
+        if (pwaWaitingWorker) {
+          pwaWaitingWorker.postMessage({ type: 'SKIP_WAITING' });
+        } else if (pwaSwReg && pwaSwReg.waiting) {
+          pwaSwReg.waiting.postMessage({ type: 'SKIP_WAITING' });
+        }
+      } catch (e) {}
+
+      try {
+        if ('caches' in window) {
+          const keys = await caches.keys();
+          await Promise.all(keys.map(k => caches.delete(k)));
+        }
+      } catch (e) {}
+
+      setTimeout(() => {
+        try {
+          const u = new URL(window.location.href);
+          u.searchParams.set('u', String(Date.now()));
+          window.location.replace(u.toString());
+        } catch (e) {
+          window.location.reload();
+        }
+      }, 280);
+    }
+
     function initFullscreenAndPwa() {
       document.addEventListener('fullscreenchange', syncFullscreenBtnUI);
       document.addEventListener('webkitfullscreenchange', syncFullscreenBtnUI);
       syncFullscreenBtnUI();
 
-      // 서비스 워커 등록 (GitHub Pages HTTPS 환경에서 PWA 앱 설치 활성화)
+      // URL에 임시 캐시버스트 파라미터(?u=...)가 남아 있으면 주소창 깔끔하게 정리
+      try {
+        const curU = new URL(window.location.href);
+        if (curU.searchParams.has('u')) {
+          curU.searchParams.delete('u');
+          window.history.replaceState({}, '', curU.pathname + curU.search + curU.hash);
+        }
+      } catch (e) {}
+
+      // 서비스 워커 등록 및 자동 업데이트 감지
       if ('serviceWorker' in navigator && window.isSecureContext) {
-        navigator.serviceWorker.register('./sw.js').catch(() => {});
+        navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).then((reg) => {
+          pwaSwReg = reg;
+          if (reg.waiting && navigator.serviceWorker.controller) {
+            pwaWaitingWorker = reg.waiting;
+            showPwaUpdateBanner('');
+          }
+          reg.addEventListener('updatefound', () => {
+            const newW = reg.installing;
+            if (!newW) return;
+            newW.addEventListener('statechange', () => {
+              if (newW.state === 'installed' && navigator.serviceWorker.controller) {
+                pwaWaitingWorker = newW;
+                showPwaUpdateBanner('');
+              }
+            });
+          });
+        }).catch(() => {});
       }
+
+      // 초기 4초 후 1회, 이후 5분마다, 백그라운드 복귀 시 새 버전 자동 감지
+      setTimeout(() => checkRemoteAppUpdate(true), 4000);
+      setInterval(() => {
+        if (!document.hidden) checkRemoteAppUpdate(false);
+      }, 300000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkRemoteAppUpdate(false);
+      });
 
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
