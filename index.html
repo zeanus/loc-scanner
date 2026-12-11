@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-11-v35.2-putaway-track -->
+  <!-- Build: 2026-12-11-v35.3-putaway-fix -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -6419,7 +6419,7 @@ function onFallbackScanSuccess(decodedText) {
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || []);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v35.2 자동동기화`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v35.3 자동동기화`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -11224,7 +11224,7 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
-    const APP_BUILD_ID = '2026-12-11-v35.2-putaway-track';
+    const APP_BUILD_ID = '2026-12-11-v35.3-putaway-fix';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
@@ -15335,24 +15335,33 @@ function onFallbackScanSuccess(decodedText) {
     function extractDateFromLotOrPallet(val) {
       const s = String(val || '').trim().toUpperCase();
       if (!s) return '';
-      let m = s.match(/BB(20\d{2})(\d{2})(\d{2})\d{2,}/);
+      // 1) 12자리 WMS 입고LOT (예: 202612110094) 또는 8자리 날짜
+      let m = s.match(/^(20[2-3]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{0,6}$/);
       if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-      m = s.match(/(?:^|[^0-9])(20[2-3]\d)([01]\d)([0-3]\d)(?:[^0-9]|$)/);
+      // 2) 센터 임시 파렛트 ID (예: BB2026121000031)
+      m = s.match(/BB(20[2-3]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{2,}/);
       if (m) return `${m[1]}-${m[2]}-${m[3]}`;
-      m = s.match(/^(2[4-9])([01]\d)([0-3]\d)\d{3,}/);
+      // 3) 6자리 연월일 시작 LOT (예: 2612110002)
+      m = s.match(/^(2[4-9])(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\d{2,6}$/);
       if (m) return `20${m[1]}-${m[2]}-${m[3]}`;
+      // 4) 텍스트 내 구분된 8자리 날짜
+      m = s.match(/(?:^|[^0-9])(20[2-3]\d)(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])(?:[^0-9]|$)/);
+      if (m) return `${m[1]}-${m[2]}-${m[3]}`;
       return '';
     }
 
     function resolveRowEventDate(loc, palletId, sysLot) {
       const upperLoc = String(loc || '').trim().toUpperCase();
+      const lotDt = extractDateFromLotOrPallet(sysLot);
+      const bbDt = extractDateFromLotOrPallet(palletId);
+      if (isDockRecvLoc(upperLoc)) {
+        return lotDt || bbDt || '';
+      }
       if (upperLoc && locPutawayDateMap && locPutawayDateMap[upperLoc]) {
         return locPutawayDateMap[upperLoc];
       }
-      const d1 = extractDateFromLotOrPallet(palletId);
-      if (d1) return d1;
-      const d2 = extractDateFromLotOrPallet(sysLot);
-      if (d2) return d2;
+      if (lotDt) return lotDt;
+      if (bbDt) return bbDt;
       return '';
     }
 
@@ -15362,7 +15371,7 @@ function onFallbackScanSuccess(decodedText) {
         if (!isDockRecvLoc(r.loc)) return;
         if ((Number(r.sysQty) || 0) <= 0) return;
         const pal = isValidLotToken(r.palletId) ? String(r.palletId).trim().toUpperCase() : '(파렛트ID 없음)';
-        const evDate = extractDateFromLotOrPallet(pal) || extractDateFromLotOrPallet(r.lot) || (locPutawayDateMap[r.loc] || '');
+        const evDate = extractDateFromLotOrPallet(r.lot) || extractDateFromLotOrPallet(pal) || '';
         const k = `${r.loc}|${pal}|${r.skuId}|${r.expDate}`;
         if (!byKey.has(k)) {
           byKey.set(k, {
@@ -15478,10 +15487,9 @@ function onFallbackScanSuccess(decodedText) {
 
         for (let i = 1; i < entries.length; i++) {
           const cand = entries[i];
-          if (cand.count >= dominant.count) continue;
+          if (cand.count !== 1 || dominant.count < 2) continue;
           const dist = levenshteinDist(dominant.lot, cand.lot);
-          const maxAllow = dominant.lot.length <= 4 ? 1 : 2;
-          if (dist > 0 && dist <= maxAllow) {
+          if (dist === 1) {
             cand.rows.forEach(r => {
               anomalies.push({
                 kind: 'LOT_TYPO',
