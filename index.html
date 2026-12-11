@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-11-v36.0-anti-misput -->
+  <!-- Build: 2026-12-12-v37.0-ghost-errorzone -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -2259,6 +2259,37 @@
     .fp-line-btn.fp-st-high .fp-cnt { background: #fee2e2; color: #be123c; }
     .fp-line-btn.fp-st-warn .fp-cnt { background: #f3e8ff; color: #6d28d9; }
 
+    /* v37: 입고오류존(G02·G03 01~08) 분리 + 이빨빠진 빈자리 강조 + 유령재고 역추적 모달 */
+    .rm-cell.st-errzone {
+      background: repeating-linear-gradient(-45deg, #ede9fe, #ede9fe 4px, #f3e8ff 4px, #f3e8ff 8px);
+      border: 1.5px solid #a78bfa; color: #5b21b6; opacity: 0.72;
+    }
+    .rm-cell.st-gh-island {
+      background: #fee2e2; border: 2.5px solid #dc2626; color: #991b1b;
+      box-shadow: 0 0 0 1.5px rgba(220, 38, 38, 0.45);
+    }
+    .rm-ctrl-btn.on-island {
+      background: #dc2626; color: #fff; border-color: #dc2626;
+    }
+    .fp-line-btn.fp-gh-island .fp-cnt { background: #fee2e2; color: #dc2626; font-weight: 900; }
+    .gt-card {
+      background: #fff; border: 1px solid #cbd5e1; border-left: 5px solid #dc2626;
+      border-radius: 10px; padding: 10px 11px; margin-bottom: 8px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .gt-card.gt-asn { border-left-color: #ea580c; background: #fffbf5; }
+    .gt-card.gt-island { border-left-color: #7c3aed; background: #faf5ff; }
+    .gt-card.gt-excl { border-left-color: #4f46e5; background: #eef2ff; }
+    .gt-cand-wrap {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px;
+    }
+    .gt-cand-btn {
+      padding: 4px 8px; border-radius: 7px; border: 1.5px solid #8b5cf6;
+      background: #f5f3ff; color: #5b21b6; font-size: 11px; font-weight: 900;
+      cursor: pointer; white-space: nowrap;
+    }
+    .gt-cand-btn:active { background: #ddd6fe; }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -2898,9 +2929,13 @@
       </div>
 
       <!-- 구글 시트 [입고검수] 다중작업자 동기화 상태 바 -->
-      <div id="ibCloudSyncBar" class="ib-cloud-bar">
+      <div id="ibCloudSyncBar" class="ib-cloud-bar" style="flex-wrap:wrap;">
         <span id="ibCloudSyncText">☁️ 구글 시트 [입고검수] 연결 확인 중...</span>
-        <button type="button" class="btn-xs" style="background:#0f172a; color:#fef08a; border-color:#334155; padding:3px 7px; font-size:11px;" onclick="toggleIbPreConfirmGate()">🛡️ 확정전 점검</button>
+        <div style="display:flex; gap:4px; flex-wrap:wrap;">
+          <button type="button" class="btn-xs" style="background:#312e81; color:#e0e7ff; border-color:#4338ca; padding:3px 7px; font-size:11px;" onclick="openGhostTraceModal('RECV')">👻 유령역추적</button>
+          <button type="button" class="btn-xs" style="background:#4c1d95; color:#f3e8ff; border-color:#6d28d9; padding:3px 7px; font-size:11px;" onclick="openGhostTraceModal('EXCL')">🅿️ 오류존·제외</button>
+          <button type="button" class="btn-xs" style="background:#0f172a; color:#fef08a; border-color:#334155; padding:3px 7px; font-size:11px;" onclick="toggleIbPreConfirmGate()">🛡️ 점검</button>
+        </div>
       </div>
 
       <!-- v36: 입고·적치·오적치 통합 관제 4탭 -->
@@ -3477,6 +3512,36 @@
     </div>
   </div>
 
+  <!-- ================= 모달 13: 과거 유령재고 종합 역추적 & 입고오류존·파렛트 제외 관리 ================= -->
+  <div id="ghostTraceModal" class="modal-backdrop">
+    <div class="modal-sheet" style="max-height:94vh; max-width:600px; padding:13px;">
+      <div class="modal-header">
+        <span class="modal-badge" style="background:#e0e7ff; color:#312e81;">👻 유령재고 역추적 · 오류존 제외</span>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <button type="button" class="btn-xs" style="border-color:#4338ca; color:#312e81;" onclick="fetchGhostTraceData(false)">🔄 재분석</button>
+          <button type="button" class="btn-xs" onclick="closeGhostTraceModal()">닫기 ✕</button>
+        </div>
+      </div>
+
+      <div class="ib-mode-tabs" id="gtModeTabs" style="margin-bottom:8px;">
+        <button type="button" class="ib-mode-tab active" data-gttab="RECV" onclick="setGhostTraceTab('RECV')">
+          🚚 RECV추적 <span class="ib-mode-cnt" id="gtCntRecv">0</span>
+        </button>
+        <button type="button" class="ib-mode-tab" data-gttab="ASN" onclick="setGhostTraceTab('ASN')">
+          📋 미검수ASN <span class="ib-mode-cnt" id="gtCntAsn">0</span>
+        </button>
+        <button type="button" class="ib-mode-tab" data-gttab="ISLAND" onclick="setGhostTraceTab('ISLAND')">
+          🕳️ 이빨빈칸 <span class="ib-mode-cnt" id="gtCntIsland">0</span>
+        </button>
+        <button type="button" class="ib-mode-tab" data-gttab="EXCL" onclick="setGhostTraceTab('EXCL')">
+          🅿️ 제외기준 <span class="ib-mode-cnt" id="gtCntExcl">0</span>
+        </button>
+      </div>
+
+      <div id="ghostTraceBody" style="max-height:72vh; overflow-y:auto;"></div>
+    </div>
+  </div>
+
   <script>
     // =========================================================================
     // ★ 층별 독립 설정 ★
@@ -3915,7 +3980,7 @@
         });
         return this._dbPromise;
       },
-      async save(floor, rawSysRows, resultsArray, locDatesObj, putawaysArr, locLastActObj) {
+      async save(floor, rawSysRows, resultsArray, locDatesObj, putawaysArr, locLastActObj, exclusionsArr, islandObj) {
         const db = await this.open();
         if (!db) return;
         return new Promise((resolve) => {
@@ -3928,6 +3993,8 @@
               locDates: locDatesObj || {},
               putaways: Array.isArray(putawaysArr) ? putawaysArr : [],
               locLastAct: locLastActObj || {},
+              exclusions: Array.isArray(exclusionsArr) ? exclusionsArr : [],
+              islandEmpties: islandObj || {},
               savedAt: Date.now()
             });
             tx.oncomplete = () => resolve(true);
@@ -4109,6 +4176,8 @@
       if (!cached || floor !== selectedFloor) return false;
       locPutawayDateMap = (cached.locDates && typeof cached.locDates === 'object') ? cached.locDates : {};
       locLastActMap = (cached.locLastAct && typeof cached.locLastAct === 'object') ? cached.locLastAct : {};
+      if (Array.isArray(cached.exclusions) && cached.exclusions.length > 0) hydrateExclusionsList(cached.exclusions);
+      wmsIslandEmptiesMap = (cached.islandEmpties && typeof cached.islandEmpties === 'object') ? cached.islandEmpties : {};
       putawayTrackRows = hydratePutawayRows(cached.putaways || []);
       auditSysRows = hydrateAuditSysRows(cached.rawSysRows, floor);
       auditResultsMap = new Map();
@@ -6496,6 +6565,8 @@ function onFallbackScanSuccess(decodedText) {
           }
           if (auditJson.locDates && typeof auditJson.locDates === 'object') locPutawayDateMap = auditJson.locDates;
           if (auditJson.locLastAct && typeof auditJson.locLastAct === 'object') locLastActMap = auditJson.locLastAct;
+          if (Array.isArray(auditJson.exclusions)) hydrateExclusionsList(auditJson.exclusions);
+          if (auditJson.islandEmpties && typeof auditJson.islandEmpties === 'object') wmsIslandEmptiesMap = auditJson.islandEmpties;
           if (Array.isArray(auditJson.putaways)) putawayTrackRows = hydratePutawayRows(auditJson.putaways);
           auditSysRows = hydrateAuditSysRows(auditJson.sysRows, reqFloor);
           auditResultsMap = new Map();
@@ -6511,8 +6582,8 @@ function onFallbackScanSuccess(decodedText) {
           auditLoadedFloor = reqFloor;
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
-          AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v36.0 오적치관제`;
+          AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v37.0 유령재고·오류존`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -9909,7 +9980,7 @@ function onFallbackScanSuccess(decodedText) {
 
     // ================= v25 2단계: 합적 추천 · 적치 빈자리 추천 · 연속 실사 · 카톡 보고 =================
     function hasAnyOpenModal() {
-      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal', 'inboundUnresolvedModal', 'photoAnnotateModal', 'photoCompareModal', 'labelPrintModal'];
+      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal', 'inboundUnresolvedModal', 'photoAnnotateModal', 'photoCompareModal', 'labelPrintModal', 'ghostTraceModal'];
       return ids.some(id => {
         const el = document.getElementById(id);
         return !!(el && el.classList.contains('open'));
@@ -10532,11 +10603,113 @@ function onFallbackScanSuccess(decodedText) {
     let mapSelectMode = false; // 2D 지도 칸 다중 선택 모드
     let mapRunMin = 0;         // 연속 빈자리 하이라이트: 0(끄기) | 2 | 3 | 4
     let mapAuditHeatmap = false; // v34: 실사 전용 히트맵 모드
-    let mapGhostHunt = false;    // v36: 👻 빈자리 역순찰 모드 (전산 빈칸만 강조)
-    let mapGhostQuickOk = false; // v36: 빈자리 1탭 즉시 '실제 비어있음' 확인
-    let mapStaleHunt = false;    // v36: 🕵️ 숨은재고 색출 모드 (30일+ 무변동 · 고단 BB/소량)
-    let mapStaleSub = 'ALL';     // 'ALL' | 'IDLE30' | 'IDLE60' | 'HIGH_RISK'
-    let locLastActMap = {};      // loc -> 'yyyy-MM-dd' (이동이력+아카이브 최종 활동일)
+    let mapGhostHunt = false;       // v36: 👻 빈자리 역순찰 모드 (전산 빈칸만 강조)
+    let mapGhostQuickOk = false;    // v36: 빈자리 1탭 즉시 '실제 비어있음' 확인
+    let mapGhostOnlyIsland = false; // v37: 🕳️ 이빨빠진 빈자리만 집중 강조
+    let mapStaleHunt = false;       // v36: 🕵️ 숨은재고 색출 모드 (30일+ 무변동 · 고단 BB/소량)
+    let mapStaleSub = 'ALL';        // 'ALL' | 'IDLE30' | 'IDLE60' | 'HIGH_RISK'
+    let locLastActMap = {};         // loc -> 'yyyy-MM-dd' (이동이력+아카이브 최종 활동일)
+    let wmsIslandEmptiesMap = {};   // loc -> { score, reason, isSandwiched, neverPicked }
+    let wmsExclusionsRaw = [
+      { type: '로케이션범위', target: '3F-G02-01-01~3F-G02-08-06', reason: '입고오류존(과입고·파손)', area: '입고오류존', active: true, status: '적용중' },
+      { type: '로케이션범위', target: '3F-G03-01-01~3F-G03-08-06', reason: '입고오류존(과입고·파손)', area: '입고오류존', active: true, status: '적용중' }
+    ];
+    let wmsExclLocMatchers = [];
+    let wmsExclPalletSet = new Set();
+
+    function parseClientLocRange(specRaw) {
+      const s = String(specRaw || '').trim().toUpperCase();
+      if (!s) return null;
+      const parts = s.split('~').map(x => x.trim()).filter(Boolean);
+      if (parts.length === 2) {
+        const p1 = parseCodeParts(parts[0], '3F');
+        const p2 = parseCodeParts(parts[1], '3F');
+        const b1 = parseInt(p1.bay, 10), b2 = parseInt(p2.bay, 10);
+        const t1 = parseInt(p1.level, 10), t2 = parseInt(p2.level, 10);
+        if (p1.floor && p1.zone && p1.zone === p2.zone && !isNaN(b1) && !isNaN(b2)) {
+          return {
+            kind: 'RANGE', floor: p1.floor.toUpperCase(), zone: p1.zone.toUpperCase(),
+            bayMin: Math.min(b1, b2), bayMax: Math.max(b1, b2),
+            tierMin: (!isNaN(t1) && !isNaN(t2)) ? Math.min(t1, t2) : 0,
+            tierMax: (!isNaN(t1) && !isNaN(t2)) ? Math.max(t1, t2) : 99
+          };
+        }
+      }
+      if (s.endsWith('*')) return { kind: 'PREFIX', prefix: s.slice(0, -1) };
+      return { kind: 'EXACT', exact: s };
+    }
+
+    function hydrateExclusionsList(items) {
+      if (Array.isArray(items)) wmsExclusionsRaw = items;
+      wmsExclLocMatchers = [];
+      wmsExclPalletSet = new Set();
+      (wmsExclusionsRaw || []).forEach(it => {
+        if (!it || it.active === false || (it.status && it.status !== '적용중' && it.status !== '활성')) return;
+        const target = String(it.target || '').trim().toUpperCase();
+        if (!target) return;
+        const tp = String(it.type || '');
+        if (tp.includes('로케이션') || target.includes('~') || /^(B?\d+F)-/.test(target)) {
+          const m = parseClientLocRange(target);
+          if (m) wmsExclLocMatchers.push(m);
+        } else if (!tp.includes('전표')) {
+          wmsExclPalletSet.add(target);
+        }
+      });
+    }
+    hydrateExclusionsList(wmsExclusionsRaw);
+
+    function isExcludedErrorZoneLoc(locRaw) {
+      const loc = String(locRaw || '').trim().toUpperCase();
+      if (!loc || wmsExclLocMatchers.length === 0) return false;
+      const p = parseCodeParts(loc, '3F');
+      const fl = String(p.floor || '').toUpperCase();
+      const zn = String(p.zone || '').toUpperCase();
+      const b = parseInt(p.bay, 10);
+      const t = parseInt(p.level, 10);
+      for (let i = 0; i < wmsExclLocMatchers.length; i++) {
+        const m = wmsExclLocMatchers[i];
+        if (m.kind === 'EXACT' && loc === m.exact) return true;
+        if (m.kind === 'PREFIX' && loc.startsWith(m.prefix)) return true;
+        if (m.kind === 'RANGE' && fl === m.floor && zn === m.zone && !isNaN(b) && b >= m.bayMin && b <= m.bayMax) {
+          if (isNaN(t) || (t >= m.tierMin && t <= m.tierMax)) return true;
+        }
+      }
+      return false;
+    }
+
+    function isExcludedPalletClient(palletId, sysLot) {
+      const p = String(palletId || '').trim().toUpperCase();
+      if (p && wmsExclPalletSet.has(p)) return true;
+      const l = String(sysLot || '').trim().toUpperCase();
+      if (l && wmsExclPalletSet.has(l)) return true;
+      return false;
+    }
+
+    function getClientIslandInfo(locCode) {
+      const upper = String(locCode || '').trim().toUpperCase();
+      if (!upper || isExcludedErrorZoneLoc(upper)) return null;
+      if (wmsIslandEmptiesMap && wmsIslandEmptiesMap[upper]) return wmsIslandEmptiesMap[upper];
+      // 서버 캐시 미수신 시 로컬 좌우 만재 간이 판별 폴백
+      const p = parseCodeParts(upper, selectedFloor);
+      const b = parseInt(p.bay, 10), t = parseInt(p.level, 10);
+      if (!p.zone || isNaN(b) || isNaN(t) || b <= 1) return null;
+      const mk = (bay) => `${p.floor || selectedFloor}-${p.zone}-${String(bay).padStart(2, '0')}-${String(t).padStart(2, '0')}`;
+      const lSys = auditSysByLocMap.get(mk(b - 1));
+      const rSys = auditSysByLocMap.get(mk(b + 1));
+      if (lSys && lSys.totalQty > 0 && rSys && rSys.totalQty > 0) {
+        const neverOut = !(locLastActMap && locLastActMap[upper]);
+        if (neverOut || t >= 4) {
+          return { loc: upper, score: neverOut ? 75 : 65, isSandwiched: false, neverPicked: neverOut, reason: '좌우 만재 고립빈칸' };
+        }
+      }
+      return null;
+    }
+
+    function toggleMapGhostOnlyIsland() {
+      mapGhostOnlyIsland = !mapGhostOnlyIsland;
+      render2DRackMap();
+      showToast(mapGhostOnlyIsland ? '🕳️ 이빨빠진 빈자리(고확률 은닉 후보)만 집중 표시!' : '전체 미확인 빈자리 표시');
+    }
     try { mapAuditHeatmap = (localStorage.getItem('wms_map_audit_heatmap_v1') === '1'); } catch (e) {}
     let mapSelectedCodes = new Set();
     let mapGridScrollByKey = {};    // `${floor}|${zone}|${dual}|${rev}` -> scrollLeft
@@ -10686,6 +10859,7 @@ function onFallbackScanSuccess(decodedText) {
 
     function getHiddenStockRiskInfo(item) {
       const upperCode = String(item.code || '').toUpperCase();
+      if (isExcludedErrorZoneLoc(upperCode)) return null;
       const sysInfo = auditSysByLocMap.get(upperCode);
       const sysQty = sysInfo ? (Number(sysInfo.totalQty) || 0) : (Number(item.sysQty) || 0);
       if (sysQty <= 0) return null;
@@ -10764,11 +10938,12 @@ function onFallbackScanSuccess(decodedText) {
 
     function buildZoneGhostStatsMap() {
       const map = new Map();
-      const ensure = (z) => { if (!map.has(z)) map.set(z, { totalEmpty: 0, patrolled: 0, todo: 0, found: 0 }); return map.get(z); };
+      const ensure = (z) => { if (!map.has(z)) map.set(z, { totalEmpty: 0, patrolled: 0, todo: 0, found: 0, island: 0 }); return map.get(z); };
       allData.forEach(item => {
         const z = item.gLineNorm || normalizeZone(item.gLine);
         if (!z) return;
         const upperCode = String(item.code || '').toUpperCase();
+        if (isExcludedErrorZoneLoc(upperCode)) return;
         const sysInfo = auditSysByLocMap.get(upperCode);
         const hasStock = !!(sysInfo && (Number(sysInfo.totalQty) || 0) > 0);
         const aInfo = auditStateByLocMap.get(upperCode);
@@ -10778,7 +10953,10 @@ function onFallbackScanSuccess(decodedText) {
         } else if (!hasStock && item.status !== '할당' && !wmsAllocByLocMap.has(upperCode)) {
           st.totalEmpty++;
           if (aInfo && aInfo.state === 'MATCH') st.patrolled++;
-          else st.todo++;
+          else {
+            st.todo++;
+            if (getClientIslandInfo(upperCode)) st.island++;
+          }
         }
       });
       return map;
@@ -10806,7 +10984,7 @@ function onFallbackScanSuccess(decodedText) {
       const container = document.getElementById('rackMapContainer');
       if (!container) return;
       const selector = kind === 'ghost'
-        ? '.rm-cell.st-gh-todo'
+        ? (mapGhostOnlyIsland ? '.rm-cell.st-gh-island' : '.rm-cell.st-gh-island, .rm-cell.st-gh-todo')
         : '.rm-cell.st-st-high, .rm-cell.st-st-warn';
       const targets = Array.from(container.querySelectorAll(selector));
       if (targets.length === 0) {
@@ -11025,7 +11203,11 @@ function onFallbackScanSuccess(decodedText) {
           subTxt = '';
         }
       } else if (mapGhostHunt) {
-        if (aInfo && aInfo.state === 'EXTRA') {
+        if (isExcludedErrorZoneLoc(upperCode)) {
+          cls = 'st-errzone';
+          topTxt = '오류존';
+          subTxt = '제외';
+        } else if (aInfo && aInfo.state === 'EXTRA') {
           cls = 'st-gh-found';
           topTxt = '👻발견';
           subTxt = `${Number(aInfo.actQty) || 0}`;
@@ -11035,9 +11217,20 @@ function onFallbackScanSuccess(decodedText) {
             topTxt = '✓빈';
             subTxt = '';
           } else {
-            cls = 'st-gh-todo';
-            topTxt = '빈칸';
-            subTxt = '확인';
+            const isl = getClientIslandInfo(upperCode);
+            if (isl) {
+              cls = 'st-gh-island';
+              topTxt = isl.isSandwiched ? 'BB샌드' : '🕳️이빨';
+              subTxt = `${isl.score}점`;
+            } else if (mapGhostOnlyIsland) {
+              cls = 'st-gh-dim';
+              topTxt = '빈';
+              subTxt = '';
+            } else {
+              cls = 'st-gh-todo';
+              topTxt = '빈칸';
+              subTxt = '확인';
+            }
           }
         } else {
           cls = 'st-gh-dim';
@@ -11045,6 +11238,8 @@ function onFallbackScanSuccess(decodedText) {
           subTxt = '';
         }
       } else if (mapStaleHunt) {
+        if (isExcludedErrorZoneLoc(upperCode)) { cls = 'st-errzone'; topTxt = '오류존'; subTxt = '제외'; }
+        else {
         const risk = getHiddenStockRiskInfo(item);
         if (risk && risk.matchesSub) {
           cls = risk.sev === 'high' ? 'st-st-high' : 'st-st-warn';
@@ -11055,6 +11250,11 @@ function onFallbackScanSuccess(decodedText) {
           topTxt = hasSysStock ? '정상' : '빈';
           subTxt = '';
         }
+        }
+      } else if (!mapAuditHeatmap && isExcludedErrorZoneLoc(upperCode)) {
+        cls = 'st-errzone';
+        topTxt = '오류존';
+        subTxt = hasSysStock ? (sysQty >= 1000 ? `${(sysQty / 1000).toFixed(1)}k` : `${sysQty}`) : '빈';
       }
 
       // 필터·검색 매칭 여부
@@ -11097,9 +11297,10 @@ function onFallbackScanSuccess(decodedText) {
               else if (rem > 0) { cntTxt = `${rem}`; extraCls = st.diff > 0 ? 'fp-hm-diff' : 'fp-hm-todo'; }
               else { cntTxt = '✓'; extraCls = 'fp-hm-done'; }
             } else if (mapGhostHunt && zoneGhostMap) {
-              const st = zoneGhostMap.get(z) || { totalEmpty: 0, patrolled: 0, todo: 0, found: 0 };
+              const st = zoneGhostMap.get(z) || { totalEmpty: 0, patrolled: 0, todo: 0, found: 0, island: 0 };
               if (st.totalEmpty === 0) { cntTxt = '-'; extraCls = 'fp-zero'; }
               else if (st.found > 0) { cntTxt = `유${st.found}`; extraCls = 'fp-st-warn'; }
+              else if (st.island > 0) { cntTxt = `🕳${st.island}`; extraCls = 'fp-gh-island'; }
               else if (st.todo > 0) { cntTxt = `${st.todo}`; extraCls = 'fp-gh-todo'; }
               else { cntTxt = '✓'; extraCls = 'fp-hm-done'; }
             } else if (mapStaleHunt && zoneStaleMap) {
@@ -11426,28 +11627,31 @@ function onFallbackScanSuccess(decodedText) {
 
           ${mapGhostHunt ? (() => {
             const gMap = buildZoneGhostStatsMap();
-            const g1 = gMap.get(curZone) || { totalEmpty: 0, patrolled: 0, todo: 0, found: 0 };
-            const g2 = (showDual && partnerZone) ? (gMap.get(partnerZone) || { totalEmpty: 0, patrolled: 0, todo: 0, found: 0 }) : { totalEmpty: 0, patrolled: 0, todo: 0, found: 0 };
+            const g1 = gMap.get(curZone) || { totalEmpty: 0, patrolled: 0, todo: 0, found: 0, island: 0 };
+            const g2 = (showDual && partnerZone) ? (gMap.get(partnerZone) || { totalEmpty: 0, patrolled: 0, todo: 0, found: 0, island: 0 }) : { totalEmpty: 0, patrolled: 0, todo: 0, found: 0, island: 0 };
             const totE = g1.totalEmpty + g2.totalEmpty;
             const patE = g1.patrolled + g2.patrolled;
             const todoE = g1.todo + g2.todo;
             const fndE = g1.found + g2.found;
+            const islE = g1.island + g2.island;
             const pct = totE > 0 ? Math.min(100, Math.round((patE / totE) * 100)) : 100;
             const scLbl = (showDual && partnerZone) ? `${curZone}·${partnerZone}` : curZone;
             return `
               <div class="rm-ghost-summary">
                 <div class="rm-heat-top">
                   <div class="rm-heat-stats" style="color:#065f46;">
-                    <span>👻 ${escapeHtml(scLbl)} 빈자리 역순찰 ${pct}% (${patE}/${totE})</span>
-                    <span>미확인 ${todoE}</span>
+                    <span>👻 ${escapeHtml(scLbl)} 역순찰 ${pct}% (${patE}/${totE})</span>
+                    ${islE > 0 ? `<span style="color:#dc2626;">🕳️ 이빨빈칸 ${islE}</span>` : ''}
                     ${fndE > 0 ? `<span style="color:#7c3aed;">유령발견 ${fndE}</span>` : ''}
                   </div>
-                  <div style="display:flex; gap:4px;">
-                    <button type="button" class="rm-ctrl-btn ${mapGhostQuickOk ? 'on-ghost' : ''}" style="padding:3px 7px; font-size:10.5px;" onclick="toggleMapGhostQuickOk()">⚡ 1탭빈칸확인 ${mapGhostQuickOk ? 'ON' : 'OFF'}</button>
-                    <button type="button" class="btn-hm-jump" style="background:#059669;" onclick="jumpToNextHuntTargetOnMap('ghost')">🎯 다음빈칸</button>
+                  <div style="display:flex; gap:4px; flex-wrap:wrap;">
+                    <button type="button" class="rm-ctrl-btn ${mapGhostOnlyIsland ? 'on-island' : ''}" style="padding:3px 7px; font-size:10.5px;" onclick="toggleMapGhostOnlyIsland()">🕳️ 이빨빈칸만</button>
+                    <button type="button" class="rm-ctrl-btn ${mapGhostQuickOk ? 'on-ghost' : ''}" style="padding:3px 7px; font-size:10.5px;" onclick="toggleMapGhostQuickOk()">⚡ 1탭확인 ${mapGhostQuickOk ? 'ON' : 'OFF'}</button>
+                    <button type="button" class="btn-hm-jump" style="background:#dc2626;" onclick="jumpToNextHuntTargetOnMap('ghost')">🎯 점프</button>
+                    <button type="button" class="btn-xs" style="background:#312e81; color:#fff; border-color:#312e81; padding:3px 7px; font-size:10.5px;" onclick="openGhostTraceModal('RECV')">👻 역추적표</button>
                   </div>
                 </div>
-                <div style="font-size:10.5px; color:#047857; margin-bottom:4px;">전산상 빈 칸에 실물이 꽂혀있다면 칸 터치 → <b>[➕ 실물 추가]</b>로 유령재고 즉시 회수!</div>
+                <div style="font-size:10.5px; color:#047857; margin-bottom:4px;">빨간 <b>🕳️이빨/BB샌드</b> 칸(좌우 만재·출고없음)부터 확인! 입고오류존(G02·G03 01~08)은 자동 제외됩니다.</div>
                 <div class="rm-heat-track" style="background:#a7f3d0;"><div class="rm-heat-fill" style="width:${pct}%;"></div></div>
               </div>
             `;
@@ -11514,7 +11718,9 @@ function onFallbackScanSuccess(decodedText) {
 
           <div class="rm-legend">
             ${mapGhostHunt ? `
-              <span><span class="rm-leg-dot" style="background:#059669;"></span>미확인 빈자리(순찰대상)</span>
+              <span><span class="rm-leg-dot" style="background:#dc2626;"></span>🕳️ 이빨빠진/BB샌드위치(최우선)</span>
+              <span><span class="rm-leg-dot" style="background:#059669;"></span>일반 미확인 빈자리</span>
+              <span><span class="rm-leg-dot" style="background:#a78bfa;"></span>🅿️ 입고오류존(제외)</span>
               <span><span class="rm-leg-dot" style="background:#7c3aed;"></span>👻 유령재고 발견</span>
               <span><span class="rm-leg-dot" style="background:#86efac; opacity:0.5;"></span>실제 비어있음✓</span>
               <span><span class="rm-leg-dot" style="background:#cbd5e1; opacity:0.4;"></span>재고/할당(흐림)</span>
@@ -11670,7 +11876,7 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
-    const APP_BUILD_ID = '2026-12-11-v36.0-anti-misput';
+    const APP_BUILD_ID = '2026-12-12-v37.0-ghost-errorzone';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
@@ -15756,6 +15962,308 @@ function onFallbackScanSuccess(decodedText) {
       copyToClipboard(lines.join('\n'), `📢 미수습 ${list.length}건 수습지시 복사 완료!`);
     }
 
+    // ================= v37: 유령재고 종합 역추적 & 입고오류존·파렛트 제외 관리 모달 =================
+    let ghostTraceData = null;
+    let ghostTraceLoading = false;
+    let ghostTraceTab = 'RECV'; // 'RECV' | 'ASN' | 'ISLAND' | 'EXCL'
+
+    function openGhostTraceModal(initTab) {
+      if (initTab) ghostTraceTab = initTab;
+      isModalOpen = true;
+      document.getElementById('ghostTraceModal').classList.add('open');
+      setGhostTraceTab(ghostTraceTab);
+      if (!ghostTraceData) fetchGhostTraceData(true);
+    }
+
+    function closeGhostTraceModal() {
+      document.getElementById('ghostTraceModal').classList.remove('open');
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => { if (!hasAnyOpenModal()) isModalOpen = false; }, 250);
+      }
+    }
+
+    function setGhostTraceTab(tab) {
+      ghostTraceTab = tab;
+      document.querySelectorAll('#gtModeTabs .ib-mode-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.gttab === tab);
+      });
+      renderGhostTraceBody();
+    }
+
+    async function fetchGhostTraceData(silent) {
+      if (!GAS_API_URL || ghostTraceLoading) return;
+      ghostTraceLoading = true;
+      renderGhostTraceBody();
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=ghostTrace&t=${Date.now()}`);
+        const json = await res.json();
+        if (json && json.success) {
+          ghostTraceData = json;
+          if (Array.isArray(json.exclusions)) hydrateExclusionsList(json.exclusions);
+          if (Array.isArray(json.islandList)) {
+            const imap = {};
+            json.islandList.forEach(it => { if (it && it.loc) imap[it.loc] = it; });
+            wmsIslandEmptiesMap = imap;
+          }
+          const e1 = document.getElementById('gtCntRecv');
+          const e2 = document.getElementById('gtCntAsn');
+          const e3 = document.getElementById('gtCntIsland');
+          const e4 = document.getElementById('gtCntExcl');
+          if (e1) e1.textContent = json.recvCount || 0;
+          if (e2) e2.textContent = json.pastAsnCount || 0;
+          if (e3) e3.textContent = json.islandCount || 0;
+          if (e4) e4.textContent = (json.exclusions || []).filter(x => x.active).length;
+          if (!silent) showToast(`👻 역추적 갱신 완료 (RECV ${json.recvCount} · 이빨빈칸 ${json.islandCount})`);
+        }
+      } catch (e) {
+        if (!silent) showToast('유령재고 역추적 서버 조회 실패');
+      } finally {
+        ghostTraceLoading = false;
+        renderGhostTraceBody();
+      }
+    }
+
+    async function quickExcludePalletPrompt(palletId, skuId) {
+      const target = String(palletId || '').trim().toUpperCase();
+      if (!target || target === '(파렛트ID 없음)') {
+        showToast('제외할 파렛트 ID가 없습니다.');
+        return;
+      }
+      const reason = prompt(
+        `[${target}] 파렛트를 입고오류존 제외 목록에 등록합니다.\n사유를 입력하세요 (예: 파손입고 / 과입고대기 / 반품회수):`,
+        '파손입고'
+      );
+      if (reason === null) return;
+      await submitExclusionRule('파렛트', target, reason.trim() || '파손입고', skuId ? `SKU:${skuId}` : '');
+    }
+
+    async function submitExclusionFromForm() {
+      const tpEl = document.getElementById('gtExclType');
+      const tgEl = document.getElementById('gtExclTarget');
+      const rsEl = document.getElementById('gtExclReason');
+      const ntEl = document.getElementById('gtExclNote');
+      const target = String((tgEl && tgEl.value) || '').trim().toUpperCase();
+      if (!target) { showToast('제외할 파렛트ID 또는 로케이션 코드를 입력하세요.'); return; }
+      const type = (tpEl && tpEl.value) || '파렛트';
+      const reason = (rsEl && rsEl.value) || '파손입고';
+      const note = String((ntEl && ntEl.value) || '').trim();
+      await submitExclusionRule(type, target, reason, note);
+      if (tgEl) tgEl.value = '';
+      if (ntEl) ntEl.value = '';
+    }
+
+    async function submitExclusionRule(type, target, reason, note) {
+      const worker = (document.getElementById('workerName') && document.getElementById('workerName').value.trim()) || '현장작업자';
+      showToast(`⏳ [${target}] 제외 등록 중...`);
+      try {
+        const res = await apiPost({
+          action: 'saveExclusion',
+          type: type,
+          target: target,
+          reason: reason,
+          area: '입고오류존',
+          worker: worker,
+          note: note
+        });
+        if (res && res.success) {
+          if (Array.isArray(res.items)) hydrateExclusionsList(res.items);
+          showToast(`🅿️ [${target}] 입고오류존 제외 등록 완료!`);
+          ghostTraceData = null;
+          if (document.getElementById('ghostTraceModal').classList.contains('open')) fetchGhostTraceData(true);
+          if (document.getElementById('inboundModal').classList.contains('open')) {
+            renderIbDockPanel();
+            renderIbLotAuditPanel();
+            fetchControlAlertsForCurrentDate(true);
+          }
+          if (viewMode === 'map') render2DRackMap();
+        } else {
+          showToast('⚠️ 제외 등록 실패: ' + ((res && res.message) || ''));
+        }
+      } catch (e) {
+        showToast('⚠️ 네트워크 오류로 제외 등록 실패');
+      }
+    }
+
+    async function removeExclusionRule(target) {
+      if (!confirm(`[${target}] 제외 설정을 해제할까요?`)) return;
+      showToast(`⏳ [${target}] 해제 중...`);
+      try {
+        const res = await apiPost({ action: 'deleteExclusion', target: target });
+        if (res && res.success) {
+          if (Array.isArray(res.items)) hydrateExclusionsList(res.items);
+          showToast(`✅ [${target}] 제외 해제 완료!`);
+          ghostTraceData = null;
+          fetchGhostTraceData(true);
+          if (viewMode === 'map') render2DRackMap();
+        }
+      } catch (e) {
+        showToast('⚠️ 제외 해제 실패');
+      }
+    }
+
+    function jumpGhostLocTo2DMap(locCode) {
+      const loc = String(locCode || '').trim().toUpperCase();
+      if (!loc) return;
+      closeGhostTraceModal();
+      const ibM = document.getElementById('inboundModal');
+      if (ibM && ibM.classList.contains('open')) closeInboundModal();
+      mapGhostHunt = true;
+      mapAuditHeatmap = false;
+      mapStaleHunt = false;
+      jumpPutawayLocTo2DMap(loc);
+    }
+
+    function renderGhostTraceBody() {
+      const body = document.getElementById('ghostTraceBody');
+      if (!body) return;
+
+      if (ghostTraceTab === 'EXCL') {
+        const list = Array.isArray(wmsExclusionsRaw) ? wmsExclusionsRaw : [];
+        const activeItems = list.filter(x => x.active !== false && x.status !== '수동해제' && x.status !== '해소완료(자동해제)');
+        const closedItems = list.filter(x => x.active === false || x.status === '수동해제' || x.status === '해소완료(자동해제)');
+        body.innerHTML = `
+          <div class="card" style="background:#eef2ff; border:1.5px solid #818cf8; padding:10px; margin-bottom:9px;">
+            <div style="font-size:12px; font-weight:900; color:#312e81; margin-bottom:6px;">➕ 특정 파렛트 · 입고오류존 추가 제외</div>
+            <div class="row-flex" style="gap:5px; margin-bottom:5px;">
+              <select id="gtExclType" style="width:110px; padding:6px 5px; border:1px solid #cbd5e1; border-radius:7px; font-size:11.5px; font-weight:800;">
+                <option value="파렛트">파렛트(BB/LOT)</option>
+                <option value="로케이션범위">로케이션범위</option>
+                <option value="로케이션">단일 로케이션</option>
+                <option value="전표">ASN 전표번호</option>
+              </select>
+              <input type="text" id="gtExclTarget" placeholder="예: BB2026121100091 또는 3F-G04-01-01~3F-G04-02-06" style="padding:6px 8px; font-size:12px; text-transform:uppercase;">
+            </div>
+            <div class="row-flex" style="gap:5px;">
+              <select id="gtExclReason" style="width:115px; padding:6px 5px; border:1px solid #cbd5e1; border-radius:7px; font-size:11.5px; font-weight:800;">
+                <option value="파손입고">파손입고(미확정)</option>
+                <option value="과입고대기">과입고(전산대기)</option>
+                <option value="입고오류존">입고오류존</option>
+                <option value="반품회수">반품/회수</option>
+                <option value="영구제외">영구제외</option>
+              </select>
+              <input type="text" id="gtExclNote" placeholder="비고 (선택)" style="padding:6px 8px; font-size:12px;">
+              <button type="button" class="btn-xs" style="background:#4338ca; color:#fff; border-color:#4338ca; padding:6px 10px;" onclick="submitExclusionFromForm()">등록</button>
+            </div>
+          </div>
+
+          <div style="font-size:11.5px; font-weight:900; color:#312e81; margin-bottom:6px;">🅿️ 현재 적용중인 제외 기준 (${activeItems.length}건)</div>
+          ${activeItems.length === 0
+            ? '<div class="card" style="text-align:center; color:#64748b; font-size:12px;">등록된 제외 기준이 없습니다.</div>'
+            : activeItems.map(it => {
+                const safeT = String(it.target || '').replace(/'/g, "\\'");
+                return `
+                  <div class="gt-card gt-excl">
+                    <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                      <div>
+                        <span class="badge badge-extra" style="margin-left:0;">${escapeHtml(it.type)}</span>
+                        <strong style="font-size:12.5px; color:#1e1b4b; margin-left:4px;">${escapeHtml(it.target)}</strong>
+                      </div>
+                      <button type="button" class="btn-mini" onclick="removeExclusionRule('${safeT}')">해제</button>
+                    </div>
+                    <div style="font-size:11px; color:#475569; margin-top:3px;">
+                      사유: <b>${escapeHtml(it.reason || '-')}</b>${it.note ? ` · ${escapeHtml(it.note)}` : ''}${it.regAt ? ` · ${escapeHtml(it.regAt.slice(5, 16))}` : ''}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+          ${closedItems.length > 0 ? `<div style="font-size:11px; color:#64748b; margin-top:8px;">✓ 자동/수동 해제 완료 이력 ${closedItems.length}건 (구글 시트 [제외기준] 탭 보관)</div>` : ''}
+        `;
+        return;
+      }
+
+      if (ghostTraceLoading && !ghostTraceData) {
+        body.innerHTML = `<div class="card" style="text-align:center; padding:26px; font-weight:800; color:#312e81;">⏳ 과거 이동이력·아카이브 기반 유령재고 역추적 분석 중...</div>`;
+        return;
+      }
+      if (!ghostTraceData) {
+        body.innerHTML = `<div class="card" style="text-align:center; padding:20px;"><button type="button" class="btn btn-primary" onclick="fetchGhostTraceData(false)">👻 역추적 데이터 불러오기</button></div>`;
+        return;
+      }
+
+      if (ghostTraceTab === 'RECV') {
+        const list = ghostTraceData.recvSuspects || [];
+        if (list.length === 0) {
+          body.innerHTML = `<div class="card" style="text-align:center; padding:22px; background:#f0fdf4; color:#15803d; font-weight:900;">✅ 제외파렛트·오류존 외 3F-RECV 잔류 용의자 0건!</div>`;
+          return;
+        }
+        body.innerHTML = list.map(x => {
+          const safePal = String(x.palletId || '').replace(/'/g, "\\'");
+          const safeSku = String(x.skuId || '').replace(/'/g, "\\'");
+          const candsHtml = (x.candLocs && x.candLocs.length > 0)
+            ? `<div class="gt-cand-wrap">${x.candLocs.map(c => `<button type="button" class="gt-cand-btn" onclick="jumpGhostLocTo2DMap('${c.replace(/'/g, "\\'")}')">🎯 ${escapeHtml(c)}</button>`).join('')}</div>`
+            : `<div style="font-size:11px; color:#94a3b8; margin-top:4px;">인접 빈자리 후보 없음 (과거 아카이브 백필 필요)</div>`;
+          return `
+            <div class="gt-card">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:4px;">
+                <div>
+                  <span class="badge badge-diff" style="margin-left:0;">📅 ${escapeHtml(x.eventDate)}${x.daysAgo > 0 ? ` (+${x.daysAgo}일)` : ''}</span>
+                  <span class="badge badge-stock" style="margin-left:2px;">${escapeHtml(x.matchType)}</span>
+                </div>
+                <strong style="font-size:13px; color:#dc2626;">${(Number(x.qty) || 0).toLocaleString()}EA (${escapeHtml(x.boxConv)})</strong>
+              </div>
+              <div style="font-size:12.5px; font-weight:900; color:#0f172a;">${escapeHtml(x.palletId)} · [${escapeHtml(x.skuId)}] ${escapeHtml(x.skuName || '')}</div>
+              <div style="font-size:11px; color:#0369a1; margin-top:3px; font-weight:800;">👷 추정: ${escapeHtml(x.workerEst)} (${escapeHtml(x.timeEst)}) · ${escapeHtml(x.neighborSummary)}</div>
+              ${candsHtml}
+              <div style="display:flex; gap:5px; margin-top:7px;">
+                <button type="button" class="btn-xs" style="background:#f3e8ff; border-color:#c084fc; color:#6b21a8;" onclick="quickExcludePalletPrompt('${safePal}', '${safeSku}')">🅿️ 파손·오류존 제외</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      } else if (ghostTraceTab === 'ASN') {
+        const list = ghostTraceData.pastAsnSuspects || [];
+        if (list.length === 0) {
+          body.innerHTML = `<div class="card" style="text-align:center; padding:22px; color:#475569; font-size:12px; line-height:1.6;">
+            수집된 과거 미마감·부족 ASN이 없습니다.<br>
+            PC PowerShell에서 <b>.\\2_sheet.ps1 -AuditPastAsnDays 180</b>을 실행하면<br>과거 6개월 미검수 의심 품목이 자동으로 채워집니다.
+          </div>`;
+          return;
+        }
+        body.innerHTML = list.map(x => {
+          const candsHtml = (x.candLocs && x.candLocs.length > 0)
+            ? `<div class="gt-cand-wrap">${x.candLocs.map(c => `<button type="button" class="gt-cand-btn" onclick="jumpGhostLocTo2DMap('${c.replace(/'/g, "\\'")}')">🎯 ${escapeHtml(c)}</button>`).join('')}</div>`
+            : '';
+          return `
+            <div class="gt-card gt-asn">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; margin-bottom:3px;">
+                <span class="badge badge-alloc" style="margin-left:0;">📅 ${escapeHtml(x.exptYmd)} · ${escapeHtml(x.ioNo)} (${escapeHtml(x.statNm)})</span>
+                <strong style="font-size:12.5px; color:#dc2626;">미검수 ${(Number(x.shortQty) || 0).toLocaleString()}EA</strong>
+              </div>
+              <div style="font-size:12.5px; font-weight:900; color:#0f172a;">[${escapeHtml(x.skuId)}] ${escapeHtml(x.skuName || '')}</div>
+              <div style="font-size:11px; color:#475569; margin-top:2px;">예정 ${(Number(x.exptQty) || 0).toLocaleString()} / 정상 ${(Number(x.normQty) || 0).toLocaleString()} / 불량 ${(Number(x.faultQty) || 0).toLocaleString()} · 동반구역: <b>${escapeHtml(x.topZones)}</b></div>
+              ${candsHtml}
+            </div>
+          `;
+        }).join('');
+      } else if (ghostTraceTab === 'ISLAND') {
+        const list = ghostTraceData.islandList || [];
+        if (list.length === 0) {
+          body.innerHTML = `<div class="card" style="text-align:center; padding:22px; background:#f0fdf4; color:#15803d; font-weight:900;">✅ 고확률 이빨빠진 빈자리가 0칸입니다!</div>`;
+          return;
+        }
+        body.innerHTML = list.map((it, idx) => {
+          const safeL = String(it.loc || '').replace(/'/g, "\\'");
+          return `
+            <div class="gt-card gt-island" style="${it.isSandwiched ? 'border-left-color:#dc2626; background:#fef2f2;' : ''}">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
+                <div>
+                  <strong style="font-size:13.5px; color:#5b21b6;">#${idx + 1} ${escapeHtml(it.loc)}</strong>
+                  ${it.isSandwiched ? '<span class="badge badge-diff">🔴 BB샌드위치</span>' : ''}
+                </div>
+                <strong style="font-size:13px; color:${it.score >= 85 ? '#dc2626' : '#6d28d9'};">${it.score}점</strong>
+              </div>
+              <div style="font-size:11px; color:#475569; margin-top:3px;">${escapeHtml(it.reason)}</div>
+              <div style="display:flex; gap:5px; margin-top:6px;">
+                <button type="button" class="btn-xs" style="flex:1; background:#eff6ff; border-color:#93c5fd; color:#1d4ed8;" onclick="jumpGhostLocTo2DMap('${safeL}')">🗺️ 2D지도 역순찰</button>
+                <button type="button" class="btn-xs" style="flex:1; background:#f0fdfa; border-color:#5eead4; color:#0f766e;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">🔍 랙 실사·유령등록</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+
     function renderIbAlertsPanel() {
       const pane = document.getElementById('ibAlertsPanel');
       if (!pane) return;
@@ -16063,6 +16571,7 @@ function onFallbackScanSuccess(decodedText) {
         if (!isDockRecvLoc(r.loc)) return;
         if ((Number(r.sysQty) || 0) <= 0) return;
         const pal = isValidLotToken(r.palletId) ? String(r.palletId).trim().toUpperCase() : '(파렛트ID 없음)';
+        if (isExcludedPalletClient(pal, r.lot)) return;
         const evDate = extractDateFromLotOrPallet(r.lot) || extractDateFromLotOrPallet(pal) || '';
         const k = `${r.loc}|${pal}|${r.skuId}|${r.expDate}`;
         if (!byKey.has(k)) {
@@ -16101,6 +16610,7 @@ function onFallbackScanSuccess(decodedText) {
       auditSysRows.forEach(r => {
         if ((Number(r.sysQty) || 0) <= 0) return;
         if (isDockRecvLoc(r.loc)) return;
+        if (isExcludedErrorZoneLoc(r.loc) || isExcludedPalletClient(r.palletId, r.lot)) return;
         if (r.isHoldStatus) return;
 
         const rawPal = String(r.palletId || '').trim();
@@ -16584,8 +17094,9 @@ function onFallbackScanSuccess(decodedText) {
             <div style="font-size:11px; color:#475569; margin-top:2px;">
               ${boxTxt ? `<b>${escapeHtml(boxTxt)}</b> (입수 ${d.packQty}) · ` : ''}유통일: <b>${escapeHtml(d.expDate || '-')}</b>${d.sysLot ? ` · 입고LOT ${escapeHtml(d.sysLot)}` : ''}
             </div>
-            <div style="display:flex; gap:5px; margin-top:7px;">
-              <button type="button" class="btn-xs" style="flex:1; background:#eff6ff; border-color:#93c5fd; color:#1d4ed8;" onclick="openSkuLocationsModal('${safeSku}')">📍 기존 랙·추천 빈자리</button>
+            <div style="display:flex; gap:4px; margin-top:7px;">
+              <button type="button" class="btn-xs" style="flex:1; background:#eff6ff; border-color:#93c5fd; color:#1d4ed8;" onclick="openSkuLocationsModal('${safeSku}')">📍 추천 빈자리</button>
+              <button type="button" class="btn-xs" style="background:#f3e8ff; border-color:#c084fc; color:#6b21a8;" onclick="quickExcludePalletPrompt('${String(d.palletId || '').replace(/'/g, "\'")}', '${safeSku}')">🅿️ 오류존제외</button>
               <button type="button" class="btn-xs" style="background:#0f172a; color:#fff; border-color:#0f172a;" onclick="openLabelPrintFromDockPallet(${idx})">🏷️ 식별표</button>
             </div>
           </div>
