@@ -13,7 +13,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-11-v34-heatmap-fast-pwa -->
+  <!-- Build: 2026-12-11-v35-pda-guard -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -2024,6 +2024,95 @@
     .fp-line-btn.fp-hm-diff .fp-cnt { background: #fee2e2; color: #b91c1c; }
     .fp-line-btn.fp-hm-done .fp-cnt { background: #dcfce7; color: #15803d; }
 
+    /* ================= v35: PDA 자동감사 · 3F-RECV 도크관제 · 적치 LOT감사 · A4 부착표 OCR 대조 ================= */
+    .ib-mode-tabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px;
+      margin-bottom: 8px; background: #0f172a; padding: 4px; border-radius: 10px;
+    }
+    .ib-mode-tab {
+      border: none; border-radius: 7px; padding: 7px 4px;
+      background: rgba(255,255,255,0.08); color: #cbd5e1;
+      font-size: 11.5px; font-weight: 900; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      white-space: nowrap; transition: 0.12s;
+    }
+    .ib-mode-tab.active {
+      background: #0d9488; color: #fff;
+      box-shadow: 0 2px 6px rgba(13, 148, 136, 0.35);
+    }
+    .ib-mode-tab.has-alert:not(.active) {
+      background: rgba(220, 38, 38, 0.28); color: #fecaca;
+    }
+    .ib-mode-cnt {
+      font-size: 10px; padding: 1px 5px; border-radius: 9px;
+      background: rgba(255,255,255,0.18); color: #fff; font-weight: 900;
+    }
+
+    .ib-gate-banner {
+      background: #fef2f2; border: 1.5px solid #f87171; border-radius: 10px;
+      padding: 9px 10px; margin-bottom: 9px; font-size: 12px;
+    }
+    .ib-gate-banner.all-ok {
+      background: #f0fdf4; border-color: #4ade80;
+    }
+    .ib-gate-row {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      padding: 5px 0; border-bottom: 1px dashed #e2e8f0; font-size: 11.5px; font-weight: 800;
+    }
+    .ib-gate-row:last-child { border-bottom: none; padding-bottom: 0; }
+
+    .ib-audit-box {
+      border: 1.5px solid #f59e0b; border-radius: 11px; padding: 9px 10px;
+      background: #fffbeb; margin-bottom: 10px;
+    }
+    .ib-audit-box.sev-high { border-color: #dc2626; background: #fef2f2; }
+    .ib-audit-box.sev-ok { border-color: #86efac; background: #f0fdf4; }
+    .ib-audit-row {
+      display: flex; align-items: flex-start; gap: 6px;
+      font-size: 11.5px; font-weight: 800; line-height: 1.4;
+      padding: 4px 7px; border-radius: 7px; margin-top: 4px;
+      background: #fff; border: 1px solid #e2e8f0; border-left: 4px solid #f59e0b;
+    }
+    .ib-audit-row.high { border-left-color: #dc2626; color: #991b1b; background: #fff5f5; }
+    .ib-audit-row.warn { border-left-color: #ea580c; color: #9a3412; }
+    .ib-audit-row.info { border-left-color: #0284c7; color: #0369a1; }
+
+    .ib-dock-card {
+      background: #fff; border: 1px solid #cbd5e1; border-left: 5px solid #ea580c;
+      border-radius: 10px; padding: 10px 11px; margin-bottom: 8px;
+      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    }
+    .ib-lot-audit-card {
+      background: #fff; border: 1px solid #fca5a5; border-left: 5px solid #dc2626;
+      border-radius: 10px; padding: 10px 11px; margin-bottom: 8px;
+    }
+    .ib-lot-audit-card.typo { border-color: #fdba74; border-left-color: #ea580c; background: #fffbf5; }
+
+    .a4-cmp-box {
+      border: 1.5px solid #0284c7; border-radius: 11px; padding: 9px 10px;
+      background: #f0f9ff; margin-bottom: 10px;
+    }
+    .a4-cmp-table {
+      width: 100%; border-collapse: collapse; font-size: 11.5px; background: #fff;
+      border-radius: 7px; overflow: hidden; margin-top: 6px;
+    }
+    .a4-cmp-table th, .a4-cmp-table td {
+      border: 1px solid #cbd5e1; padding: 5px 6px; text-align: center;
+    }
+    .a4-cmp-table th { background: #e2e8f0; font-weight: 800; color: #0f172a; }
+    .a4-cmp-table tr.row-ok td:last-child { color: #15803d; font-weight: 900; background: #f0fdf4; }
+    .a4-cmp-table tr.row-diff td:last-child { color: #b91c1c; font-weight: 900; background: #fef2f2; }
+    .a4-cmp-table tr.row-warn td:last-child { color: #b45309; font-weight: 900; background: #fffbeb; }
+
+    .ib-audit-pill-row {
+      display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px;
+    }
+    .ib-audit-pill {
+      font-size: 10.5px; font-weight: 800; padding: 2px 6px; border-radius: 5px;
+      background: #fef2f2; color: #b91c1c; border: 1px solid #fca5a5;
+    }
+    .ib-audit-pill.warn { background: #fff7ed; color: #c2410c; border-color: #fdba74; }
+
     #sec-main { padding-bottom: 112px; }
 
   </style>
@@ -2665,7 +2754,32 @@
       <!-- 구글 시트 [입고검수] 다중작업자 동기화 상태 바 -->
       <div id="ibCloudSyncBar" class="ib-cloud-bar">
         <span id="ibCloudSyncText">☁️ 구글 시트 [입고검수] 연결 확인 중...</span>
+        <button type="button" class="btn-xs" style="background:#0f172a; color:#fef08a; border-color:#334155; padding:3px 7px; font-size:11px;" onclick="toggleIbPreConfirmGate()">🛡️ 확정전 점검</button>
       </div>
+
+      <!-- v35: 입고·적치 통합 관제 3탭 (PDA 검수 · 3F-RECV 도크대기 · 적치 LOT감사) -->
+      <div class="ib-mode-tabs" id="ibModeTabs">
+        <button type="button" class="ib-mode-tab active" data-ibtab="PDA" onclick="setIbMainTab('PDA')">
+          📥 PDA 검수 <span class="ib-mode-cnt" id="ibTabCntPda">0</span>
+        </button>
+        <button type="button" class="ib-mode-tab" data-ibtab="DOCK" onclick="setIbMainTab('DOCK')">
+          🚚 도크대기 <span class="ib-mode-cnt" id="ibTabCntDock">0</span>
+        </button>
+        <button type="button" class="ib-mode-tab" data-ibtab="LOTAUDIT" onclick="setIbMainTab('LOTAUDIT')">
+          🏷️ LOT감사 <span class="ib-mode-cnt" id="ibTabCntLot">0</span>
+        </button>
+      </div>
+
+      <!-- 확정 전 최종 점검 게이트 패널 -->
+      <div id="ibPreConfirmGateBox" style="display:none;"></div>
+
+      <!-- 🚚 3F-RECV 도크 미적치 대기 파렛트 관제 패널 -->
+      <div id="ibDockPanel" style="display:none;"></div>
+
+      <!-- 🏷️ 적치 후 BB 미변환 · LOT 오타 자동 감사 패널 -->
+      <div id="ibLotAuditPanel" style="display:none;"></div>
+
+      <div id="ibPdaMainPane">
 
       <!-- 세션 선택 · 완료전표 숨김 토글 · ASN 엑셀 업로드 -->
       <div class="ib-session-bar">
@@ -2743,10 +2857,12 @@
       <!-- 필터 칩 -->
       <div class="filter-scroll-wrap" id="ibFilterSeg" style="margin-bottom:7px;">
         <button type="button" class="f-chip-btn active" data-ibf="ALL" onclick="setInboundFilter('ALL')">전체</button>
-        <button type="button" class="f-chip-btn" data-ibf="PENDING" onclick="setInboundFilter('PENDING')">미검수</button>
-        <button type="button" class="f-chip-btn f-stock" data-ibf="PDA_ING" onclick="setInboundFilter('PDA_ING')">📱 PDA검수중</button>
-        <button type="button" class="f-chip-btn f-empty" data-ibf="OK" onclick="setInboundFilter('OK')">✓ 정상·완료</button>
+        <button type="button" class="f-chip-btn f-diff" data-ibf="AUDIT_WARN" onclick="setInboundFilter('AUDIT_WARN')">🚨 감사경고</button>
+        <button type="button" class="f-chip-btn f-alloc" data-ibf="NEED_PHOTO" onclick="setInboundFilter('NEED_PHOTO')">📷 증빙필요</button>
         <button type="button" class="f-chip-btn f-diff" data-ibf="ISSUE" onclick="setInboundFilter('ISSUE')">⚠️ 이상·오류</button>
+        <button type="button" class="f-chip-btn f-stock" data-ibf="PDA_ING" onclick="setInboundFilter('PDA_ING')">📱 PDA검수중</button>
+        <button type="button" class="f-chip-btn" data-ibf="PENDING" onclick="setInboundFilter('PENDING')">미검수</button>
+        <button type="button" class="f-chip-btn f-empty" data-ibf="OK" onclick="setInboundFilter('OK')">✓ 정상·완료</button>
         <button type="button" class="f-chip-btn f-alloc" data-ibf="PARTIAL" onclick="setInboundFilter('PARTIAL')">🔸 잔량포함</button>
       </div>
 
@@ -2775,6 +2891,7 @@
         <button type="button" class="btn btn-primary" style="padding:10px 4px; font-size:12.5px;" onclick="openInboundReportModal()">📸 사진 보고서</button>
         <button type="button" class="btn btn-outline" style="flex:0.35; padding:10px 4px; font-size:12px; color:#dc2626;" onclick="clearCurrentInboundSession()">비우기</button>
       </div>
+      </div><!-- /#ibPdaMainPane -->
     </div>
   </div>
 
@@ -2825,8 +2942,31 @@
       <!-- 기존 창고 전산재고 교차 확인 (입수 불일치 · 유통기한 역전 FEFO 경고) -->
       <div id="ibCrossCheckBox" class="ib-cross-box"></div>
 
-      <!-- 📱 PDA 실시간 검수 내역 (WMS 자동 연동) -->
+      <!-- 📱 PDA 실시간 검수 내역 (WMS 자동 연동 · 차수별 완/잔량 환산 & 식별표) -->
       <div id="ibPdaLiveBox" class="ib-pda-detail-box" style="display:none;"></div>
+
+      <!-- 🛡️ PDA 수기 EA · 날짜 · LOT · 증빙 6대 자동 감사 결과 -->
+      <div id="ibPdaAuditBox" class="ib-audit-box" style="display:none;"></div>
+
+      <!-- 📄 화주 A4 파렛트 부착표 OCR 판독 ↔ PDA 실시간 대조 -->
+      <div id="ibA4CompareBox" class="a4-cmp-box">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:12px; font-weight:900; color:#0369a1;">📄 화주 A4 부착표 ↔ PDA 자동 대조</span>
+          <div style="display:flex; gap:4px; align-items:center;">
+            <label class="btn-xs" style="background:#0284c7; color:#fff; border-color:#0284c7; cursor:pointer;">
+              📸 A4 표 촬영·대조
+              <input type="file" id="ibA4OcrFileInput" accept="image/*" capture="environment" style="display:none;" onchange="handleIbA4SheetPhotoOcr(event)">
+            </label>
+            <label class="btn-xs" style="border-color:#0284c7; color:#0369a1; background:#fff; cursor:pointer;">
+              🖼️ 앨범
+              <input type="file" id="ibA4OcrGalInput" accept="image/*" style="display:none;" onchange="handleIbA4SheetPhotoOcr(event)">
+            </label>
+          </div>
+        </div>
+        <div id="ibA4CompareResult" style="font-size:11px; color:#475569; margin-top:4px;">
+          이상 의심 파렛트의 <b>A4 부착표</b>를 촬영하면 품목코드·박스수·내입수·총수량·제조일·유통기한·LOT를 자동 추출해 PDA 값과 즉시 비교합니다.
+        </div>
+      </div>
 
       <!-- 실시간 누적 집계 바 (완박스 vs 잔량박스 구분) -->
       <div class="ib-live-summary" id="ibItemLiveSummary">
@@ -4349,6 +4489,7 @@
         auditSysByLocMap.forEach((info, locKey) => {
           const upperLoc = String(locKey || '').trim().toUpperCase();
           if (!upperLoc || !upperLoc.startsWith(prefix)) return;
+          if (isDockRecvLoc(upperLoc)) return; // 3F-RECV 도크 대기 파렛트는 전용 [🚚 도크대기] 패널에서 관리
           const totalQty = Number(info.totalQty) || 0;
           const holdQty = Number(info.holdQty) || 0;
           const parsed = parseCodeParts(upperLoc, selectedFloor);
@@ -4507,6 +4648,8 @@
 
       syncStatBoxHighlight();
       updateConsolBadgeCount();
+      if (typeof updateInboundMainBadge === 'function') updateInboundMainBadge();
+      if (document.getElementById('inboundModal') && document.getElementById('inboundModal').classList.contains('open')) renderIbV35ControlBadges();
       renderZonePanel();
       renderList();
     }
@@ -6200,7 +6343,7 @@ function onFallbackScanSuccess(decodedText) {
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || []);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v34 자동동기화`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v35 자동동기화`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -9968,6 +10111,7 @@ function onFallbackScanSuccess(decodedText) {
 
       auditSysRows.forEach(r => {
         if ((Number(r.sysQty) || 0) <= 0) return;
+        if (isDockRecvLoc(r.loc)) return; // 3F-RECV 도크 대기 제외
         if (r.isHoldStatus) return; // 보류·불량 제외
         if (r.holdQty > 0 || wmsAllocByLocMap.has(r.loc)) return; // 할당·비가용 제외
         if (useZoneFilter && !selectedZones.has(r.zone)) return;
@@ -11004,7 +11148,7 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
-    const APP_BUILD_ID = '2026-12-11-v34-heatmap-fast-pwa';
+    const APP_BUILD_ID = '2026-12-11-v35-pda-guard';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
@@ -11654,13 +11798,21 @@ function onFallbackScanSuccess(decodedText) {
       const el = document.getElementById('stInboundBadge');
       if (!el) return;
       const s = ibSessions.find(x => x.id === ibActiveSessionId);
-      if (!s || !Array.isArray(s.items) || s.items.length === 0) {
-        el.textContent = '';
-        return;
+      const dockPlts = getDockRecvPallets().length;
+      const lotAnoms = computeRackLotAuditAnomalies().length;
+      const parts = [];
+      if (s && Array.isArray(s.items) && s.items.length > 0) {
+        let issues = 0;
+        s.items.forEach(it => {
+          const m = computeInboundItemMetrics(it);
+          const aud = auditInboundItemPda(it, m);
+          if (m.isIssue || aud.highCount > 0) issues++;
+        });
+        parts.push(issues > 0 ? `${s.items.length}·⚠️${issues}` : `${s.items.length}`);
       }
-      let issues = 0;
-      s.items.forEach(it => { if (computeInboundItemMetrics(it).isIssue) issues++; });
-      el.textContent = issues > 0 ? `(${s.items.length}·⚠️${issues})` : `(${s.items.length})`;
+      if (dockPlts > 0) parts.push(`🚚${dockPlts}`);
+      if (lotAnoms > 0) parts.push(`🏷️${lotAnoms}`);
+      el.textContent = parts.length > 0 ? `(${parts.join(' ')})` : '';
     }
 
     function openInboundModal() {
@@ -11769,6 +11921,10 @@ function onFallbackScanSuccess(decodedText) {
       renderInboundItemsList();
       updateIbReportMergeUI();
       updateUnresolvedBadgeCount();
+      renderIbV35ControlBadges();
+      if (ibMainTab === 'DOCK') renderIbDockPanel();
+      else if (ibMainTab === 'LOTAUDIT') renderIbLotAuditPanel();
+      if (ibGatePanelOpen) renderIbPreConfirmGate();
     }
 
     function renderInboundItemsList() {
@@ -11794,13 +11950,28 @@ function onFallbackScanSuccess(decodedText) {
       if (elBoxes) elBoxes.textContent = `완${sumFull}+잔${sumPartial}`;
       if (elIssues) elIssues.textContent = `${issueCnt}건`;
 
+      let auditWarnCnt = 0, needPhotoCnt = 0;
+      items.forEach(it => {
+        const m = computeInboundItemMetrics(it);
+        const aud = auditInboundItemPda(it, m);
+        if (aud.warnings.length > 0) auditWarnCnt++;
+        if (aud.needsPhoto) needPhotoCnt++;
+      });
+      document.querySelectorAll('#ibFilterSeg .f-chip-btn').forEach(b => {
+        if (b.dataset.ibf === 'AUDIT_WARN') b.textContent = auditWarnCnt > 0 ? `🚨 감사경고 (${auditWarnCnt})` : '🚨 감사경고';
+        else if (b.dataset.ibf === 'NEED_PHOTO') b.textContent = needPhotoCnt > 0 ? `📷 증빙필요 (${needPhotoCnt})` : '📷 증빙필요';
+      });
+
       const filtered = items.filter(it => {
         const m = computeInboundItemMetrics(it);
+        const aud = auditInboundItemPda(it, m);
+        if (ibFilter === 'AUDIT_WARN') return aud.warnings.length > 0;
+        if (ibFilter === 'NEED_PHOTO') return aud.needsPhoto;
         if (ibFilter === 'PENDING') return !m.hasCounted;
         if (ibFilter === 'PDA_ING') return m.isPdaInProgress || (m.hasPda && m.pdaRemQty > 0);
-        if (ibFilter === 'OK') return m.hasCounted && !m.isIssue && !m.isPdaInProgress;
-        if (ibFilter === 'ISSUE') return m.isIssue;
-        if (ibFilter === 'PARTIAL') return m.partialBoxes > 0 || m.partialEa > 0;
+        if (ibFilter === 'OK') return m.hasCounted && !m.isIssue && !m.isPdaInProgress && aud.highCount === 0;
+        if (ibFilter === 'ISSUE') return m.isIssue || aud.highCount > 0;
+        if (ibFilter === 'PARTIAL') return m.partialBoxes > 0 || m.partialEa > 0 || aud.pdaRemEa > 0;
         return true;
       });
 
@@ -11818,9 +11989,11 @@ function onFallbackScanSuccess(decodedText) {
       box.innerHTML = filtered.map(it => {
         const m = computeInboundItemMetrics(it);
         const cross = evaluateInboundCrossCheck(it.skuId, m.pack, m.minExp);
-        const cardCls = !m.hasCounted && !m.isIssue
+        const aud = auditInboundItemPda(it, m, cross);
+        const effIssue = m.isIssue || aud.highCount > 0;
+        const cardCls = !m.hasCounted && !effIssue
           ? 'st-pending'
-          : (m.isIssue ? (m.manualIssues.includes('미등록 제품') ? 'st-unreg' : 'st-issue') : 'st-ok');
+          : (effIssue ? (m.manualIssues.includes('미등록 제품') ? 'st-unreg' : 'st-issue') : 'st-ok');
         const judgeCls = !m.hasCounted && !m.isIssue
           ? 'badge-sync'
           : (m.isIssue ? 'badge-diff' : 'badge-ok');
@@ -11867,7 +12040,12 @@ function onFallbackScanSuccess(decodedText) {
                 <span class="ib-pill-total">앱 합계 ${m.totalEa.toLocaleString()} EA</span>
               </div>
             ` : ''}
-            <div style="font-size:11px; color:#475569;">
+            ${aud.warnings.length > 0 ? `
+              <div class="ib-audit-pill-row">
+                ${aud.warnings.slice(0, 3).map(w => `<span class="ib-audit-pill ${w.sev === 'high' ? '' : 'warn'}">${escapeHtml(w.shortLabel)}</span>`).join('')}
+              </div>
+            ` : ''}
+            <div style="font-size:11px; color:#475569; margin-top:3px;">
               ${lotStr}${expStr}${photoStr}${it.worker ? ` · 👤 ${escapeHtml(it.worker)}` : ''}${it.procStatus && it.procStatus !== '검수완료' ? ` · <b>[${escapeHtml(it.procStatus)}]</b>` : ''}
             </div>
             ${rackStr}
@@ -12443,6 +12621,7 @@ function onFallbackScanSuccess(decodedText) {
       document.getElementById('ibPltExp').value = prefillExp || (lastPlt && lastPlt.expDate) || item.defaultExp || '';
 
       syncIbIssueChipsUI();
+      resetIbA4CompareBox();
       renderIbPdaLiveBox(item);
       renderIbPalletList();
       renderIbPhotosGrid();
@@ -12717,6 +12896,11 @@ function onFallbackScanSuccess(decodedText) {
       const pdaFault = Math.max(0, Number(item && item.pdaFaultQty) || 0);
       const pdaRows = Array.isArray(item && item.pdaRows) ? item.pdaRows : [];
       const statNm = String((item && item.pdaStatNm) || '').trim();
+      const cross = evaluateInboundCrossCheck(item && item.skuId, Number((document.getElementById('ibEditPack') || {}).value) || (item && item.packQty) || 1, (item && item.pdaExp) || '');
+      const effPack = cross.sysPack > 1 ? cross.sysPack : Math.max(1, Number((document.getElementById('ibEditPack') || {}).value) || (item && item.packQty) || 1);
+
+      renderIbPdaAuditBox(item);
+
       if (pdaNorm === 0 && pdaFault === 0 && pdaRows.length === 0) {
         box.style.display = 'none';
         box.innerHTML = '';
@@ -12727,25 +12911,42 @@ function onFallbackScanSuccess(decodedText) {
       const pct = asn > 0 ? Math.min(100, Math.round(((pdaNorm + pdaFault) / asn) * 100)) : 100;
       const lotsTxt = (Array.isArray(item.pdaLots) && item.pdaLots.length > 0) ? item.pdaLots.join(', ') : (item.defaultLot || '-');
 
-      const rowsHtml = pdaRows.map((r, idx) => `
+      const fmtBoxConv = (ea) => {
+        if (effPack <= 1 || ea <= 0) return '';
+        const fb = Math.floor(ea / effPack);
+        const re = ea % effPack;
+        return re > 0 ? ` (완${fb}B + 🔸잔${re}EA)` : ` (완${fb}B)`;
+      };
+
+      const rowsHtml = pdaRows.map((r, idx) => {
+        const rn = Number(r.normQty) || 0;
+        const rf = Number(r.faultQty) || 0;
+        const convTxt = fmtBoxConv(rn);
+        const pltStr = r.palletNo ? ` · PLT <b>${escapeHtml(r.palletNo)}</b>` : '';
+        const mfgDtStr = r.mnfcDate ? ` · 제조 ${escapeHtml(r.mnfcDate)}` : '';
+        return `
         <div class="ib-pda-wrk-row">
-          <div>
-            <strong>#${r.wrkSeq || (idx + 1)}</strong> · 정상 <b style="color:#0369a1;">${(Number(r.normQty) || 0).toLocaleString()}EA</b>${(Number(r.faultQty) || 0) > 0 ? ` · <b style="color:#dc2626;">불량 ${Number(r.faultQty).toLocaleString()}EA</b>` : ''}
-            <div style="font-size:10.5px; color:#475569;">제조LOT: <b>${escapeHtml(r.mfgLot || '-')}</b> · EXP: <b>${escapeHtml(r.expDate || '-')}</b>${r.sysLot ? ` · 입고LOT ${escapeHtml(r.sysLot)}` : ''}</div>
+          <div style="flex:1; min-width:0;">
+            <strong>#${r.wrkSeq || (idx + 1)}</strong> · 정상 <b style="color:#0369a1;">${rn.toLocaleString()}EA</b><span style="font-size:10.5px; color:#0f766e; font-weight:800;">${escapeHtml(convTxt)}</span>${rf > 0 ? ` · <b style="color:#dc2626;">불량 ${rf.toLocaleString()}EA</b>` : ''}
+            <div style="font-size:10.5px; color:#475569;">LOT: <b>${escapeHtml(r.mfgLot || '-')}</b> · EXP: <b>${escapeHtml(r.expDate || '-')}</b>${mfgDtStr}${pltStr}</div>
           </div>
-          <span class="badge ${r.stat === '40' ? 'badge-ok' : 'badge-stock'}" style="margin-left:0;">${escapeHtml(r.statNm || r.stat || '')}</span>
+          <div style="display:flex; flex-direction:column; gap:3px; align-items:flex-end; flex-shrink:0;">
+            <span class="badge ${r.stat === '40' ? 'badge-ok' : 'badge-stock'}" style="margin-left:0;">${escapeHtml(r.statNm || r.stat || '')}</span>
+            ${rn > 0 ? `<button type="button" class="btn-xs" style="padding:2px 6px; font-size:10px; background:#0f172a; color:#fff; border-color:#0f172a;" onclick="openLabelPrintFromPdaRow(${idx})">🏷️ 식별표</button>` : ''}
+          </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
 
       box.style.display = 'block';
       box.innerHTML = `
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:5px; flex-wrap:wrap;">
           <span style="font-size:12px; font-weight:900; color:#0369a1;">📱 WMS PDA 실시간 검수 (${pct}% · ${escapeHtml(statNm || '연동됨')})</span>
-          <button type="button" class="btn-xs" style="background:#0284c7; color:#fff; border-color:#0284c7;" onclick="applyPdaQtyToPalletForm()">⚡ 완박스/잔량 자동채우기</button>
+          <button type="button" class="btn-xs" style="background:#0284c7; color:#fff; border-color:#0284c7;" onclick="applyPdaQtyToPalletForm()">⚡ 파렛트 자동채우기</button>
         </div>
         <div style="font-size:12px; font-weight:800; color:#0f172a; margin-bottom:4px;">
-          정상 <span style="color:#16a34a;">${pdaNorm.toLocaleString()} EA</span> · 불량 <span style="color:#dc2626;">${pdaFault.toLocaleString()} EA</span> · 잔여 <span style="color:#ea580c;">${rem.toLocaleString()} EA</span>
-          <div style="font-size:11px; color:#475569; margin-top:2px;">대표 제조LOT: <b>${escapeHtml(lotsTxt)}</b> · 유통기한: <b>${escapeHtml(item.pdaExp || item.defaultExp || '-')}</b></div>
+          정상 <span style="color:#16a34a;">${pdaNorm.toLocaleString()} EA</span><span style="font-size:11px; color:#0369a1;">${escapeHtml(fmtBoxConv(pdaNorm))}</span> · 불량 <span style="color:#dc2626;">${pdaFault.toLocaleString()} EA</span> · 잔여 <span style="color:#ea580c;">${rem.toLocaleString()} EA</span>
+          <div style="font-size:11px; color:#475569; margin-top:2px;">대표 LOT: <b>${escapeHtml(lotsTxt)}</b> · 유통기한: <b>${escapeHtml(item.pdaExp || item.defaultExp || '-')}</b>${effPack > 1 ? ` · 기준입수 <b>${effPack}EA</b>` : ''}</div>
         </div>
         <div class="ib-pda-track" style="margin-bottom:4px;"><div class="ib-pda-fill" style="width:${pct}%;"></div></div>
         ${rowsHtml}
@@ -14883,6 +15084,892 @@ function onFallbackScanSuccess(decodedText) {
       t.classList.add('show');
       clearTimeout(window._toastTimer);
       window._toastTimer = setTimeout(() => t.classList.remove('show'), 2300);
+    }
+
+    // ================= v35: 3F-RECV 도크관제 · BB 미변환/LOT오타 감사 · PDA 6대 자동감사 · A4 부착표 OCR 대조 =================
+    let ibMainTab = 'PDA'; // 'PDA' | 'DOCK' | 'LOTAUDIT'
+    let ibGatePanelOpen = false;
+    let lastA4ParsedData = null;
+
+    function isDockRecvLoc(locStr) {
+      const s = String(locStr || '').trim().toUpperCase();
+      return !!(s && s.includes('RECV'));
+    }
+
+    function levenshteinDist(a, b) {
+      const s = String(a || ''), t = String(b || '');
+      const m = s.length, n = t.length;
+      if (m === 0) return n;
+      if (n === 0) return m;
+      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
+          const cost = s[i - 1] === t[j - 1] ? 0 : 1;
+          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+        }
+      }
+      return dp[m][n];
+    }
+
+    function isCenterTempPalletId(val) {
+      return /^BB20\d{7,}$/i.test(String(val || '').trim());
+    }
+
+    function getDockRecvPallets() {
+      const byKey = new Map();
+      auditSysRows.forEach(r => {
+        if (!isDockRecvLoc(r.loc)) return;
+        if ((Number(r.sysQty) || 0) <= 0) return;
+        const pal = isValidLotToken(r.palletId) ? String(r.palletId).trim().toUpperCase() : '(파렛트ID 없음)';
+        const k = `${r.loc}|${pal}|${r.skuId}|${r.expDate}`;
+        if (!byKey.has(k)) {
+          byKey.set(k, {
+            loc: r.loc,
+            palletId: pal,
+            skuId: r.skuId,
+            skuName: r.skuName,
+            packQty: r.packQty > 0 ? r.packQty : 1,
+            sysQty: Number(r.sysQty) || 0,
+            expDate: r.expDate || '',
+            sysLot: r.lot || '',
+            status: r.status || '정상'
+          });
+        } else {
+          byKey.get(k).sysQty += (Number(r.sysQty) || 0);
+        }
+      });
+      return Array.from(byKey.values()).sort((a, b) => String(a.palletId).localeCompare(String(b.palletId)));
+    }
+
+    function computeRackLotAuditAnomalies() {
+      const anomalies = [];
+      const groupBySkuExp = new Map();
+
+      auditSysRows.forEach(r => {
+        if ((Number(r.sysQty) || 0) <= 0) return;
+        if (isDockRecvLoc(r.loc)) return;
+        if (r.isHoldStatus) return;
+
+        const rawPal = String(r.palletId || '').trim();
+        const isBlank = !isValidLotToken(rawPal);
+        const isTempBB = isCenterTempPalletId(rawPal);
+
+        if (isTempBB) {
+          anomalies.push({
+            kind: 'BB_UNCONVERTED',
+            sev: 'high',
+            loc: r.loc,
+            skuId: r.skuId,
+            skuName: r.skuName,
+            palletId: rawPal,
+            expDate: r.expDate || '',
+            sysQty: Number(r.sysQty) || 0,
+            packQty: r.packQty > 0 ? r.packQty : 1,
+            reason: `적치이동 시 파렛트(T)를 제조LOT로 미변경 (${rawPal} 그대로 적치)`,
+            suggestion: ''
+          });
+          return;
+        }
+        if (isBlank) {
+          anomalies.push({
+            kind: 'LOT_BLANK',
+            sev: 'high',
+            loc: r.loc,
+            skuId: r.skuId,
+            skuName: r.skuName,
+            palletId: '(공백)',
+            expDate: r.expDate || '',
+            sysQty: Number(r.sysQty) || 0,
+            packQty: r.packQty > 0 ? r.packQty : 1,
+            reason: '적치 파렛트(제조LOT) 값이 비어 있음',
+            suggestion: ''
+          });
+          return;
+        }
+
+        if (rawPal !== rawPal.toUpperCase() || /\s/.test(rawPal)) {
+          anomalies.push({
+            kind: 'LOT_FORMAT',
+            sev: 'warn',
+            loc: r.loc,
+            skuId: r.skuId,
+            skuName: r.skuName,
+            palletId: rawPal,
+            expDate: r.expDate || '',
+            sysQty: Number(r.sysQty) || 0,
+            packQty: r.packQty > 0 ? r.packQty : 1,
+            reason: `제조LOT에 소문자/공백 혼입 ("${rawPal}")`,
+            suggestion: rawPal.toUpperCase().replace(/\s+/g, '')
+          });
+        }
+
+        if (r.skuId && r.expDate) {
+          const gk = `${r.skuId}|${r.expDate}`;
+          if (!groupBySkuExp.has(gk)) groupBySkuExp.set(gk, new Map());
+          const lotMap = groupBySkuExp.get(gk);
+          const normPal = rawPal.toUpperCase().replace(/\s+/g, '');
+          if (!lotMap.has(normPal)) lotMap.set(normPal, []);
+          lotMap.get(normPal).push(r);
+        }
+      });
+
+      groupBySkuExp.forEach(lotMap => {
+        if (lotMap.size < 2) return;
+        const entries = Array.from(lotMap.entries()).map(([lot, rows]) => ({ lot, rows, count: rows.length }));
+        entries.sort((a, b) => b.count - a.count);
+        const dominant = entries[0];
+        if (dominant.count < 2) return;
+
+        for (let i = 1; i < entries.length; i++) {
+          const cand = entries[i];
+          if (cand.count >= dominant.count) continue;
+          const dist = levenshteinDist(dominant.lot, cand.lot);
+          const maxAllow = dominant.lot.length <= 4 ? 1 : 2;
+          if (dist > 0 && dist <= maxAllow) {
+            cand.rows.forEach(r => {
+              anomalies.push({
+                kind: 'LOT_TYPO',
+                sev: 'warn',
+                loc: r.loc,
+                skuId: r.skuId,
+                skuName: r.skuName,
+                palletId: cand.lot,
+                expDate: r.expDate || '',
+                sysQty: Number(r.sysQty) || 0,
+                packQty: r.packQty > 0 ? r.packQty : 1,
+                reason: `동일 SKU·유통일(${r.expDate}) ${dominant.count}개 랙은 [${dominant.lot}]인데 이 랙만 [${cand.lot}] 입력`,
+                suggestion: dominant.lot
+              });
+            });
+          }
+        }
+      });
+
+      anomalies.sort((a, b) => {
+        if (a.sev !== b.sev) return a.sev === 'high' ? -1 : 1;
+        return compareLocCodeByFlowOrder(a.loc, b.loc);
+      });
+      return anomalies;
+    }
+
+    function auditInboundItemPda(item, metricsPre, crossPre) {
+      const m = metricsPre || computeInboundItemMetrics(item);
+      const cross = crossPre || evaluateInboundCrossCheck(item.skuId, m.pack, m.minExp);
+      const effPack = cross.sysPack > 1 ? cross.sysPack : Math.max(1, m.pack);
+      const warnings = [];
+      const memoTxt = String((item && item.memo) || '');
+      const remConfirmed = memoTxt.includes('잔량확인') || memoTxt.includes('상단 잔량박스 확인');
+      const pdaRows = Array.isArray(item && item.pdaRows) ? item.pdaRows : [];
+
+      const now = new Date();
+      const todayMs = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+      const maxValidYear = now.getFullYear() + 6;
+
+      if (m.pdaFaultQty > 0) {
+        warnings.push({ code: 'PDA_FAULT', sev: 'high', shortLabel: `🔴 PDA불량 ${m.pdaFaultQty}EA`, text: `PDA 불량수량 ${m.pdaFaultQty.toLocaleString()}EA 입력됨 — 파손 사진 및 사유 확인 필수` });
+      }
+      if (m.asnQty > 0 && m.pdaNormQty > m.asnQty) {
+        warnings.push({ code: 'PDA_OVER', sev: 'high', shortLabel: `🔴 과입고 +${(m.pdaNormQty - m.asnQty).toLocaleString()}`, text: `PDA 정상(${m.pdaNormQty.toLocaleString()})이 ASN(${m.asnQty.toLocaleString()})보다 +${(m.pdaNormQty - m.asnQty).toLocaleString()}EA 초과` });
+      }
+      const statStr = String(item.pdaStat || '');
+      if ((statStr === '30' || statStr === '40') && m.asnQty > 0 && m.pdaTotal > 0 && m.pdaTotal < m.asnQty) {
+        warnings.push({ code: 'PDA_SHORT', sev: 'high', shortLabel: `🔴 부족 -${(m.asnQty - m.pdaTotal).toLocaleString()}`, text: `검수완료(${m.pdaStatNm}) 상태인데 ASN 대비 -${(m.asnQty - m.pdaTotal).toLocaleString()}EA 부족` });
+      }
+
+      if (m.pdaNormQty > 0 && effPack >= 10) {
+        if (m.pdaNormQty < effPack && (m.asnQty === 0 || m.asnQty >= effPack * 2)) {
+          warnings.push({ code: 'UNIT_SWAP', sev: 'high', shortLabel: '🔴 BOX→EA 오입력?', text: `기준입수 ${effPack}EA 품목에 PDA 정상수량이 ${m.pdaNormQty}EA만 입력됨 (박스 수를 EA로 오입력 의심)` });
+        }
+      }
+
+      let pdaRemEa = 0;
+      let pdaFullBoxes = 0;
+      if (m.pdaNormQty > 0 && effPack > 1) {
+        pdaFullBoxes = Math.floor(m.pdaNormQty / effPack);
+        pdaRemEa = m.pdaNormQty % effPack;
+        if (pdaRemEa > 0 && !remConfirmed && !(m.asnQty > 0 && m.pdaNormQty === m.asnQty)) {
+          warnings.push({
+            code: 'PDA_REM_CHECK',
+            sev: 'warn',
+            shortLabel: `🔸 끝수 ${pdaRemEa}EA 확인`,
+            text: `PDA ${m.pdaNormQty.toLocaleString()}EA = 완 ${pdaFullBoxes}박스 + 잔량 ${pdaRemEa}EA (실제 상단 잔량인지 수기 오타인지 확인 필요)`
+          });
+        }
+      }
+
+      const expDatesSeen = new Set();
+      const lotListSeen = [];
+      let hasDateErr = false;
+
+      const checkOneExp = (expStr, mnfcStr, tagPrefix) => {
+        const cleanExp = formatIbDateAuto(expStr);
+        const cleanMnfc = formatIbDateAuto(mnfcStr);
+        if (!cleanExp) return;
+        expDatesSeen.add(cleanExp);
+        const pInfo = parseExpiryInfo(cleanExp, todayMs);
+        if (!pInfo) return;
+        if (cleanMnfc && cleanExp === cleanMnfc) {
+          hasDateErr = true;
+          warnings.push({ code: 'EXP_EQ_MFG', sev: 'high', shortLabel: '🔴 제조일=유통일', text: `${tagPrefix}제조일(${cleanMnfc})과 유통일(${cleanExp})이 동일하게 오입력됨` });
+        } else if (pInfo.daysLeft <= 0) {
+          hasDateErr = true;
+          warnings.push({ code: 'EXP_PAST', sev: 'high', shortLabel: '🔴 유통일 과거오타', text: `${tagPrefix}유통기한(${cleanExp})이 오늘 이전임 — 제조일 또는 입고일자를 유통일 칸에 오입력 의심` });
+        } else if (parseInt(cleanExp.slice(0, 4), 10) > maxValidYear) {
+          hasDateErr = true;
+          warnings.push({ code: 'EXP_FAR', sev: 'high', shortLabel: `🔴 연도오타 ${cleanExp.slice(0, 4)}`, text: `${tagPrefix}유통기한(${cleanExp})이 6년 이상 미래임 — 연도 오타 확인 필요` });
+        } else if (pInfo.daysLeft < 365) {
+          warnings.push({ code: 'EXP_SHORT_12M', sev: 'warn', shortLabel: `⏰ 잔여 ${pInfo.daysLeft}일`, text: `${tagPrefix}입고 유통기한(${cleanExp}) 잔여기간이 12개월 미만(${pInfo.daysLeft}일)` });
+        }
+      };
+
+      if (pdaRows.length > 0) {
+        pdaRows.forEach((r, idx) => {
+          if ((Number(r.normQty) || 0) <= 0 && (Number(r.faultQty) || 0) <= 0) return;
+          if (!r.expDate && !hasDateErr) {
+            warnings.push({ code: 'EXP_MISS', sev: 'warn', shortLabel: '🟠 유통일 누락', text: `PDA #${r.wrkSeq || (idx + 1)} 차수에 유통기한이 비어 있음` });
+          } else {
+            checkOneExp(r.expDate, r.mnfcDate, `PDA #${r.wrkSeq || (idx + 1)} `);
+          }
+          const ml = String(r.mfgLot || '').trim().toUpperCase();
+          if (ml && !isCenterTempPalletId(ml)) lotListSeen.push(ml);
+        });
+      } else if (m.hasPda) {
+        if (!m.minExp) {
+          warnings.push({ code: 'EXP_MISS', sev: 'warn', shortLabel: '🟠 유통일 누락', text: 'PDA 검수 데이터에 유통기한이 비어 있음' });
+        } else {
+          checkOneExp(m.minExp, '', '');
+        }
+      }
+
+      if (cross.fefoReverse) {
+        warnings.push({ code: 'FEFO_REV', sev: 'warn', shortLabel: '⚠️ FEFO역전', text: `입고 유통일(${m.minExp})이 기존 창고 최단 유통일(${cross.minSysExp})보다 짧음 — 저단 선출고 배치 필요` });
+      }
+      if (cross.packMismatch) {
+        warnings.push({ code: 'PACK_DIFF', sev: 'warn', shortLabel: `⚠️ 입수 ${m.pack}≠${cross.sysPack}`, text: `전산 입수(${cross.sysPack}EA)와 현재 입수(${m.pack}EA)가 다름` });
+      }
+
+      const uniqLots = Array.from(new Set(lotListSeen));
+      if (expDatesSeen.size >= 2 || uniqLots.length >= 2) {
+        warnings.push({ code: 'MIXED_LOT', sev: 'warn', shortLabel: `⚠️ 혼재(${Math.max(expDatesSeen.size, uniqLots.length)}종)`, text: '다중 유통기한/LOT 혼재 입고 — 분리 적치 및 식별표 구분 권장' });
+        for (let i = 0; i < uniqLots.length; i++) {
+          for (let j = i + 1; j < uniqLots.length; j++) {
+            if (levenshteinDist(uniqLots[i], uniqLots[j]) === 1) {
+              warnings.push({ code: 'PDA_LOT_TYPO', sev: 'high', shortLabel: `🔴 LOT오타? ${uniqLots[i]}/${uniqLots[j]}`, text: `동일 품목 차수 간 LOT가 1글자만 다름 (${uniqLots[i]} ↔ ${uniqLots[j]}) — 오타 확인 필수` });
+            }
+          }
+        }
+      }
+
+      const hasRealErr = m.isIssue || m.pdaFaultQty > 0 || (m.asnQty > 0 && m.pdaNormQty > m.asnQty);
+      const photoCnt = Array.isArray(item.photos) ? item.photos.length : 0;
+      const needsPhoto = !!(hasRealErr && photoCnt === 0);
+      if (needsPhoto) {
+        warnings.push({ code: 'NEED_PHOTO', sev: 'warn', shortLabel: '📷 증빙사진 미첨부', text: '이상·오류 발생 건인데 현장 증빙 사진이 0장입니다 (마감 전 촬영 권장)' });
+      }
+
+      const dedup = [];
+      const seenC = new Set();
+      warnings.forEach(w => {
+        const k = w.code + '|' + w.shortLabel;
+        if (!seenC.has(k)) { seenC.add(k); dedup.push(w); }
+      });
+
+      return {
+        warnings: dedup,
+        highCount: dedup.filter(w => w.sev === 'high').length,
+        warnCount: dedup.filter(w => w.sev === 'warn').length,
+        needsPhoto: needsPhoto,
+        effPack: effPack,
+        pdaFullBoxes: pdaFullBoxes,
+        pdaRemEa: pdaRemEa
+      };
+    }
+
+    function renderIbPdaAuditBox(item) {
+      const box = document.getElementById('ibPdaAuditBox');
+      if (!box) return;
+      if (!item) { box.style.display = 'none'; return; }
+      const m = computeInboundItemMetrics(item);
+      const aud = auditInboundItemPda(item, m);
+
+      if (!m.hasCounted && aud.warnings.length === 0) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+
+      if (aud.warnings.length === 0) {
+        box.style.display = 'block';
+        box.className = 'ib-audit-box sev-ok';
+        box.innerHTML = '<div style="font-size:12px; font-weight:900; color:#15803d;">✅ PDA 자동 감사 통과 (수량·입수·날짜·LOT 이상 없음)</div>';
+        return;
+      }
+
+      const hasRemWarn = aud.warnings.some(w => w.code === 'PDA_REM_CHECK');
+      box.style.display = 'block';
+      box.className = `ib-audit-box ${aud.highCount > 0 ? 'sev-high' : ''}`;
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+          <span style="font-size:12px; font-weight:900; color:${aud.highCount > 0 ? '#b91c1c' : '#9a3412'};">🛡️ PDA 자동 감사 경고 (${aud.warnings.length}건)</span>
+          <div style="display:flex; gap:4px;">
+            ${hasRemWarn ? '<button type="button" class="btn-xs" style="background:#16a34a; color:#fff; border-color:#16a34a;" onclick="confirmIbPdaRemainderOk()">✓ 실제 잔량 확인</button>' : ''}
+            ${aud.needsPhoto ? '<button type="button" class="btn-xs" style="background:#2563eb; color:#fff; border-color:#2563eb;" onclick="triggerIbQuickPhotoCam()">📷 바로 촬영</button>' : ''}
+          </div>
+        </div>
+        ${aud.warnings.map(w => `<div class="ib-audit-row ${w.sev}">${escapeHtml(w.text)}</div>`).join('')}
+      `;
+    }
+
+    function triggerIbQuickPhotoCam() {
+      const el = document.getElementById('ibPhotoCamInput');
+      if (el) el.click();
+    }
+
+    function confirmIbPdaRemainderOk() {
+      const memoEl = document.getElementById('ibEditMemo');
+      if (memoEl && !memoEl.value.includes('상단 잔량박스 확인')) {
+        memoEl.value = memoEl.value ? `${memoEl.value}, 상단 잔량박스 확인` : '상단 잔량박스 확인';
+      }
+      const sess = getActiveInboundSession();
+      const item = (sess.items || []).find(x => x.id === ibEditingItemId);
+      if (item) {
+        item.memo = memoEl ? memoEl.value : '상단 잔량박스 확인';
+        renderIbPdaAuditBox(item);
+      }
+      showToast('✅ 실제 상단 잔량박스로 확인 처리됨 ([검수 저장]으로 반영)');
+    }
+
+    function openLabelPrintFromPdaRow(rowIdx) {
+      const sess = getActiveInboundSession();
+      const item = (sess.items || []).find(x => x.id === ibEditingItemId);
+      if (!item || !Array.isArray(item.pdaRows) || !item.pdaRows[rowIdx]) {
+        showToast('선택한 PDA 검수 행 정보를 찾을 수 없습니다.');
+        return;
+      }
+      const r = item.pdaRows[rowIdx];
+      const normEa = Math.max(0, Number(r.normQty) || 0);
+      const cross = evaluateInboundCrossCheck(item.skuId, Number((document.getElementById('ibEditPack') || {}).value) || item.packQty || 1, r.expDate || '');
+      const pack = cross.sysPack > 1 ? cross.sysPack : Math.max(1, Number((document.getElementById('ibEditPack') || {}).value) || item.packQty || 1);
+      const fb = pack > 1 ? Math.floor(normEa / pack) : normEa;
+      const pe = pack > 1 ? (normEa % pack) : 0;
+      const pb = pe > 0 ? 1 : 0;
+      const defaultLoc = (ibEditAssignedLocs && ibEditAssignedLocs[0]) ? ibEditAssignedLocs[0] : '';
+
+      openLabelPrintModalWithCards([{
+        date: sess.date || getTodayYmd(),
+        inType: item.inType || sess.inType || '일반입고',
+        pltTag: `PDA #${r.wrkSeq || (rowIdx + 1)}`,
+        skuId: item.skuId || '',
+        skuName: item.skuName || '',
+        pack: pack,
+        fullBoxes: fb,
+        fullEa: fb * pack,
+        partialBoxes: pb,
+        partialEa: pe,
+        totalEa: normEa,
+        prodLot: r.mfgLot || item.defaultLot || '',
+        expDate: r.expDate || item.pdaExp || '',
+        loc: defaultLoc,
+        memo: [r.palletNo ? `PLT:${r.palletNo}` : '', r.mnfcDate ? `제조:${r.mnfcDate}` : ''].filter(Boolean).join(' / '),
+        hasPartial: (pe > 0)
+      }], defaultLoc);
+    }
+
+    function openLabelPrintFromDockPallet(idx) {
+      const docks = getDockRecvPallets();
+      const d = docks[idx];
+      if (!d) return;
+      const pack = d.packQty > 1 ? d.packQty : 1;
+      const fb = pack > 1 ? Math.floor(d.sysQty / pack) : d.sysQty;
+      const pe = pack > 1 ? (d.sysQty % pack) : 0;
+      openLabelPrintModalWithCards([{
+        date: getTodayYmd(),
+        inType: '도크대기(3F-RECV)',
+        pltTag: d.palletId,
+        skuId: d.skuId,
+        skuName: d.skuName,
+        pack: pack,
+        fullBoxes: fb,
+        fullEa: fb * pack,
+        partialBoxes: pe > 0 ? 1 : 0,
+        partialEa: pe,
+        totalEa: d.sysQty,
+        prodLot: isCenterTempPalletId(d.palletId) ? '' : d.palletId,
+        expDate: d.expDate || '',
+        loc: d.loc,
+        memo: `센터PLT: ${d.palletId}${d.sysLot ? ' / 입고LOT:' + d.sysLot : ''}`,
+        hasPartial: (pe > 0)
+      }], '');
+    }
+
+    function setIbMainTab(tab) {
+      ibMainTab = tab;
+      document.querySelectorAll('#ibModeTabs .ib-mode-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.ibtab === tab);
+      });
+      const pdaPane = document.getElementById('ibPdaMainPane');
+      const dockPane = document.getElementById('ibDockPanel');
+      const lotPane = document.getElementById('ibLotAuditPanel');
+      if (pdaPane) pdaPane.style.display = (tab === 'PDA') ? 'block' : 'none';
+      if (dockPane) dockPane.style.display = (tab === 'DOCK') ? 'block' : 'none';
+      if (lotPane) lotPane.style.display = (tab === 'LOTAUDIT') ? 'block' : 'none';
+
+      if (tab === 'DOCK') renderIbDockPanel();
+      else if (tab === 'LOTAUDIT') renderIbLotAuditPanel();
+      else renderInboundItemsList();
+      renderIbV35ControlBadges();
+    }
+
+    function renderIbV35ControlBadges() {
+      const s = getActiveInboundSession();
+      const pdaCnt = (s && Array.isArray(s.items)) ? s.items.length : 0;
+      const dockCnt = getDockRecvPallets().length;
+      const lotCnt = computeRackLotAuditAnomalies().length;
+
+      const e1 = document.getElementById('ibTabCntPda');
+      const e2 = document.getElementById('ibTabCntDock');
+      const e3 = document.getElementById('ibTabCntLot');
+      if (e1) e1.textContent = pdaCnt;
+      if (e2) e2.textContent = dockCnt;
+      if (e3) e3.textContent = lotCnt;
+
+      const bDock = document.querySelector('#ibModeTabs .ib-mode-tab[data-ibtab="DOCK"]');
+      const bLot = document.querySelector('#ibModeTabs .ib-mode-tab[data-ibtab="LOTAUDIT"]');
+      if (bDock) bDock.classList.toggle('has-alert', dockCnt > 0);
+      if (bLot) bLot.classList.toggle('has-alert', lotCnt > 0);
+      updateInboundMainBadge();
+    }
+
+    function renderIbDockPanel() {
+      const pane = document.getElementById('ibDockPanel');
+      if (!pane) return;
+      const docks = getDockRecvPallets();
+
+      if (docks.length === 0) {
+        pane.innerHTML = `
+          <div class="card" style="text-align:center; padding:24px; background:#f0fdf4; border:1.5px solid #86efac;">
+            <div style="font-size:15px; font-weight:900; color:#15803d; margin-bottom:5px;">✅ 3F-RECV 도크 미적치 파렛트 0건</div>
+            <div style="font-size:12px; color:#475569; line-height:1.45;">현재 도크에 남아 있는 미적치 재고가 없습니다.<br>(PC 2_sheet v2.10 동기화 기준)</div>
+            <button type="button" class="btn-xs" style="margin-top:10px; border-color:#0284c7; color:#0369a1;" onclick="loadList(false)">🔄 최신 재고 다시 불러오기</button>
+          </div>
+        `;
+        return;
+      }
+
+      const totEa = docks.reduce((a, d) => a + d.sysQty, 0);
+      const cardsHtml = docks.map((d, idx) => {
+        const boxTxt = d.packQty > 1
+          ? `완 ${Math.floor(d.sysQty / d.packQty)}박스${d.sysQty % d.packQty > 0 ? ' + 잔량 ' + (d.sysQty % d.packQty) + 'EA' : ''}`
+          : '';
+        const safeSku = String(d.skuId || '').replace(/'/g, "\\'");
+        return `
+          <div class="ib-dock-card">
+            <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:4px;">
+              <div>
+                <span class="badge badge-alloc" style="margin-left:0; margin-right:4px;">${escapeHtml(d.loc)}</span>
+                <strong style="font-size:13px; color:#0f172a;">${escapeHtml(d.palletId)}</strong>
+              </div>
+              <strong style="font-size:13px; color:#ea580c; white-space:nowrap;">${d.sysQty.toLocaleString()} EA</strong>
+            </div>
+            <div style="font-size:12.5px; font-weight:800; color:#1e293b;">[${escapeHtml(d.skuId)}] ${escapeHtml(d.skuName || '')}</div>
+            <div style="font-size:11px; color:#475569; margin-top:2px;">
+              ${boxTxt ? `<b>${escapeHtml(boxTxt)}</b> (입수 ${d.packQty}) · ` : ''}유통일: <b>${escapeHtml(d.expDate || '-')}</b>${d.sysLot ? ` · 입고LOT ${escapeHtml(d.sysLot)}` : ''}
+            </div>
+            <div style="display:flex; gap:5px; margin-top:7px;">
+              <button type="button" class="btn-xs" style="flex:1; background:#eff6ff; border-color:#93c5fd; color:#1d4ed8;" onclick="openSkuLocationsModal('${safeSku}')">📍 기존 랙·추천 빈자리</button>
+              <button type="button" class="btn-xs" style="background:#0f172a; color:#fff; border-color:#0f172a;" onclick="openLabelPrintFromDockPallet(${idx})">🏷️ 식별표</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      pane.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:#fff7ed; border:1.5px solid #fb923c; border-radius:9px; padding:8px 10px; margin-bottom:8px; flex-wrap:wrap;">
+          <div style="font-size:12px; font-weight:900; color:#9a3412;">🚚 도크 미적치 대기: ${docks.length} PLT (총 ${totEa.toLocaleString()} EA)</div>
+          <button type="button" class="btn-xs" style="background:#ea580c; color:#fff; border-color:#ea580c;" onclick="copyDockWaitingReport()">💬 도크 잔류 복사</button>
+        </div>
+        <div style="max-height:58vh; overflow-y:auto;">${cardsHtml}</div>
+      `;
+    }
+
+    function copyDockWaitingReport() {
+      const docks = getDockRecvPallets();
+      if (docks.length === 0) { showToast('복사할 도크 대기 파렛트가 없습니다.'); return; }
+      const lines = [`[3F-RECV 도크 미적치 현황] ${getTodayYmd()} (총 ${docks.length} PLT)`];
+      docks.forEach((d, i) => {
+        const bTxt = d.packQty > 1 ? ` / 완${Math.floor(d.sysQty / d.packQty)}B${d.sysQty % d.packQty > 0 ? '+잔' + (d.sysQty % d.packQty) : ''}` : '';
+        lines.push(`${i + 1}. ${d.palletId} | [${d.skuId}] ${d.skuName} | ${d.sysQty.toLocaleString()}EA${bTxt} | EXP:${d.expDate || '-'}`);
+      });
+      copyToClipboard(lines.join('\n'), `🚚 도크 대기 ${docks.length} PLT 카톡 보고 복사 완료!`);
+    }
+
+    function renderIbLotAuditPanel() {
+      const pane = document.getElementById('ibLotAuditPanel');
+      if (!pane) return;
+      const list = computeRackLotAuditAnomalies();
+
+      if (list.length === 0) {
+        pane.innerHTML = `
+          <div class="card" style="text-align:center; padding:24px; background:#f0fdf4; border:1.5px solid #86efac;">
+            <div style="font-size:15px; font-weight:900; color:#15803d; margin-bottom:5px;">✅ 적치 LOT 정상 (BB 미변환 · 오타 0건)</div>
+            <div style="font-size:12px; color:#475569; line-height:1.45;">${selectedFloor} 전체 랙에 센터 임시 파렛트 번호(BB...) 잔류나<br>유사 LOT 오타 의심 건이 발견되지 않았습니다.</div>
+          </div>
+        `;
+        return;
+      }
+
+      const bbCnt = list.filter(x => x.kind === 'BB_UNCONVERTED' || x.kind === 'LOT_BLANK').length;
+      const typoCnt = list.length - bbCnt;
+
+      const cardsHtml = list.slice(0, 80).map(a => {
+        const badgeTxt = a.kind === 'BB_UNCONVERTED'
+          ? '🔴 BB 미변환'
+          : (a.kind === 'LOT_BLANK' ? '🔴 LOT 공백' : (a.kind === 'LOT_TYPO' ? '🟠 오타 의심' : '🟠 형식 주의'));
+        const safeLoc = String(a.loc || '').replace(/'/g, "\\'");
+        const safeSku = String(a.skuId || '').replace(/'/g, "\\'");
+        return `
+          <div class="ib-lot-audit-card ${a.sev === 'warn' ? 'typo' : ''}">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px;">
+              <strong style="font-size:13.5px; color:#0f172a;">${escapeHtml(a.loc)}</strong>
+              <span class="badge ${a.sev === 'high' ? 'badge-diff' : 'badge-alloc'}" style="margin-left:0;">${badgeTxt}</span>
+            </div>
+            <div style="font-size:12px; font-weight:800; color:#1e293b;">[${escapeHtml(a.skuId)}] ${escapeHtml(a.skuName || '')}</div>
+            <div style="font-size:11px; color:#475569; margin-top:2px;">
+              현재 파렛트(T): <b style="color:#dc2626;">${escapeHtml(a.palletId)}</b>${a.suggestion ? ` → 추천: <b style="color:#15803d;">${escapeHtml(a.suggestion)}</b>` : ''} · EXP ${escapeHtml(a.expDate || '-')} · ${a.sysQty.toLocaleString()}EA
+            </div>
+            <div style="font-size:11px; color:#9a3412; font-weight:700; margin-top:3px;">⚠️ ${escapeHtml(a.reason)}</div>
+            <div style="display:flex; gap:5px; margin-top:7px;">
+              <button type="button" class="btn-xs" style="flex:1; background:#f0fdfa; border-color:#5eead4; color:#0f766e;" onclick="closeInboundModal(); openAuditModalForCode('${safeLoc}')">🔍 이 랙 열기</button>
+              <button type="button" class="btn-xs" style="flex:1; background:#eff6ff; border-color:#93c5fd; color:#1d4ed8;" onclick="openSkuLocationsModal('${safeSku}')">📍 동일 SKU 비교</button>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      pane.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; background:#fef2f2; border:1.5px solid #f87171; border-radius:9px; padding:8px 10px; margin-bottom:8px; flex-wrap:wrap;">
+          <div style="font-size:12px; font-weight:900; color:#991b1b;">🏷️ 적치 LOT 점검: BB미변환/공백 ${bbCnt} · 오타의심 ${typoCnt}</div>
+          <button type="button" class="btn-xs" style="background:#dc2626; color:#fff; border-color:#dc2626;" onclick="copyRackLotAuditReport()">📋 수정요청 복사</button>
+        </div>
+        <div style="max-height:58vh; overflow-y:auto;">${cardsHtml}</div>
+      `;
+    }
+
+    function copyRackLotAuditReport() {
+      const list = computeRackLotAuditAnomalies();
+      if (list.length === 0) { showToast('복사할 적치 LOT 이상 건이 없습니다.'); return; }
+      const lines = [`[적치 파렛트(LOT) 수정 요청] ${selectedFloor} · ${getTodayYmd()} (총 ${list.length}건)`];
+      list.forEach((a, i) => {
+        const tag = a.kind === 'BB_UNCONVERTED' ? 'BB미변환' : (a.kind === 'LOT_BLANK' ? 'LOT공백' : 'LOT오타의심');
+        const sug = a.suggestion ? ` → ${a.suggestion}` : '';
+        lines.push(`${i + 1}. [${tag}] ${a.loc} | ${a.skuId} | 현재:${a.palletId}${sug} | EXP:${a.expDate || '-'} | ${a.sysQty.toLocaleString()}EA`);
+      });
+      copyToClipboard(lines.join('\n'), `🏷️ 적치 LOT 수정요청 ${list.length}건 복사 완료!`);
+    }
+
+    function toggleIbPreConfirmGate() {
+      ibGatePanelOpen = !ibGatePanelOpen;
+      const box = document.getElementById('ibPreConfirmGateBox');
+      if (!box) return;
+      if (!ibGatePanelOpen) {
+        box.style.display = 'none';
+        return;
+      }
+      renderIbPreConfirmGate();
+    }
+
+    function renderIbPreConfirmGate() {
+      const box = document.getElementById('ibPreConfirmGateBox');
+      if (!box) return;
+      const s = getActiveInboundSession();
+      const items = Array.isArray(s.items) ? s.items : [];
+      let pendingCnt = 0, warnCnt = 0, noPhotoCnt = 0;
+      items.forEach(it => {
+        const m = computeInboundItemMetrics(it);
+        const aud = auditInboundItemPda(it, m);
+        if (!m.hasCounted) pendingCnt++;
+        if (aud.warnings.length > 0) warnCnt++;
+        if (aud.needsPhoto) noPhotoCnt++;
+      });
+      const dockCnt = getDockRecvPallets().length;
+      const lotCnt = computeRackLotAuditAnomalies().length;
+      const totalRisk = pendingCnt + warnCnt + noPhotoCnt + dockCnt + lotCnt;
+
+      box.style.display = 'block';
+      box.innerHTML = `
+        <div class="ib-gate-banner ${totalRisk === 0 ? 'all-ok' : ''}">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:5px;">
+            <strong style="color:${totalRisk === 0 ? '#15803d' : '#991b1b'};">🛡️ 입고확정 전 최종 점검 체크리스트</strong>
+            <button type="button" class="btn-xs" onclick="toggleIbPreConfirmGate()">닫기 ✕</button>
+          </div>
+          <div class="ib-gate-row">
+            <span>1. 미검수 잔여 품목</span>
+            <button type="button" class="btn-xs" style="${pendingCnt > 0 ? 'color:#b91c1c; border-color:#f87171;' : 'color:#15803d;'}" onclick="setIbMainTab('PDA'); setInboundFilter('PENDING')">${pendingCnt > 0 ? `⚠️ ${pendingCnt}건 보기` : '✅ 0건'}</button>
+          </div>
+          <div class="ib-gate-row">
+            <span>2. PDA 수량·날짜·LOT 감사경고</span>
+            <button type="button" class="btn-xs" style="${warnCnt > 0 ? 'color:#b91c1c; border-color:#f87171;' : 'color:#15803d;'}" onclick="setIbMainTab('PDA'); setInboundFilter('AUDIT_WARN')">${warnCnt > 0 ? `🚨 ${warnCnt}건 보기` : '✅ 0건'}</button>
+          </div>
+          <div class="ib-gate-row">
+            <span>3. 오류 품목 현장사진 미첨부</span>
+            <button type="button" class="btn-xs" style="${noPhotoCnt > 0 ? 'color:#c2410c; border-color:#fb923c;' : 'color:#15803d;'}" onclick="setIbMainTab('PDA'); setInboundFilter('NEED_PHOTO')">${noPhotoCnt > 0 ? `📷 ${noPhotoCnt}건 보기` : '✅ 0건'}</button>
+          </div>
+          <div class="ib-gate-row">
+            <span>4. 3F-RECV 도크 미적치 파렛트</span>
+            <button type="button" class="btn-xs" style="${dockCnt > 0 ? 'color:#c2410c; border-color:#fb923c;' : 'color:#15803d;'}" onclick="setIbMainTab('DOCK')">${dockCnt > 0 ? `🚚 ${dockCnt} PLT 보기` : '✅ 0 PLT'}</button>
+          </div>
+          <div class="ib-gate-row">
+            <span>5. 적치 랙 BB 미변환 · LOT 오타</span>
+            <button type="button" class="btn-xs" style="${lotCnt > 0 ? 'color:#b91c1c; border-color:#f87171;' : 'color:#15803d;'}" onclick="setIbMainTab('LOTAUDIT')">${lotCnt > 0 ? `🏷️ ${lotCnt}건 보기` : '✅ 0건'}</button>
+          </div>
+        </div>
+      `;
+    }
+
+    function parseA4PalletSheetOcr(rawText) {
+      const upper = String(rawText || '').toUpperCase();
+      const base = parseBoxLabelOcrFields(upper);
+
+      let layers = 0, tiers = 0, boxCount = 0;
+      const tiHiM = upper.match(/(\d{1,2})\s*[*X×]\s*(\d{1,2})\s*=\s*(\d{1,4})/);
+      if (tiHiM) {
+        layers = parseInt(tiHiM[1], 10) || 0;
+        tiers = parseInt(tiHiM[2], 10) || 0;
+        boxCount = parseInt(tiHiM[3], 10) || (layers * tiers);
+      }
+      if (!boxCount) {
+        const boxM = upper.match(/\b(\d{1,4})\s*BOX\b/);
+        if (boxM) boxCount = parseInt(boxM[1], 10) || 0;
+      }
+
+      const eaNums = [];
+      const eaRe = /(\d{1,3}(?:,\d{3})+|\d{1,6})\s*EA\b/g;
+      let em;
+      while ((em = eaRe.exec(upper)) !== null) {
+        const v = parseInt(em[1].replace(/,/g, ''), 10) || 0;
+        if (v > 0 && !eaNums.includes(v)) eaNums.push(v);
+      }
+      eaNums.sort((a, b) => a - b);
+
+      let packQty = 0;
+      let totalEa = 0;
+      if (eaNums.length >= 2) {
+        if (boxCount > 0) {
+          for (let i = 0; i < eaNums.length; i++) {
+            for (let j = i + 1; j < eaNums.length; j++) {
+              if (eaNums[i] * boxCount === eaNums[j]) {
+                packQty = eaNums[i];
+                totalEa = eaNums[j];
+              }
+            }
+          }
+        }
+        if (!packQty) packQty = eaNums[0];
+        if (!totalEa) totalEa = eaNums[eaNums.length - 1];
+      } else if (eaNums.length === 1) {
+        if (boxCount > 1 && eaNums[0] >= boxCount * 2 && eaNums[0] % boxCount === 0) {
+          totalEa = eaNums[0];
+          packQty = Math.round(totalEa / boxCount);
+        } else {
+          packQty = eaNums[0];
+          if (boxCount > 0) totalEa = packQty * boxCount;
+        }
+      }
+      if (boxCount > 0 && packQty > 0 && !totalEa) totalEa = boxCount * packQty;
+
+      const foundDates = [];
+      const dateRe = /\b(20\d{2})[.\-/](\d{2})[.\-/](\d{2})\b/g;
+      let dm;
+      while ((dm = dateRe.exec(upper)) !== null) {
+        const ymd = `${dm[1]}-${dm[2]}-${dm[3]}`;
+        if (!foundDates.includes(ymd)) foundDates.push(ymd);
+      }
+      foundDates.sort();
+
+      const todayYmd = getTodayYmd();
+      let expDate = '';
+      let mfgDate = '';
+      let inDate = '';
+      if (foundDates.length >= 3) {
+        expDate = foundDates[foundDates.length - 1];
+        mfgDate = foundDates[0];
+        inDate = foundDates[1];
+      } else if (foundDates.length === 2) {
+        expDate = foundDates[1];
+        mfgDate = foundDates[0];
+      } else if (foundDates.length === 1) {
+        if (foundDates[0] > todayYmd) expDate = foundDates[0];
+        else mfgDate = foundDates[0];
+      }
+      if (!expDate && base.expDate) expDate = formatIbDateAuto(base.expDate);
+
+      let lot = base.mfgLot || '';
+      if (!lot) {
+        const lines = upper.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+        for (let i = 0; i < lines.length; i++) {
+          const mLot = lines[i].match(/\bLOT\b[^A-Z0-9]*([A-Z0-9-]{2,14})\b/);
+          if (mLot && !/^(NUMBER|BOX|EA|DATE)$/.test(mLot[1])) {
+            lot = mLot[1];
+            break;
+          }
+        }
+      }
+
+      const skuId = base.matchedCatalog ? base.matchedCatalog.skuId : (base.rawSku || '');
+      const mathVerified = !!(boxCount > 0 && packQty > 0 && totalEa > 0 && (boxCount * packQty === totalEa));
+
+      return {
+        skuId,
+        matchedCatalog: base.matchedCatalog,
+        layers,
+        tiers,
+        boxCount,
+        packQty,
+        totalEa,
+        mathVerified,
+        mfgDate,
+        inDate,
+        expDate,
+        lot,
+        rawText: upper
+      };
+    }
+
+    function resetIbA4CompareBox() {
+      lastA4ParsedData = null;
+      const resEl = document.getElementById('ibA4CompareResult');
+      if (resEl) {
+        resEl.innerHTML = '이상 의심 파렛트의 <b>A4 부착표</b>를 촬영하면 품목코드·박스수·내입수·총수량·제조일·유통기한·LOT를 자동 추출해 PDA 값과 즉시 비교합니다.';
+      }
+    }
+
+    async function handleIbA4SheetPhotoOcr(evt) {
+      const file = evt.target.files && evt.target.files[0];
+      evt.target.value = '';
+      if (!file) return;
+
+      const resEl = document.getElementById('ibA4CompareResult');
+      if (resEl) resEl.innerHTML = '⏳ A4 부착표 고해상도 글자 판독 중... (약 2~3초)';
+
+      try {
+        if (typeof Tesseract === 'undefined') {
+          throw new Error('글자 인식 엔진 로딩 중입니다. 잠시 후 다시 시도해 주세요.');
+        }
+
+        const dataUrl = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(fr.result);
+          fr.onerror = reject;
+          fr.readAsDataURL(file);
+        });
+
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = dataUrl;
+        });
+
+        const canvas = document.createElement('canvas');
+        const maxW = 1600;
+        const scale = img.width > maxW ? (maxW / img.width) : 1;
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const idata = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const d = idata.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          const c = Math.max(0, Math.min(255, (g - 128) * 1.48 + 128));
+          d[i] = c; d[i + 1] = c; d[i + 2] = c;
+        }
+        ctx.putImageData(idata, 0, 0);
+
+        if (!ocrWorkerInstance) ocrWorkerInstance = await Tesseract.createWorker('eng');
+        const ret = await ocrWorkerInstance.recognize(canvas);
+        const text = (ret && ret.data && ret.data.text) ? ret.data.text : '';
+        const a4 = parseA4PalletSheetOcr(text);
+        lastA4ParsedData = a4;
+
+        playBeep(1550, 0.08);
+        renderIbA4CompareTable(a4);
+      } catch (err) {
+        if (resEl) resEl.innerHTML = `<span style="color:#dc2626; font-weight:800;">⚠️ A4 부착표 판독 오류: ${escapeHtml(err.message || err)}</span>`;
+      }
+    }
+
+    function renderIbA4CompareTable(a4) {
+      const resEl = document.getElementById('ibA4CompareResult');
+      if (!resEl || !a4) return;
+      const sess = getActiveInboundSession();
+      const item = (sess.items || []).find(x => x.id === ibEditingItemId) || {};
+      const curSku = String((document.getElementById('ibEditSkuId') || {}).value || item.skuId || '').trim().toUpperCase();
+      const curPack = Number((document.getElementById('ibEditPack') || {}).value) || Number(item.packQty) || 1;
+      const pdaNorm = Number(item.pdaNormQty) || 0;
+      const pdaRows = Array.isArray(item.pdaRows) ? item.pdaRows : [];
+      const pdaExp = formatIbDateAuto(item.pdaExp || item.defaultExp || (pdaRows[0] && pdaRows[0].expDate) || '');
+      const pdaMfg = formatIbDateAuto((pdaRows[0] && pdaRows[0].mnfcDate) || '');
+      const pdaLot = ((Array.isArray(item.pdaLots) && item.pdaLots[0]) || item.defaultLot || '').toUpperCase();
+
+      const skuOk = a4.skuId ? (normalizeSearchSep(a4.skuId) === normalizeSearchSep(curSku)) : null;
+      const packOk = a4.packQty > 0 ? (curPack <= 1 || a4.packQty === curPack) : null;
+      const qtyMatchAnyRow = a4.totalEa > 0 && (pdaNorm === a4.totalEa || pdaRows.some(r => Number(r.normQty) === a4.totalEa));
+      const qtyOk = a4.totalEa > 0 && pdaNorm > 0 ? qtyMatchAnyRow : null;
+      const expOk = a4.expDate && pdaExp ? (a4.expDate === pdaExp) : null;
+      const mfgOk = a4.mfgDate && pdaMfg ? (a4.mfgDate === pdaMfg) : null;
+      const lotOk = a4.lot && pdaLot ? (a4.lot === pdaLot) : null;
+
+      const fmtRow = (label, a4Val, pdaVal, okState) => {
+        const cls = okState === true ? 'row-ok' : (okState === false ? 'row-diff' : 'row-warn');
+        const stTxt = okState === true ? '✓ 일치' : (okState === false ? '⚠️ 불일치' : '확인');
+        return `<tr class="${cls}"><td><b>${label}</b></td><td>${escapeHtml(a4Val || '-')}</td><td>${escapeHtml(pdaVal || '-')}</td><td>${stTxt}</td></tr>`;
+      };
+
+      const tiHiTxt = (a4.layers > 0 && a4.tiers > 0) ? `${a4.layers}×${a4.tiers}=${a4.boxCount}B` : (a4.boxCount > 0 ? `${a4.boxCount}BOX` : '-');
+      const mathBadge = a4.mathVerified ? '<span class="badge badge-ok" style="margin-left:0;">✓ 박스×입수 검산일치</span>' : '';
+
+      resEl.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-top:4px; flex-wrap:wrap;">
+          <span style="font-size:11px; font-weight:800; color:#0f172a;">재적: ${escapeHtml(tiHiTxt)} ${mathBadge}</span>
+          <button type="button" class="btn-xs" style="background:#16a34a; color:#fff; border-color:#16a34a;" onclick="applyA4ParsedToInboundForm()">📥 A4 값으로 파렛트 채우기</button>
+        </div>
+        <table class="a4-cmp-table">
+          <thead><tr><th>항목</th><th>A4 부착표(OCR)</th><th>PDA / 현재값</th><th>판정</th></tr></thead>
+          <tbody>
+            ${fmtRow('SKU', a4.skuId, curSku, skuOk)}
+            ${fmtRow('내입수', a4.packQty ? a4.packQty + 'EA' : '-', curPack > 1 ? curPack + 'EA' : '0(미설정)', packOk)}
+            ${fmtRow('총수량', a4.totalEa ? a4.totalEa.toLocaleString() + 'EA' : '-', pdaNorm > 0 ? pdaNorm.toLocaleString() + 'EA' : '-', qtyOk)}
+            ${fmtRow('유통일', a4.expDate, pdaExp, expOk)}
+            ${fmtRow('제조일', a4.mfgDate, pdaMfg, mfgOk)}
+            ${fmtRow('LOT', a4.lot, pdaLot, lotOk)}
+          </tbody>
+        </table>
+      `;
+    }
+
+    function applyA4ParsedToInboundForm() {
+      if (!lastA4ParsedData) return;
+      const a4 = lastA4ParsedData;
+      if (a4.packQty > 0) {
+        document.getElementById('ibEditPack').value = a4.packQty;
+      }
+      if (a4.layers > 0 && a4.tiers > 0) {
+        document.getElementById('ibPltLayers').value = a4.layers;
+        document.getElementById('ibPltTiers').value = a4.tiers;
+        document.getElementById('ibPltTopFull').value = 0;
+        recalcIbPalletFromGrid();
+      } else if (a4.boxCount > 0) {
+        document.getElementById('ibPltFullBoxes').value = a4.boxCount;
+      }
+      if (a4.lot) document.getElementById('ibPltLot').value = a4.lot;
+      if (a4.expDate) document.getElementById('ibPltExp').value = a4.expDate;
+      onIbItemSpecChanged();
+      updateIbPalletPreview();
+      showToast(`📥 A4 부착표 값 반영됨 (${a4.boxCount || 0}B × ${a4.packQty || 0}EA · LOT ${a4.lot || '-'})`);
     }
   </script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
