@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-13-v40.3.1-forensic-tab -->
+  <!-- Build: 2026-12-13-v40.4-pc-autodeploy -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -3429,6 +3429,31 @@
     .gh-log-ok { color: #86efac; font-weight: 800; }
     .gh-log-err { color: #fca5a5; font-weight: 800; }
     .gh-log-info { color: #7dd3fc; }
+
+    /* === v40.4 DUAL-TARGET DEPLOY TABS (WEB APP + PRIVATE PC SCRIPT) === */
+    .gh-target-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 4px;
+      background: var(--pda-surface-3); border: 1px solid var(--pda-border-hi);
+      border-radius: 10px; padding: 3px; margin-top: 8px;
+    }
+    .gh-target-tab {
+      border: none; border-radius: 7px; padding: 7px 6px;
+      background: transparent; color: var(--pda-sub);
+      font-size: 12px; font-weight: 800; cursor: pointer; transition: 0.12s;
+    }
+    .gh-target-tab.active {
+      background: var(--pda-surface-2); color: var(--pda-accent);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.42);
+    }
+    .gh-target-tab.pc-tab.active {
+      color: #6ee7b7;
+      box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.45);
+    }
+    .gh-sec-banner {
+      padding: 8px 10px; border-radius: 9px; margin-bottom: 9px;
+      background: rgba(16, 185, 129, 0.10); border: 1px solid rgba(16, 185, 129, 0.40);
+      color: #a7f3d0; font-size: 11.5px; line-height: 1.45; font-weight: 700;
+    }
   </style>
 </head>
 <body>
@@ -3826,7 +3851,7 @@
           <svg viewBox="0 0 24 24"><path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><line x1="8" y1="20" x2="16" y2="20"/></svg>
           <div>
             <div class="v40-deploy-banner-title">⚡ 앱 원클릭 GitHub 배포</div>
-            <div class="v40-deploy-banner-sub">ZIP · HTML 파일 선택 → GitHub 자동 커밋 (PC 원격 불필요)</div>
+            <div class="v40-deploy-banner-sub">웹 앱(ZIP) + 회사 PC(2_sheet.ps1) 모두 폰에서 5초 배포</div>
           </div>
         </div>
         <span style="font-size:12px; font-weight:900; color:#38bdf8; white-space:nowrap;">열기 →</span>
@@ -3838,10 +3863,10 @@
   </div>
 
 
-  <!-- ================= v40.3 모달: 원클릭 GitHub ZIP 자동 배포 ================= -->
+  <!-- ================= v40.4 모달: 원클릭 GitHub 자동 배포 (웹 앱 + 회사 PC 스크립트) ================= -->
   <div id="ghDeployModal" class="modal-backdrop" onclick="if(event.target===this) closeGhDeployModal()">
     <div class="modal-sheet v40-flex-sheet">
-      <div class="v40-sheet-hdr">
+      <div class="v40-sheet-hdr" style="padding-bottom:9px;">
         <div class="v40-sheet-grabber"></div>
         <div class="modal-header" style="margin-bottom:0;">
           <span class="modal-badge">⚡ 원클릭 GitHub 자동 배포</span>
@@ -3850,20 +3875,28 @@
             <button type="button" class="v40-icon-btn" style="height:29px; min-width:29px; padding:0;" onclick="closeGhDeployModal()">✕</button>
           </div>
         </div>
+        <div class="gh-target-tabs" id="ghTargetTabs">
+          <button type="button" class="gh-target-tab active" data-ght="WEB" onclick="setGhDeployTarget('WEB')">📱 웹 앱 배포 (PWA)</button>
+          <button type="button" class="gh-target-tab pc-tab" data-ght="PC" onclick="setGhDeployTarget('PC')">🖥️ 회사 PC (2_sheet.ps1)</button>
+        </div>
       </div>
 
       <div class="v40-sheet-body" id="ghDeployScrollBody">
-        <!-- 1. 저장소 & 토큰 설정 (최초 1회만 입력, 폰 내부에만 저장) -->
+        <div id="ghPcSecurityBanner" class="gh-sec-banner" style="display:none;">
+          🔒 <b>회사 PC 자동 갱신 전용 (비공개 저장소 강제):</b> Private 저장소에만 <b>2_sheet.ps1</b>을 올릴 수 있습니다. 커밋 후 <b>5분 이내</b>에 회사 PC가 문법 검사·백업 후 자동 적용합니다.
+        </div>
+
+        <!-- 1. 저장소 & 토큰 설정 -->
         <div class="v40-m-card">
           <div class="v40-m-sec-lbl" style="cursor:pointer;" onclick="toggleGhCfgSection()">
-            <span>1. GitHub 연결 설정 (이 기기에만 저장)</span>
+            <span id="ghCfgTitleTxt">1. GitHub 연결 설정 (이 기기에만 저장)</span>
             <span id="ghCfgToggleLbl" style="color:#38bdf8;">접기 ▲</span>
           </div>
           <div id="ghCfgFields">
             <div class="row-flex" style="gap:6px; margin-bottom:7px;">
               <div style="flex:1.4;">
-                <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">저장소 (아이디/저장소명)</label>
-                <input type="text" id="ghCfgRepo" placeholder="예: myid/wms-scanner" style="padding:8px 9px; font-size:12.5px; font-weight:700;" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="saveGhDeployConfig()">
+                <label id="ghCfgRepoLbl" style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">저장소 (아이디/저장소명)</label>
+                <input type="text" id="ghCfgRepo" placeholder="예: zeanus/loc-scanner" style="padding:8px 9px; font-size:12.5px; font-weight:700;" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="saveGhDeployConfig()">
               </div>
               <div style="flex:0.6;">
                 <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">브랜치</label>
@@ -3871,7 +3904,12 @@
               </div>
             </div>
 
-            <div style="margin-bottom:7px;">
+            <label id="ghReuseWebTokWrap" style="display:none; align-items:center; gap:6px; font-size:11.5px; font-weight:800; color:#7dd3fc; margin-bottom:7px; cursor:pointer;">
+              <input type="checkbox" id="chkGhReuseWebToken" checked onchange="onGhReuseWebTokenToggle(this.checked)">
+              <span>웹 앱에 저장한 GitHub 토큰 그대로 사용 (토큰에 Private 저장소 추가 시)</span>
+            </label>
+
+            <div id="ghTokenInputWrap" style="margin-bottom:7px;">
               <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">GitHub 개인 토큰 (PAT · Contents 쓰기 권한)</label>
               <div class="row-flex" style="gap:5px;">
                 <input type="password" id="ghCfgToken" placeholder="github_pat_... 또는 ghp_..." style="padding:8px 9px; font-size:12.5px;" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="saveGhDeployConfig()">
@@ -3891,28 +3929,25 @@
             </div>
 
             <details class="gt-math-details" style="margin-top:4px;">
-              <summary style="color:#7dd3fc;">🔑 GitHub 토큰(PAT) 1분 발급 방법 보기 ▾</summary>
+              <summary style="color:#7dd3fc;">🔑 GitHub 토큰(PAT) 설정 · Private 저장소 추가 방법 ▾</summary>
               <div class="gt-math-box" style="color:#cbd5e1; line-height:1.6;">
-                1) GitHub 로그인 → 우측 상단 프로필 → <b>Settings</b> → 맨 아래 <b>Developer settings</b><br>
-                2) <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b><br>
-                3) Repository access: <b>Only select repositories</b> → 앱 저장소 1개만 선택<br>
-                4) Permissions → Repository permissions → <b>Contents: Read and write</b> 선택 후 생성<br>
-                5) 생성된 <b>github_pat_...</b> 문자열을 복사해 위 칸에 붙여넣으면 끝! (이 폰 브라우저에만 보관됩니다)
+                • <b>웹 앱용:</b> Fine-grained token → <b>Only select repositories</b> → 앱 저장소 선택 → <b>Contents: Read and write</b><br>
+                • <b>회사 PC용:</b> GitHub에 <b>Private</b> 저장소(예: <b>zeanus/wms-pc-sync</b>)를 만들고, 기존 토큰 편집에서 해당 저장소 1개만 추가(또는 별도 토큰 생성)하면 바로 연결됩니다.
               </div>
             </details>
           </div>
         </div>
 
-        <!-- 2. 배포할 ZIP 또는 HTML/JS 파일 선택 -->
+        <!-- 2. 배포할 파일 선택 -->
         <div class="v40-m-card">
           <div class="v40-m-sec-lbl">
-            <span>2. 배포 파일 선택 (ZIP 1개 또는 HTML·JS 직접 선택)</span>
+            <span id="ghFilePickTitle">2. 배포 파일 선택 (ZIP 1개 또는 HTML·JS 직접 선택)</span>
             <span id="ghStageCountLbl" style="color:#5eead4;">선택 0건</span>
           </div>
 
           <label class="gh-dropzone">
-            <span style="font-size:14px; font-weight:900; color:#38bdf8;">📦 배포할 ZIP / HTML / JS 파일 고르기</span>
-            <span style="font-size:11px; color:#94a3b8;">예: loc_scanner_v40.x_pwa.zip 선택 시 자동 압축해제 · 이름 자동정리</span>
+            <span id="ghDropzoneMainTxt" style="font-size:14px; font-weight:900; color:#38bdf8;">📦 배포할 ZIP / HTML / JS 파일 고르기</span>
+            <span id="ghDropzoneSubTxt" style="font-size:11px; color:#94a3b8;">예: loc_scanner_v40.x_pwa.zip 선택 시 자동 압축해제 · 이름 자동정리</span>
             <input type="file" id="ghDeployFileInput" accept=".zip,.html,.htm,.js,.json,.png" multiple style="display:none;" onchange="handleGhDeployFilePick(event)">
           </label>
 
@@ -3920,15 +3955,15 @@
 
           <div id="ghCommitMsgWrap" style="display:none; margin-top:8px;">
             <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:3px;">커밋 메시지 (자동 생성)</label>
-            <input type="text" id="ghCommitMsgInput" placeholder="Deploy PWA update" style="padding:8px 9px; font-size:12.5px; font-weight:700;">
+            <input type="text" id="ghCommitMsgInput" placeholder="Deploy update" style="padding:8px 9px; font-size:12.5px; font-weight:700;">
           </div>
         </div>
 
-        <!-- 3. 실시간 배포 로그 & 업데이트 반영 확인 -->
+        <!-- 3. 실시간 배포 로그 -->
         <div id="ghDeployLogCard" class="v40-m-card" style="display:none; margin-bottom:4px;">
           <div class="v40-m-sec-lbl">
             <span>3. 배포 진행 상태</span>
-            <a id="ghActionsLink" href="#" target="_blank" rel="noopener" style="display:none; color:#38bdf8; font-size:11px; text-decoration:none;">GitHub Actions 보기 ↗</a>
+            <a id="ghActionsLink" href="#" target="_blank" rel="noopener" style="display:none; color:#38bdf8; font-size:11px; text-decoration:none;">GitHub 저장소 보기 ↗</a>
           </div>
           <div id="ghDeployLogBox" class="gh-log-box"></div>
           <button type="button" id="btnGhCheckUpdateAfter" class="btn btn-audit" style="display:none; width:100%; margin-top:8px; padding:10px; font-size:12.5px;" onclick="triggerPwaCheckAfterDeploy()">
@@ -8008,7 +8043,7 @@ function onFallbackScanSuccess(decodedText) {
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.3.1 PDA Dark`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.4 PDA Dark`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -13312,7 +13347,7 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
-    const APP_BUILD_ID = '2026-12-13-v40.3.1-forensic-tab';
+    const APP_BUILD_ID = '2026-12-13-v40.4-pc-autodeploy';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
@@ -19930,9 +19965,11 @@ function onFallbackScanSuccess(decodedText) {
       if (bodyEl) bodyEl.scrollTop = 0;
     };
 
-    // ================= v40.3 One-Click ZIP-to-GitHub Atomic Deploy =================
+    // ================= v40.4 Dual-Target One-Click GitHub Deploy (WEB PWA + Private PC Script) =================
     const GH_DEPLOY_CFG_KEY = 'wms_gh_deploy_cfg_v1';
-    let ghStagedFiles = []; // [{ path, bytes: Uint8Array, checked: true, versionHint: '' }]
+    const GH_PC_DEPLOY_CFG_KEY = 'wms_gh_pc_deploy_cfg_v1';
+    let ghDeployTarget = 'WEB'; // 'WEB' | 'PC'
+    let ghStagedFiles = [];
     let ghIsDeploying = false;
     let ghPostDeployTimer = null;
 
@@ -19949,7 +19986,33 @@ function onFallbackScanSuccess(decodedText) {
       return '';
     }
 
-    function loadGhDeployConfig() {
+    function detectDefaultPcRepo() {
+      const webRepo = loadGhDeployConfig('WEB').repo || detectDefaultGhRepo();
+      if (webRepo && webRepo.includes('/')) {
+        const owner = webRepo.split('/')[0];
+        return `${owner}/wms-pc-sync`;
+      }
+      return '';
+    }
+
+    function loadGhDeployConfig(targetOverride) {
+      const tgt = targetOverride || ghDeployTarget;
+      if (tgt === 'PC') {
+        let cfg = { repo: '', branch: 'main', basePath: '', token: '', reuseWebToken: true };
+        try {
+          const raw = localStorage.getItem(GH_PC_DEPLOY_CFG_KEY);
+          if (raw) cfg = Object.assign(cfg, JSON.parse(raw));
+        } catch (e) {}
+        if (!cfg.repo) cfg.repo = detectDefaultPcRepo();
+        if (!cfg.branch) cfg.branch = 'main';
+        if (cfg.reuseWebToken) {
+          const webCfg = loadGhDeployConfig('WEB');
+          cfg.effectiveToken = webCfg.token || cfg.token || '';
+        } else {
+          cfg.effectiveToken = cfg.token || '';
+        }
+        return cfg;
+      }
       let cfg = { repo: '', branch: 'main', basePath: '', token: '' };
       try {
         const raw = localStorage.getItem(GH_DEPLOY_CFG_KEY);
@@ -19957,6 +20020,7 @@ function onFallbackScanSuccess(decodedText) {
       } catch (e) {}
       if (!cfg.repo) cfg.repo = detectDefaultGhRepo();
       if (!cfg.branch) cfg.branch = 'main';
+      cfg.effectiveToken = cfg.token || '';
       return cfg;
     }
 
@@ -19967,16 +20031,92 @@ function onFallbackScanSuccess(decodedText) {
       const token = String((document.getElementById('ghCfgToken') || {}).value || '').trim();
       const repoEl = document.getElementById('ghCfgRepo');
       if (repoEl && repoEl.value !== repo) repoEl.value = repo;
+
+      if (ghDeployTarget === 'PC') {
+        const reuseChk = document.getElementById('chkGhReuseWebToken');
+        const reuseWebToken = !!(reuseChk && reuseChk.checked);
+        const prev = loadGhDeployConfig('PC');
+        const pcCfg = {
+          repo, branch, basePath,
+          token: reuseWebToken ? (prev.token || '') : token,
+          reuseWebToken
+        };
+        try { localStorage.setItem(GH_PC_DEPLOY_CFG_KEY, JSON.stringify(pcCfg)); } catch (e) {}
+        syncGhDeployBadges();
+        return loadGhDeployConfig('PC');
+      }
+
       const cfg = { repo, branch, basePath, token };
       try { localStorage.setItem(GH_DEPLOY_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
       syncGhDeployBadges();
-      return cfg;
+      return loadGhDeployConfig('WEB');
+    }
+
+    function onGhReuseWebTokenToggle(checked) {
+      const wrap = document.getElementById('ghTokenInputWrap');
+      if (wrap) wrap.style.display = checked ? 'none' : 'block';
+      saveGhDeployConfig();
+    }
+
+    function setGhDeployTarget(target) {
+      ghDeployTarget = (target === 'PC') ? 'PC' : 'WEB';
+      document.querySelectorAll('#ghTargetTabs .gh-target-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.ght === ghDeployTarget);
+      });
+
+      const isPc = (ghDeployTarget === 'PC');
+      const secBanner = document.getElementById('ghPcSecurityBanner');
+      const reuseWrap = document.getElementById('ghReuseWebTokWrap');
+      const tokWrap = document.getElementById('ghTokenInputWrap');
+      const titleTxt = document.getElementById('ghCfgTitleTxt');
+      const repoLbl = document.getElementById('ghCfgRepoLbl');
+      const fTitle = document.getElementById('ghFilePickTitle');
+      const dMain = document.getElementById('ghDropzoneMainTxt');
+      const dSub = document.getElementById('ghDropzoneSubTxt');
+      const fInp = document.getElementById('ghDeployFileInput');
+
+      if (secBanner) secBanner.style.display = isPc ? 'block' : 'none';
+      if (reuseWrap) reuseWrap.style.display = isPc ? 'flex' : 'none';
+      if (titleTxt) titleTxt.textContent = isPc ? '1. 회사 PC 비공개(Private) 저장소 설정' : '1. GitHub 웹 앱 저장소 설정 (이 기기에만 저장)';
+      if (repoLbl) repoLbl.textContent = isPc ? '비공개 저장소 (예: zeanus/wms-pc-sync)' : '저장소 (아이디/저장소명)';
+      if (fTitle) fTitle.textContent = isPc ? '2. 회사 PC용 2_sheet.ps1 (또는 PC ZIP) 선택' : '2. 배포 파일 선택 (ZIP 1개 또는 HTML·JS 직접 선택)';
+      if (dMain) dMain.textContent = isPc ? '🖥️ 2_sheet_v2.xx.ps1 또는 PC 배포 ZIP 고르기' : '📦 배포할 ZIP / HTML / JS 파일 고르기';
+      if (dSub) dSub.textContent = isPc ? '2_sheet*.ps1 선택 시 파일명을 2_sheet.ps1로 자동 정리 · 암호 포함 파일 차단' : '예: loc_scanner_v40.x_pwa.zip 선택 시 자동 압축해제 · 이름 자동정리';
+      if (fInp) {
+        fInp.accept = isPc ? '.ps1,.zip' : '.zip,.html,.htm,.js,.json,.png';
+        fInp.value = '';
+      }
+
+      const cfg = loadGhDeployConfig(ghDeployTarget);
+      const rEl = document.getElementById('ghCfgRepo');
+      const bEl = document.getElementById('ghCfgBranch');
+      const pEl = document.getElementById('ghCfgBasePath');
+      const tEl = document.getElementById('ghCfgToken');
+      const rChk = document.getElementById('chkGhReuseWebToken');
+      if (rEl) { rEl.value = cfg.repo; rEl.placeholder = isPc ? '예: zeanus/wms-pc-sync' : '예: zeanus/loc-scanner'; }
+      if (bEl) bEl.value = cfg.branch;
+      if (pEl) pEl.value = cfg.basePath;
+      if (tEl) { tEl.value = isPc ? (cfg.token || '') : cfg.token; tEl.type = 'password'; }
+      if (isPc && rChk) rChk.checked = !!cfg.reuseWebToken;
+      if (tokWrap) tokWrap.style.display = (isPc && cfg.reuseWebToken) ? 'none' : 'block';
+
+      const eye = document.getElementById('btnGhTokenEye');
+      if (eye) eye.textContent = '보기';
+
+      const isConfigured = !!(cfg.repo && cfg.repo.includes('/') && cfg.effectiveToken);
+      toggleGhCfgSection(!isConfigured);
+
+      ghStagedFiles = [];
+      renderGhStagedFiles();
+      const logCard = document.getElementById('ghDeployLogCard');
+      if (logCard) logCard.style.display = 'none';
+      syncGhDeployBadges();
     }
 
     function syncGhDeployBadges() {
-      const cfg = loadGhDeployConfig();
+      const cfg = loadGhDeployConfig(ghDeployTarget);
       const badge = document.getElementById('ghDeployConnBadge');
-      const ready = !!(cfg.repo && cfg.repo.includes('/') && cfg.token);
+      const ready = !!(cfg.repo && cfg.repo.includes('/') && cfg.effectiveToken);
       if (badge) {
         badge.textContent = ready ? `${cfg.repo} (${cfg.branch})` : '설정 필요';
         badge.className = ready ? 'badge badge-ok' : 'badge badge-res';
@@ -19984,11 +20124,19 @@ function onFallbackScanSuccess(decodedText) {
       }
       const btn = document.getElementById('btnGhDeployRun');
       const selCnt = ghStagedFiles.filter(f => f.checked).length;
+      const isPc = (ghDeployTarget === 'PC');
       if (btn && !ghIsDeploying) {
         btn.disabled = !(ready && selCnt > 0);
-        btn.textContent = selCnt > 0
-          ? `🚀 선택 ${selCnt}개 파일 GitHub에 바로 커밋·배포`
-          : '🚀 배포할 ZIP·HTML 파일을 먼저 선택하세요';
+        btn.style.background = isPc ? '#059669' : '#0284c7';
+        if (selCnt > 0) {
+          btn.textContent = isPc
+            ? `🖥️ Private 저장소에 2_sheet.ps1 커밋 (PC 자동갱신)`
+            : `🚀 선택 ${selCnt}개 파일 GitHub에 바로 커밋·배포`;
+        } else {
+          btn.textContent = isPc
+            ? '🖥️ 배포할 2_sheet.ps1 파일을 먼저 선택하세요'
+            : '🚀 배포할 ZIP·HTML 파일을 먼저 선택하세요';
+        }
       }
     }
 
@@ -20015,36 +20163,19 @@ function onFallbackScanSuccess(decodedText) {
       if (!confirm('이 기기에 저장된 GitHub 토큰을 삭제할까요?')) return;
       const inp = document.getElementById('ghCfgToken');
       if (inp) inp.value = '';
+      if (ghDeployTarget === 'PC') {
+        const chk = document.getElementById('chkGhReuseWebToken');
+        if (chk) chk.checked = false;
+        const wrap = document.getElementById('ghTokenInputWrap');
+        if (wrap) wrap.style.display = 'block';
+      }
       saveGhDeployConfig();
       showToast('GitHub 토큰이 이 기기에서 삭제되었습니다.');
     }
 
-    function openGhDeployModal() {
+    function openGhDeployModal(initialTarget) {
       isModalOpen = true;
-      const cfg = loadGhDeployConfig();
-      const rEl = document.getElementById('ghCfgRepo');
-      const bEl = document.getElementById('ghCfgBranch');
-      const pEl = document.getElementById('ghCfgBasePath');
-      const tEl = document.getElementById('ghCfgToken');
-      if (rEl) rEl.value = cfg.repo;
-      if (bEl) bEl.value = cfg.branch;
-      if (pEl) pEl.value = cfg.basePath;
-      if (tEl) { tEl.value = cfg.token; tEl.type = 'password'; }
-      const eye = document.getElementById('btnGhTokenEye');
-      if (eye) eye.textContent = '보기';
-
-      // 이미 설정 완료된 경우 설정 영역은 접고 파일 선택이 바로 보이게
-      const isConfigured = !!(cfg.repo && cfg.repo.includes('/') && cfg.token);
-      toggleGhCfgSection(!isConfigured);
-
-      ghStagedFiles = [];
-      const fInp = document.getElementById('ghDeployFileInput');
-      if (fInp) fInp.value = '';
-      renderGhStagedFiles();
-      const logCard = document.getElementById('ghDeployLogCard');
-      if (logCard) logCard.style.display = 'none';
-      syncGhDeployBadges();
-
+      setGhDeployTarget(initialTarget === 'PC' ? 'PC' : 'WEB');
       const m = document.getElementById('ghDeployModal');
       if (m) m.classList.add('open');
       const sb = document.getElementById('ghDeployScrollBody');
@@ -20080,10 +20211,9 @@ function onFallbackScanSuccess(decodedText) {
       if (chkBtn) chkBtn.style.display = 'none';
     }
 
-    // Pure-JS ZIP parser (STORE + DEFLATE via built-in DecompressionStream, zero CDN dependency)
     async function inflateRawBytes(u8) {
       if (typeof DecompressionStream === 'undefined') {
-        throw new Error('이 브라우저는 내장 ZIP 해제를 지원하지 않습니다. 크롬을 최신으로 업데이트하거나 .html/.js 파일을 직접 선택해 주세요.');
+        throw new Error('이 브라우저는 내장 ZIP 해제를 지원하지 않습니다. 크롬을 최신으로 업데이트하거나 파일을 직접 선택해 주세요.');
       }
       const ds = new DecompressionStream('deflate-raw');
       const writer = ds.writable.getWriter();
@@ -20099,7 +20229,6 @@ function onFallbackScanSuccess(decodedText) {
       const len = u8.length;
       if (len < 22) throw new Error('올바른 ZIP 파일이 아닙니다.');
 
-      // End of Central Directory (0x06054b50) backward search
       const minPos = Math.max(0, len - 65557);
       let eocdPos = -1;
       for (let i = len - 22; i >= minPos; i--) {
@@ -20146,7 +20275,6 @@ function onFallbackScanSuccess(decodedText) {
         rawEntries.push({ path: name, bytes: fileBytes });
       }
 
-      // If all entries live inside a single top-level folder, strip that folder prefix
       if (rawEntries.length > 0 && rawEntries.every(e => e.path.includes('/'))) {
         const firstPrefix = rawEntries[0].path.split('/')[0] + '/';
         if (rawEntries.every(e => e.path.startsWith(firstPrefix))) {
@@ -20158,6 +20286,10 @@ function onFallbackScanSuccess(decodedText) {
 
     function normalizeDirectUploadName(fname) {
       const base = String(fname || '').split(/[\\/]/).pop();
+      if (ghDeployTarget === 'PC') {
+        if (/^2_sheet.*\.ps1$/i.test(base)) return '2_sheet.ps1';
+        return base;
+      }
       if (/^index.*\.html?$/i.test(base)) return 'index.html';
       if (/^sw.*\.js$/i.test(base)) return 'sw.js';
       if (/^manifest.*\.json$/i.test(base)) return 'manifest.json';
@@ -20166,6 +20298,16 @@ function onFallbackScanSuccess(decodedText) {
 
     function detectVersionFromStaged(entries) {
       const dec = new TextDecoder('utf-8');
+      if (ghDeployTarget === 'PC') {
+        for (const e of entries) {
+          if (/\.ps1$/i.test(e.path)) {
+            const txt = dec.decode(e.bytes.subarray(0, 2500));
+            const m = txt.match(/\$ScriptVersion\s*=\s*"([^"]+)"/) || txt.match(/2_sheet\.ps1\s+(v[\d.]+)/i);
+            if (m) return m[1];
+          }
+        }
+        return '';
+      }
       for (const e of entries) {
         if (/sw\.js$/i.test(e.path)) {
           const txt = dec.decode(e.bytes.subarray(0, 400));
@@ -20184,11 +20326,27 @@ function onFallbackScanSuccess(decodedText) {
     }
 
     function isForbiddenSensitiveFile(path, bytes) {
-      if (/\.(ps1|env|pem|key)$/i.test(path)) return '보안상 스크립트/비밀키 파일(.ps1/.env)은 공개 웹 저장소에 업로드할 수 없습니다.';
-      if (/\.(html?|js|json|txt)$/i.test(path)) {
-        const sample = new TextDecoder('utf-8').decode(bytes.subarray(0, Math.min(bytes.length, 250000)));
-        if (sample.includes('USER_PW_CRYPTO') || /\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/.test(sample)) {
-          return '파일 내부에 로그인 암호 또는 GitHub 토큰 패턴이 감지되어 업로드를 차단했습니다.';
+      const isPc = (ghDeployTarget === 'PC');
+      if (/\.(env|pem|key)$/i.test(path) || /wms_secrets\.json$/i.test(path) || /pc_updater_config\.json$/i.test(path)) {
+        return '보안상 비밀키/설정 파일은 GitHub에 업로드할 수 없습니다.';
+      }
+      if (!isPc && /\.ps1$/i.test(path)) {
+        return 'PowerShell(.ps1) 파일은 [🖥️ 회사 PC] 비공개 저장소 탭에서만 올릴 수 있습니다.';
+      }
+      if (isPc && !/\.ps1$/i.test(path)) {
+        return '회사 PC 탭에서는 .ps1 스크립트 파일만 업로드할 수 있습니다.';
+      }
+      if (/\.(html?|js|json|txt|ps1)$/i.test(path)) {
+        const sample = new TextDecoder('utf-8').decode(bytes.subarray(0, Math.min(bytes.length, 300000)));
+        if (/\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/.test(sample)) {
+          return '파일 내부에 GitHub 토큰 패턴이 감지되어 업로드를 차단했습니다.';
+        }
+        // Block hardcoded WMS password (v2.17+ loads from local wms_secrets.json via $WmsPwCrypto)
+        if (/<Col id="USER_PW_CRYPTO">(?!\$\(Escape-Xml \$WmsPwCrypto\))[^<$]{6,}/i.test(sample)) {
+          return '하드코딩된 WMS 비밀번호가 감지되었습니다. 암호가 분리된 v2.17 이상 스크립트만 업로드할 수 있습니다.';
+        }
+        if (!isPc && sample.includes('USER_PW_CRYPTO')) {
+          return '공개 웹 저장소에는 WMS 로그인 코드가 포함된 파일을 올릴 수 없습니다.';
         }
       }
       return '';
@@ -20207,8 +20365,16 @@ function onFallbackScanSuccess(decodedText) {
           if (/\.zip$/i.test(f.name)) {
             const entries = await extractZipEntriesBrowser(ab);
             entries.forEach(en => {
-              const norm = en.path.replace(/^\/+/, '');
-              if (norm) collected.set(norm, en.bytes);
+              let norm = en.path.replace(/^\/+/, '');
+              if (ghDeployTarget === 'PC') {
+                // In PC mode, extract only 2_sheet*.ps1 and normalize to 2_sheet.ps1
+                const base = norm.split('/').pop();
+                if (/^2_sheet.*\.ps1$/i.test(base)) {
+                  collected.set('2_sheet.ps1', en.bytes);
+                }
+              } else if (norm) {
+                collected.set(norm, en.bytes);
+              }
             });
           } else {
             const norm = normalizeDirectUploadName(f.name);
@@ -20223,19 +20389,25 @@ function onFallbackScanSuccess(decodedText) {
           else ghStagedFiles.push({ path: p, bytes, checked: true });
         });
 
-        // Sort index.html & sw.js first
-        const prio = { 'index.html': 1, 'sw.js': 2, 'manifest.json': 3 };
+        const prio = { 'index.html': 1, 'sw.js': 2, 'manifest.json': 3, '2_sheet.ps1': 1 };
         ghStagedFiles.sort((a, b) => (prio[a.path] || 99) - (prio[b.path] || 99) || a.path.localeCompare(b.path));
 
         if (blocked.length > 0) {
           showToast('⚠️ 보안 차단 파일이 제외되었습니다.');
           appendGhLog('🛡️ 보안 차단: ' + blocked.join(' / '), 'gh-log-err');
         }
+        if (ghDeployTarget === 'PC' && ghStagedFiles.length === 0 && blocked.length === 0) {
+          appendGhLog('ℹ️ 선택한 파일에서 2_sheet*.ps1을 찾지 못했습니다.', 'gh-log-err');
+        }
 
         const ver = detectVersionFromStaged(ghStagedFiles);
         const msgEl = document.getElementById('ghCommitMsgInput');
         if (msgEl) {
-          msgEl.value = ver ? `Deploy ${ver} (One-Click PWA)` : `Update PWA (${new Date().toISOString().slice(0, 10)})`;
+          if (ghDeployTarget === 'PC') {
+            msgEl.value = ver ? `Update 2_sheet.ps1 ${ver} (PC Auto-Update)` : `Update 2_sheet.ps1 (${new Date().toISOString().slice(0, 10)})`;
+          } else {
+            msgEl.value = ver ? `Deploy ${ver} (One-Click PWA)` : `Update PWA (${new Date().toISOString().slice(0, 10)})`;
+          }
         }
         renderGhStagedFiles();
         syncGhDeployBadges();
@@ -20316,8 +20488,8 @@ function onFallbackScanSuccess(decodedText) {
       if (!res.ok) {
         let hint = (data && data.message) ? data.message : `HTTP ${res.status}`;
         if (res.status === 401) hint = '토큰 인증 실패(401): 토큰 오타 또는 만료 여부를 확인하세요.';
-        else if (res.status === 403) hint = '권한 부족(403): 토큰에 Contents(Read and write) 권한이 필요합니다.';
-        else if (res.status === 404) hint = '저장소/브랜치 없음(404): 아이디/저장소명과 브랜치명을 확인하세요.';
+        else if (res.status === 403) hint = '권한 부족(403): 토큰에 해당 저장소의 Contents(Read and write) 권한이 필요합니다.';
+        else if (res.status === 404) hint = '저장소/브랜치 없음(404): 저장소명 또는 토큰의 Repository access 포함 여부를 확인하세요.';
         throw new Error(hint);
       }
       return data;
@@ -20325,19 +20497,28 @@ function onFallbackScanSuccess(decodedText) {
 
     async function testGhDeployConnection() {
       const cfg = saveGhDeployConfig();
+      const tok = cfg.effectiveToken;
       if (!cfg.repo || !cfg.repo.includes('/')) { showToast('저장소를 아이디/저장소명 형식으로 입력하세요.'); return; }
-      if (!cfg.token) { showToast('GitHub 개인 토큰(PAT)을 먼저 입력하세요.'); return; }
+      if (!tok) { showToast('GitHub 개인 토큰(PAT)을 먼저 입력하세요.'); return; }
       clearGhLog();
       appendGhLog(`⏳ ${cfg.repo} 연결 확인 중...`, 'gh-log-info');
       try {
-        const info = await ghApiRequest(`/repos/${cfg.repo}`, cfg.token, 'GET');
+        const info = await ghApiRequest(`/repos/${cfg.repo}`, tok, 'GET');
+        const isPrivate = !!(info && info.private === true);
         const canPush = !!(info && info.permissions && info.permissions.push);
+
+        if (ghDeployTarget === 'PC' && !isPrivate) {
+          appendGhLog(`🛡️ [보안 차단] ${info.full_name}은 공개(Public) 저장소입니다! 회사 PC 스크립트는 반드시 Private 저장소로 설정하세요.`, 'gh-log-err');
+          showToast('공개 저장소에는 PC 스크립트를 올릴 수 없습니다.');
+          return;
+        }
+
         if (info && info.default_branch) {
           const bEl = document.getElementById('ghCfgBranch');
           if (bEl && !bEl.value.trim()) bEl.value = info.default_branch;
         }
         saveGhDeployConfig();
-        appendGhLog(`✅ 저장소 확인 성공: ${info.full_name} (기본 브랜치: ${info.default_branch})`, 'gh-log-ok');
+        appendGhLog(`✅ 저장소 확인 성공: ${info.full_name} (${isPrivate ? '🔒 Private' : '🌐 Public'} · 브랜치: ${info.default_branch})`, 'gh-log-ok');
         appendGhLog(canPush ? '✅ 쓰기(Push) 권한 확인됨 — 배포 준비 완료!' : '⚠️ 주의: 이 토큰에 쓰기 권한이 없을 수 있습니다(Contents: Read and write 확인).', canPush ? 'gh-log-ok' : 'gh-log-err');
         if (canPush) toggleGhCfgSection(false);
       } catch (err) {
@@ -20348,8 +20529,10 @@ function onFallbackScanSuccess(decodedText) {
     async function executeGhOneClickDeploy() {
       if (ghIsDeploying) return;
       const cfg = saveGhDeployConfig();
+      const tok = cfg.effectiveToken;
+      const isPc = (ghDeployTarget === 'PC');
       if (!cfg.repo || !cfg.repo.includes('/')) { showToast('저장소(아이디/저장소명)를 입력하세요.'); return; }
-      if (!cfg.token) { showToast('GitHub 토큰을 입력하세요.'); return; }
+      if (!tok) { showToast('GitHub 토큰을 입력하세요.'); return; }
       const targets = ghStagedFiles.filter(f => f.checked);
       if (targets.length === 0) { showToast('배포할 파일을 1개 이상 선택하세요.'); return; }
 
@@ -20359,18 +20542,48 @@ function onFallbackScanSuccess(decodedText) {
       clearGhLog();
 
       try {
+        // Hard-enforce Private repo check on every PC script deploy
+        if (isPc) {
+          appendGhLog(`0/5 비공개(Private) 저장소 보안 검증 중 (${cfg.repo})...`, 'gh-log-info');
+          const repoInfo = await ghApiRequest(`/repos/${cfg.repo}`, tok, 'GET');
+          if (!repoInfo || repoInfo.private !== true) {
+            throw new Error(`보안 차단: ${cfg.repo}은 Public 저장소입니다. 회사 PC 스크립트는 Private 저장소에만 올릴 수 있습니다.`);
+          }
+        }
+
         const basePrefix = cfg.basePath ? (cfg.basePath + '/') : '';
-        const commitMsg = String((document.getElementById('ghCommitMsgInput') || {}).value || '').trim() || 'Deploy PWA update';
+        const commitMsg = String((document.getElementById('ghCommitMsgInput') || {}).value || '').trim() || 'Deploy update';
 
         appendGhLog(`1/5 브랜치(${cfg.branch}) 최신 커밋 조회 중...`, 'gh-log-info');
-        const refData = await ghApiRequest(`/repos/${cfg.repo}/git/ref/heads/${encodeURIComponent(cfg.branch)}`, cfg.token, 'GET');
-        const baseCommitSha = refData.object.sha;
+        let refData = null;
+        try {
+          refData = await ghApiRequest(`/repos/${cfg.repo}/git/ref/heads/${encodeURIComponent(cfg.branch)}`, tok, 'GET');
+        } catch (refErr) {
+          // Brand-new empty Private repo (no commits yet): use Contents API PUT for first file!
+          if (isPc && targets.length === 1 && /404|409|empty/i.test(String(refErr.message || ''))) {
+            const firstPath = basePrefix + targets[0].path.replace(/^\/+/, '');
+            appendGhLog(`   빈 저장소 감지 → 최초 파일(${firstPath}) 초기화 커밋 중...`, 'gh-log-info');
+            const putRes = await ghApiRequest(`/repos/${cfg.repo}/contents/${firstPath}`, tok, 'PUT', {
+              message: commitMsg,
+              content: uint8ToBase64Chunked(targets[0].bytes),
+              branch: cfg.branch
+            });
+            const cSha = (putRes && putRes.commit && putRes.commit.sha) ? putRes.commit.sha.slice(0, 7) : 'init';
+            appendGhLog(`🎉 최초 배포 커밋 완료! (#${cSha})`, 'gh-log-ok');
+            appendGhLog('🖥️ 회사 PC 스케줄러가 최대 5분 이내에 자동으로 내려받아 적용합니다.', 'gh-log-info');
+            playBeep(1560, 0.08);
+            showToast('🖥️ 회사 PC 스크립트 최초 배포 완료!');
+            return;
+          }
+          throw refErr;
+        }
 
-        const commitData = await ghApiRequest(`/repos/${cfg.repo}/git/commits/${baseCommitSha}`, cfg.token, 'GET');
+        const baseCommitSha = refData.object.sha;
+        const commitData = await ghApiRequest(`/repos/${cfg.repo}/git/commits/${baseCommitSha}`, tok, 'GET');
         const baseTreeSha = commitData.tree.sha;
 
         appendGhLog('2/5 기존 파일과 변경 여부(SHA-1) 비교 중...', 'gh-log-info');
-        const existingTree = await ghApiRequest(`/repos/${cfg.repo}/git/trees/${baseTreeSha}?recursive=1`, cfg.token, 'GET');
+        const existingTree = await ghApiRequest(`/repos/${cfg.repo}/git/trees/${baseTreeSha}?recursive=1`, tok, 'GET');
         const existingShaMap = new Map();
         (existingTree.tree || []).forEach(node => {
           if (node.type === 'blob') existingShaMap.set(node.path, node.sha);
@@ -20387,7 +20600,7 @@ function onFallbackScanSuccess(decodedText) {
             continue;
           }
           appendGhLog(`3/5 업로드 중: ${fullPath} (${fmtByteSize(item.bytes.length)})...`, 'gh-log-info');
-          const blob = await ghApiRequest(`/repos/${cfg.repo}/git/blobs`, cfg.token, 'POST', {
+          const blob = await ghApiRequest(`/repos/${cfg.repo}/git/blobs`, tok, 'POST', {
             content: uint8ToBase64Chunked(item.bytes),
             encoding: 'base64'
           });
@@ -20401,45 +20614,50 @@ function onFallbackScanSuccess(decodedText) {
         }
 
         appendGhLog(`4/5 단일 원자 커밋 생성 중 (${treeItems.length}개 변경 / ${skippedCnt}개 동일)...`, 'gh-log-info');
-        const newTree = await ghApiRequest(`/repos/${cfg.repo}/git/trees`, cfg.token, 'POST', {
+        const newTree = await ghApiRequest(`/repos/${cfg.repo}/git/trees`, tok, 'POST', {
           base_tree: baseTreeSha,
           tree: treeItems
         });
-        const newCommit = await ghApiRequest(`/repos/${cfg.repo}/git/commits`, cfg.token, 'POST', {
+        const newCommit = await ghApiRequest(`/repos/${cfg.repo}/git/commits`, tok, 'POST', {
           message: commitMsg,
           tree: newTree.sha,
           parents: [baseCommitSha]
         });
 
         appendGhLog('5/5 브랜치 반영 중...', 'gh-log-info');
-        await ghApiRequest(`/repos/${cfg.repo}/git/refs/heads/${encodeURIComponent(cfg.branch)}`, cfg.token, 'PATCH', {
+        await ghApiRequest(`/repos/${cfg.repo}/git/refs/heads/${encodeURIComponent(cfg.branch)}`, tok, 'PATCH', {
           sha: newCommit.sha,
           force: false
         });
 
         appendGhLog(`🎉 배포 커밋 완료! (#${String(newCommit.sha).slice(0, 7)})`, 'gh-log-ok');
-        appendGhLog('⏳ GitHub Pages 빌드 반영까지 보통 40~70초 걸립니다. 잠시 후 상단 업데이트 배너가 자동으로 뜹니다.', 'gh-log-info');
 
         const actLink = document.getElementById('ghActionsLink');
         if (actLink) {
-          actLink.href = `https://github.com/${cfg.repo}/actions`;
+          actLink.href = isPc ? `https://github.com/${cfg.repo}` : `https://github.com/${cfg.repo}/actions`;
+          actLink.textContent = isPc ? '비공개 저장소 보기 ↗' : 'GitHub Actions 보기 ↗';
           actLink.style.display = 'inline';
         }
-        const chkBtn = document.getElementById('btnGhCheckUpdateAfter');
-        if (chkBtn) chkBtn.style.display = 'block';
 
         playBeep(1560, 0.08);
-        showToast(`🚀 GitHub 커밋 완료 (${treeItems.length}파일)! 약 1분 뒤 업데이트 배너가 뜹니다.`);
+        if (isPc) {
+          appendGhLog('🖥️ 완료! 회사 PC의 run_2_sheet.ps1이 최대 5분 이내에 자동으로 내려받아 문법 검사·백업 후 즉시 적용합니다.', 'gh-log-info');
+          showToast('🖥️ 회사 PC 스크립트 커밋 완료! 5분 내 자동 반영됩니다.');
+        } else {
+          appendGhLog('⏳ GitHub Pages 빌드 반영까지 보통 40~70초 걸립니다. 잠시 후 상단 업데이트 배너가 자동으로 뜹니다.', 'gh-log-info');
+          const chkBtn = document.getElementById('btnGhCheckUpdateAfter');
+          if (chkBtn) chkBtn.style.display = 'block';
+          showToast(`🚀 GitHub 커밋 완료 (${treeItems.length}파일)! 약 1분 뒤 업데이트 배너가 뜹니다.`);
 
-        // 배포 45초, 75초, 105초 뒤에 자동으로 새 버전 감지 체크
-        if (ghPostDeployTimer) clearTimeout(ghPostDeployTimer);
-        let tries = 0;
-        const pollUpdate = () => {
-          tries++;
-          if (typeof checkRemoteAppUpdate === 'function') checkRemoteAppUpdate(true);
-          if (tries < 4) ghPostDeployTimer = setTimeout(pollUpdate, 30000);
-        };
-        ghPostDeployTimer = setTimeout(pollUpdate, 45000);
+          if (ghPostDeployTimer) clearTimeout(ghPostDeployTimer);
+          let tries = 0;
+          const pollUpdate = () => {
+            tries++;
+            if (typeof checkRemoteAppUpdate === 'function') checkRemoteAppUpdate(true);
+            if (tries < 4) ghPostDeployTimer = setTimeout(pollUpdate, 30000);
+          };
+          ghPostDeployTimer = setTimeout(pollUpdate, 45000);
+        }
       } catch (err) {
         appendGhLog('❌ 배포 실패: ' + (err.message || err), 'gh-log-err');
         showToast('GitHub 배포 실패 — 아래 로그를 확인하세요.');
