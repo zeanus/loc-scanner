@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-13-v40.4.2-nocache-ff -->
+  <!-- Build: 2026-12-13-v40.5-remote-ops-report -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -3454,6 +3454,75 @@
       background: rgba(16, 185, 129, 0.10); border: 1px solid rgba(16, 185, 129, 0.40);
       color: #a7f3d0; font-size: 11.5px; line-height: 1.45; font-weight: 700;
     }
+
+    /* === v40.5 3-TAB DEPLOY + PC REMOTE OPS + INBOUND REPORT CARD === */
+    .gh-target-tabs.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+    .gh-target-tab.gas-tab.active {
+      color: #c4b5fd;
+      box-shadow: inset 0 0 0 1px rgba(139, 92, 246, 0.50);
+    }
+    .gh-sec-banner.gas-sec {
+      background: rgba(139, 92, 246, 0.12); border-color: rgba(139, 92, 246, 0.45);
+      color: #ddd6fe;
+    }
+    .v40-pc-banner-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 11px 12px; border-radius: 12px; margin-top: 8px;
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.14), rgba(6, 182, 212, 0.10));
+      border: 1px solid rgba(16, 185, 129, 0.44);
+      color: #ecfdf5; cursor: pointer; text-align: left;
+    }
+    .v40-pc-banner-btn svg { width: 20px; height: 20px; stroke: #34d399; fill: none; stroke-width: 2; flex-shrink: 0; }
+    .pc-stat-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; margin-bottom: 8px;
+    }
+    .pc-stat-cell {
+      background: var(--pda-surface-3); border: 1px solid var(--pda-border-hi);
+      border-radius: 9px; padding: 7px 9px;
+    }
+    .pc-stat-k { font-size: 10px; font-weight: 800; color: #94a3b8; margin-bottom: 2px; }
+    .pc-stat-v { font-size: 12.5px; font-weight: 900; color: #f1f5f9; word-break: break-all; }
+    .pc-cmd-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+    .pc-cmd-btn {
+      display: flex; flex-direction: column; align-items: flex-start; gap: 2px;
+      padding: 8px 9px; border-radius: 9px; cursor: pointer; text-align: left;
+      background: var(--pda-surface-3); border: 1px solid var(--pda-border-hi);
+      color: #e2e8f0; transition: 0.12s;
+    }
+    .pc-cmd-btn:active { transform: scale(0.98); }
+    .pc-cmd-btn.hi-cmd {
+      background: rgba(56, 189, 248, 0.12); border-color: rgba(56, 189, 248, 0.45);
+    }
+    .pc-cmd-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .pc-cmd-title { font-size: 11.5px; font-weight: 900; color: #f8fafc; }
+    .pc-cmd-sub { font-size: 10px; font-weight: 600; color: #94a3b8; }
+    .pc-log-tabs {
+      display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 4px;
+      background: var(--pda-surface-3); border-radius: 8px; padding: 3px; margin-bottom: 7px;
+    }
+    .pc-log-tab {
+      border: none; border-radius: 6px; padding: 6px 4px; background: transparent;
+      color: #94a3b8; font-size: 11px; font-weight: 800; cursor: pointer;
+    }
+    .pc-log-tab.active {
+      background: var(--pda-surface-2); color: #38bdf8;
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.4);
+    }
+    .pc-mono-box {
+      background: #020617; border: 1px solid #1e293b; border-radius: 8px;
+      padding: 9px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 10.5px; line-height: 1.5; color: #cbd5e1;
+      max-height: 240px; overflow: auto; white-space: pre; word-break: normal;
+    }
+    .pc-cmd-status-pill {
+      display: inline-flex; align-items: center; gap: 4px;
+      padding: 2px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 900;
+    }
+    .pc-cmd-status-pill.done { background: rgba(16,185,129,0.18); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.4); }
+    .pc-cmd-status-pill.running { background: rgba(245,158,11,0.18); color: #fcd34d; border: 1px solid rgba(245,158,11,0.45); }
+    .pc-cmd-status-pill.error { background: rgba(239,68,68,0.18); color: #fca5a5; border: 1px solid rgba(239,68,68,0.45); }
   </style>
 </head>
 <body>
@@ -3846,12 +3915,23 @@
         </button>
       </div>
 
+      <button type="button" class="v40-pc-banner-btn" onclick="closeMoreToolsSheet(); openPcRemoteModal()">
+        <div class="v40-deploy-banner-left">
+          <svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+          <div>
+            <div class="v40-deploy-banner-title" style="color:#ecfdf5;">🖥️ 회사 PC 원격제어 · 실시간 로그</div>
+            <div class="v40-deploy-banner-sub" style="color:#a7f3d0;">PC 버전·sync_log 조회 · 15일 ASN 진단·포렌식 원격 실행</div>
+          </div>
+        </div>
+        <span id="morePcVerHint" style="font-size:11.5px; font-weight:900; color:#34d399; white-space:nowrap;">열기 →</span>
+      </button>
+
       <button type="button" class="v40-deploy-banner-btn" onclick="closeMoreToolsSheet(); openGhDeployModal()">
         <div class="v40-deploy-banner-left">
           <svg viewBox="0 0 24 24"><path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><line x1="8" y1="20" x2="16" y2="20"/></svg>
           <div>
-            <div class="v40-deploy-banner-title">⚡ 앱 원클릭 GitHub 배포</div>
-            <div class="v40-deploy-banner-sub">웹 앱(ZIP) + 회사 PC(2_sheet.ps1) 모두 폰에서 5초 배포</div>
+            <div class="v40-deploy-banner-title">⚡ 앱·PC·서버 원클릭 GitHub 배포</div>
+            <div class="v40-deploy-banner-sub">웹 앱(ZIP) + 회사 PC(2_sheet.ps1) + 서버(Code.gs) 3종 통합</div>
           </div>
         </div>
         <span style="font-size:12px; font-weight:900; color:#38bdf8; white-space:nowrap;">열기 →</span>
@@ -3875,15 +3955,19 @@
             <button type="button" class="v40-icon-btn" style="height:29px; min-width:29px; padding:0;" onclick="closeGhDeployModal()">✕</button>
           </div>
         </div>
-        <div class="gh-target-tabs" id="ghTargetTabs">
-          <button type="button" class="gh-target-tab active" data-ght="WEB" onclick="setGhDeployTarget('WEB')">📱 웹 앱 배포 (PWA)</button>
-          <button type="button" class="gh-target-tab pc-tab" data-ght="PC" onclick="setGhDeployTarget('PC')">🖥️ 회사 PC (2_sheet.ps1)</button>
+        <div class="gh-target-tabs cols-3" id="ghTargetTabs">
+          <button type="button" class="gh-target-tab active" data-ght="WEB" onclick="setGhDeployTarget('WEB')">📱 웹 앱 (PWA)</button>
+          <button type="button" class="gh-target-tab pc-tab" data-ght="PC" onclick="setGhDeployTarget('PC')">🖥️ PC (2_sheet)</button>
+          <button type="button" class="gh-target-tab gas-tab" data-ght="GAS" onclick="setGhDeployTarget('GAS')">☁️ 서버 (Code.gs)</button>
         </div>
       </div>
 
       <div class="v40-sheet-body" id="ghDeployScrollBody">
         <div id="ghPcSecurityBanner" class="gh-sec-banner" style="display:none;">
           🔒 <b>회사 PC 자동 갱신 전용 (비공개 저장소 강제):</b> Private 저장소에만 <b>2_sheet.ps1</b>을 올릴 수 있습니다. 커밋 후 <b>5분 이내</b>에 회사 PC가 문법 검사·백업 후 자동 적용합니다.
+        </div>
+        <div id="ghGasSecurityBanner" class="gh-sec-banner gas-sec" style="display:none;">
+          ☁️ <b>Apps Script 자동 배포 (clasp · 기존 URL 유지):</b> Private 저장소 <b>gas/</b> 폴더로 커밋하면 GitHub Actions가 <b>약 25초 만에</b> 기존 웹 앱 주소 그대로 반영합니다. (최초 1회 <b>gas/appsscript.json</b> 및 기존 파일 업로드 필수)
         </div>
 
         <!-- 1. 저장소 & 토큰 설정 -->
@@ -3978,6 +4062,110 @@
           <button type="button" id="btnGhDeployRun" class="btn btn-primary" style="flex:0.95; background:#0284c7;" onclick="executeGhOneClickDeploy()" disabled>
             🚀 GitHub에 바로 커밋·배포
           </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= v40.5 모달: 회사 PC 원격제어 · 실시간 로그 ================= -->
+  <div id="pcRemoteModal" class="modal-backdrop" onclick="if(event.target===this) closePcRemoteModal()">
+    <div class="modal-sheet v40-flex-sheet">
+      <div class="v40-sheet-hdr" style="padding-bottom:9px;">
+        <div class="v40-sheet-grabber"></div>
+        <div class="modal-header" style="margin-bottom:0;">
+          <span class="modal-badge" style="background:rgba(16,185,129,0.16); color:#6ee7b7;">🖥️ 회사 PC 원격제어 · 로그</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <span id="pcRemoteVerBadge" class="badge badge-stock" style="margin-left:0;">조회중</span>
+            <button type="button" class="v40-icon-btn" style="height:29px; min-width:29px; padding:0;" onclick="closePcRemoteModal()">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="v40-sheet-body" id="pcRemoteScrollBody">
+        <div class="v40-m-card">
+          <div class="v40-m-sec-lbl">
+            <span>1. 회사 PC 실행 현황 (<span id="pcRemoteRepoLbl" style="color:#6ee7b7;">zeanus/wms-pc-sync</span>)</span>
+            <button type="button" class="btn-xs" style="height:24px; padding:0 8px; border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="loadPcTelemetryFromGitHub(false)">🔄 상태조회</button>
+          </div>
+          <div class="pc-stat-grid">
+            <div class="pc-stat-cell">
+              <div class="pc-stat-k">스크립트 버전 · PC</div>
+              <div class="pc-stat-v" id="pcStatVerHost">-</div>
+            </div>
+            <div class="pc-stat-cell">
+              <div class="pc-stat-k">최근 보고 시각</div>
+              <div class="pc-stat-v" id="pcStatUpdated">-</div>
+            </div>
+            <div class="pc-stat-cell">
+              <div class="pc-stat-k">ASN 범위 · 화주</div>
+              <div class="pc-stat-v" id="pcStatAsnCfg">-</div>
+            </div>
+            <div class="pc-stat-cell">
+              <div class="pc-stat-k">최근 실행 모드</div>
+              <div class="pc-stat-v" id="pcStatMode">-</div>
+            </div>
+          </div>
+          <div id="pcStatSummaryBar" style="font-size:11px; color:#cbd5e1; background:#020617; border:1px solid #1e293b; border-radius:7px; padding:6px 8px; word-break:break-all; line-height:1.45;">
+            회사 PC(v2.19) 적용 후 첫 동기화가 끝나면 실시간 상태와 로그가 표시됩니다.
+          </div>
+        </div>
+
+        <div class="v40-m-card">
+          <div class="v40-m-sec-lbl">
+            <span>2. 원격 명령 실행 (PC 원격접속 불필요 · 최대 2분 내 실행)</span>
+            <span id="pcCmdPollBadge" style="font-size:10.5px; color:#fbbf24;"></span>
+          </div>
+          <div class="pc-cmd-grid">
+            <button type="button" class="pc-cmd-btn hi-cmd" onclick="issuePcRemoteCommand('ASN_DIAG_ALL_SELLERS', {daysBack:14}, '전체화주 15일 ASN 진단')">
+              <span class="pc-cmd-title">🔍 전체화주 15일 ASN 진단</span>
+              <span class="pc-cmd-sub">타 화주·지연 누락 전표 즉시 조회</span>
+            </button>
+            <button type="button" class="pc-cmd-btn hi-cmd" onclick="issuePcRemoteCommand('REFRESH_LOGS', {}, '최신 로그 가져오기')">
+              <span class="pc-cmd-title">🔄 최신 로그 지금 가져오기</span>
+              <span class="pc-cmd-sub">sync_log·ASN 전표목록 즉시 갱신</span>
+            </button>
+            <button type="button" class="pc-cmd-btn" onclick="issuePcRemoteCommand('ASN_5DAY_CATCHUP', {}, '5일 ASN 캐시초기화 재수집')">
+              <span class="pc-cmd-title">📥 5일 ASN 강제 재수집</span>
+              <span class="pc-cmd-sub">확정캐시 초기화 후 5일치 재전송</span>
+            </button>
+            <button type="button" class="pc-cmd-btn" onclick="issuePcRemoteCommand('FULL_SYNC_NOW', {}, '전체 동기화 즉시 실행')">
+              <span class="pc-cmd-title">⚡ 전체 동기화 즉시 실행</span>
+              <span class="pc-cmd-sub">재고·빈랙·할당·ASN·3F-RECV 전체</span>
+            </button>
+            <button type="button" class="pc-cmd-btn" onclick="issuePcRemoteCommand('FORCE_HISTORY', {}, '30일 이력 강제동기화')">
+              <span class="pc-cmd-title">📊 30일 이력 강제동기화</span>
+              <span class="pc-cmd-sub">60분 대기 무시하고 30일 이력 갱신</span>
+            </button>
+            <button type="button" class="pc-cmd-btn" onclick="issuePcRemoteCommand('FORENSIC_AUDIT_180', {}, '포렌식 180일 정밀감사')">
+              <span class="pc-cmd-title">🕵️ 포렌식 감사 (180일)</span>
+              <span class="pc-cmd-sub">취소할당·타층(1F/2F)·사각지대 감사</span>
+            </button>
+            <button type="button" class="pc-cmd-btn" style="grid-column: span 2;" onclick="issuePcRemoteCommand('AUDIT_PAST_ASN_180', {}, '과거 180일 미결·부족 ASN 감사')">
+              <span class="pc-cmd-title">📋 과거 180일 미결·부족 ASN 전표 감사 (-AuditPastAsnDays 180)</span>
+              <span class="pc-cmd-sub">최근 6개월 입고부족·미확정 전표 일괄 스캔 후 포렌식 시트 갱신</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="v40-m-card" style="margin-bottom:4px;">
+          <div class="v40-m-sec-lbl">
+            <span>3. PC 실행 결과 · 로그 뷰어</span>
+            <button type="button" class="btn-xs" style="height:23px; padding:0 8px;" onclick="copyCurrentPcLogView()">📋 로그 복사</button>
+          </div>
+          <div class="pc-log-tabs" id="pcLogTabs">
+            <button type="button" class="pc-log-tab active" data-plt="CMD" onclick="setPcLogTab('CMD')">📡 명령 결과</button>
+            <button type="button" class="pc-log-tab" data-plt="SYNC" onclick="setPcLogTab('SYNC')">📜 sync_log</button>
+            <button type="button" class="pc-log-tab" data-plt="ASN" onclick="setPcLogTab('ASN')">📋 ASN 전표</button>
+          </div>
+          <div id="pcCmdMetaLine" style="margin-bottom:6px; font-size:11px; color:#94a3b8; display:flex; align-items:center; justify-content:space-between; gap:6px;"></div>
+          <div id="pcLogViewerBox" class="pc-mono-box">데이터를 불러오는 중...</div>
+        </div>
+      </div>
+
+      <div class="v40-sheet-ftr">
+        <div class="v40-ftr-cta">
+          <button type="button" class="btn btn-outline" style="flex:0.4;" onclick="closePcRemoteModal()">닫기</button>
+          <button type="button" class="btn btn-primary" style="flex:0.9; background:#059669;" onclick="closePcRemoteModal(); openGhDeployModal('PC')">🚀 2_sheet.ps1 배포 열기</button>
         </div>
       </div>
     </div>
@@ -4473,15 +4661,17 @@
         </div>
       </div>
 
-      <!-- 하단 마감 보고 액션 바 -->
+      <!-- 하단 마감 보고 액션 바 (v40.5 카톡 카드이미지 + TSV 원클릭 추가) -->
       <div class="row-flex" style="gap:5px; margin-bottom:6px;">
-        <button type="button" class="btn btn-amber" style="padding:10px 4px; font-size:12px;" onclick="copyInboundKakaoReport(false)">💬 전체 카톡복사</button>
-        <button type="button" class="btn btn-danger" style="padding:10px 4px; font-size:12px;" onclick="copyInboundKakaoReport(true)">⚠️ 오류만 복사</button>
+        <button type="button" class="btn btn-danger" style="padding:10px 4px; font-size:11.5px;" onclick="copyInboundKakaoReport(true)">⚠️ 오류 카톡복사</button>
+        <button type="button" class="btn" style="background:#db2777; padding:10px 4px; font-size:11.5px;" onclick="shareInboundSummaryCardImage(true)">🖼️ 오류 카드공유</button>
+        <button type="button" class="btn btn-amber" style="padding:10px 4px; font-size:11.5px;" onclick="copyInboundKakaoReport(false)">💬 전체복사</button>
       </div>
       <div class="row-flex" style="gap:5px;">
-        <button type="button" class="btn btn-green" style="padding:10px 4px; font-size:12.5px;" onclick="downloadInboundExcel()">📥 엑셀(.xlsx)</button>
-        <button type="button" class="btn btn-primary" style="padding:10px 4px; font-size:12.5px;" onclick="openInboundReportModal()">📸 사진 보고서</button>
-        <button type="button" class="btn btn-outline" style="flex:0.35; padding:10px 4px; font-size:12px; color:#dc2626;" onclick="clearCurrentInboundSession()">비우기</button>
+        <button type="button" class="btn btn-green" style="padding:10px 4px; font-size:11.5px;" onclick="downloadInboundExcel()">📥 엑셀(.xlsx)</button>
+        <button type="button" class="btn" style="background:#0284c7; padding:10px 4px; font-size:11.5px;" onclick="copyInboundExcelTsv(true)">📊 오류표(TSV)</button>
+        <button type="button" class="btn btn-primary" style="padding:10px 4px; font-size:11.5px;" onclick="openInboundReportModal()">📸 보고서</button>
+        <button type="button" class="btn btn-outline" style="flex:0.34; padding:10px 3px; font-size:11px; color:#dc2626;" onclick="clearCurrentInboundSession()">비우기</button>
       </div>
       </div><!-- /#ibPdaMainPane -->
     </div>
@@ -4827,14 +5017,18 @@
           <button type="button" class="seg-btn" data-rm="SESSION" style="flex:1;" onclick="setIbReportDateMerge('SESSION')">📄 현재 전표만</button>
         </div>
       </div>
-      <div class="row-flex no-print" style="gap:6px; margin-bottom:10px; flex-wrap:wrap;">
+      <div class="row-flex no-print" style="gap:5px; margin-bottom:6px; flex-wrap:wrap;">
         <div class="status-seg" id="ibReportScopeSeg" style="flex:1;">
           <button type="button" class="seg-btn active" data-rs="ISSUE" onclick="setIbReportScope('ISSUE')">⚠️ 이상·오류 건만</button>
           <button type="button" class="seg-btn" data-rs="ALL" onclick="setIbReportScope('ALL')">📋 전체 품목</button>
         </div>
-        <button type="button" class="btn-xs" style="background:#16a34a; color:#fff; border-color:#16a34a; padding:7px 10px;" onclick="downloadInboundExcel()">📥 엑셀</button>
-        <button type="button" class="btn-xs" style="background:#2563eb; color:#fff; border-color:#2563eb; padding:7px 10px;" onclick="window.print()">🖨️ PDF</button>
-        <button type="button" class="btn-xs" style="background:#0d9488; color:#fff; border-color:#0d9488; padding:7px 10px;" onclick="copyInboundKakaoReport(ibReportScope === 'ISSUE')">💬 카톡</button>
+      </div>
+      <div class="row-flex no-print" style="gap:5px; margin-bottom:10px; flex-wrap:wrap;">
+        <button type="button" class="btn-xs" style="flex:1; background:#0d9488; color:#fff; border-color:#0d9488; padding:7px 6px;" onclick="copyInboundKakaoReport(ibReportScope === 'ISSUE')">💬 카톡문구</button>
+        <button type="button" class="btn-xs" style="flex:1; background:#db2777; color:#fff; border-color:#db2777; padding:7px 6px;" onclick="shareInboundSummaryCardImage(ibReportScope === 'ISSUE')">🖼️ 카드이미지</button>
+        <button type="button" class="btn-xs" style="flex:1; background:#0284c7; color:#fff; border-color:#0284c7; padding:7px 6px;" onclick="copyInboundExcelTsv(ibReportScope === 'ISSUE')">📊 엑셀붙여넣기</button>
+        <button type="button" class="btn-xs" style="background:#16a34a; color:#fff; border-color:#16a34a; padding:7px 8px;" onclick="downloadInboundExcel()">📥 .xlsx</button>
+        <button type="button" class="btn-xs" style="background:#2563eb; color:#fff; border-color:#2563eb; padding:7px 8px;" onclick="window.print()">🖨️ PDF</button>
       </div>
 
       <div id="inboundReportPrintArea"></div>
@@ -8043,7 +8237,7 @@ function onFallbackScanSuccess(decodedText) {
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.4.2 PDA Dark`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.5 PDA Dark`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -13347,7 +13541,7 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
-    const APP_BUILD_ID = '2026-12-13-v40.4.2-nocache-ff';
+    const APP_BUILD_ID = '2026-12-13-v40.5-remote-ops-report';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
@@ -15796,14 +15990,25 @@ function onFallbackScanSuccess(decodedText) {
         } else {
           qtyLine = `0 EA (입수 ${m.pack})`;
         }
+        const fmtBoxRem = (ea, pk) => {
+          const absEa = Math.abs(Number(ea) || 0);
+          if (absEa <= 0) return '0EA';
+          if (pk <= 1) return `${absEa.toLocaleString()}EA`;
+          const bx = Math.floor(absEa / pk);
+          const rm = absEa % pk;
+          return rm > 0 ? `${bx}박스+잔${rm}EA` : `${bx}박스`;
+        };
         const asnPart = m.asnQty > 0 ? ` / ASN ${m.asnQty.toLocaleString()}EA` : '';
+        const diffPart = (m.asnQty > 0 && m.diffQty !== 0)
+          ? ` (${m.diffQty > 0 ? '과입고 +' : '부족 -'}${Math.abs(m.diffQty).toLocaleString()}EA · ${fmtBoxRem(m.diffQty, m.pack)})`
+          : '';
         const issueTags = m.manualIssues.length > 0 ? ` [${m.manualIssues.join(',')}]` : '';
-        const dmgPart = m.dmgEa > 0 ? ` · 파손 ${m.dmgEa.toLocaleString()}EA` : '';
+        const dmgPart = m.dmgEa > 0 ? ` · 파손 ${m.dmgEa.toLocaleString()}EA(${fmtBoxRem(m.dmgEa, m.pack)})` : '';
         const slipPrefix = ctx.isDateMerged && ctx.sessions.length > 1 ? `[${e.slipLabel}] ` : '';
 
         lines.push(`${idx + 1}) ${slipPrefix}[${it.skuId}] ${it.skuName}`);
         lines.push(`   - 판정: ${m.judge}${issueTags}${dmgPart} | LOT: ${lotTxt} | EXP: ${expTxt}`);
-        lines.push(`   - 수량: ${qtyLine}${asnPart}`);
+        lines.push(`   - 수량: ${qtyLine}${asnPart}${diffPart}`);
         if (it.assignedLocs && it.assignedLocs.length > 0) {
           lines.push(`   - 적치선점: ${it.assignedLocs.join(', ')}`);
         }
@@ -15814,6 +16019,266 @@ function onFallbackScanSuccess(decodedText) {
       lines.push(`(검수자: ${worker})`);
 
       copyToClipboard(lines.join('\n'), `💬 ${ctx.isDateMerged ? ctx.date + ' 일일통합 ' : ''}${issuesOnly ? '입고오류' : '입고검수'} ${targetEntries.length}건 복사 완료!`);
+    }
+
+    // --- v40.5 마감 보고 1B: 엑셀 바로 붙여넣기(TSV) 원클릭 복사 ---
+    function copyInboundExcelTsv(issuesOnly) {
+      const ctx = getInboundReportContext();
+      const targetEntries = ctx.entries.filter(e => !issuesOnly || computeInboundItemMetrics(e.item).isIssue);
+      if (targetEntries.length === 0) {
+        showToast(issuesOnly ? '복사할 입고 이상·오류 건이 없습니다.' : '복사할 입고 검수 내역이 없습니다.');
+        return;
+      }
+      const cleanCell = v => String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim();
+      const fmtConvBox = (ea, pk) => {
+        const n = Math.max(0, Number(ea) || 0);
+        if (n === 0) return '0';
+        if (pk <= 1) return `${n}EA`;
+        const b = Math.floor(n / pk);
+        const r = n % pk;
+        return r > 0 ? `${b}박스 + 잔량 ${r}개` : `${b}박스`;
+      };
+      const header = ['NO', '입고일자', '입고구분', '전표번호', '제품코드', '제품명', '입수량', 'ASN수량', '실입고(EA)', '과부족(EA)', '환산박스+잔량', '파손(EA)', 'LOT', '유통기한', '오류/판정', '처리상태', '비고'];
+      const rows = [header.join('\t')];
+      targetEntries.forEach((e, idx) => {
+        const it = e.item;
+        const m = computeInboundItemMetrics(it);
+        const diffVal = m.asnQty > 0 ? m.diffQty : 0;
+        const issueTxt = m.manualIssues.length > 0 ? `${m.judge}(${m.manualIssues.join('/')})` : m.judge;
+        rows.push([
+          idx + 1,
+          e.sess.date || ctx.date,
+          it.inType || e.sess.inType || '일반입고',
+          e.slipLabel || '',
+          it.skuId || '',
+          it.skuName || '',
+          m.pack,
+          m.asnQty,
+          m.effectiveEa,
+          diffVal,
+          fmtConvBox(m.effectiveEa, m.pack),
+          m.dmgEa,
+          m.lots.join(', '),
+          m.minExp || '',
+          issueTxt,
+          it.procStatus || '검수완료',
+          it.memo || ''
+        ].map(cleanCell).join('\t'));
+      });
+      copyToClipboard(rows.join('\n'), `📊 엑셀 붙여넣기(TSV) ${targetEntries.length}건 복사 완료! 엑셀 셀에서 Ctrl+V 하세요.`);
+    }
+
+    // --- v40.5 마감 보고 1C: 카톡 공유용 고해상도 요약 카드 이미지(PNG) 원클릭 생성·공유 ---
+    async function shareInboundSummaryCardImage(issuesOnly) {
+      const ctx = getInboundReportContext();
+      const worker = document.getElementById('workerName').value.trim() || '현장작업자';
+      const targetEntries = ctx.entries.filter(e => !issuesOnly || computeInboundItemMetrics(e.item).isIssue);
+      if (targetEntries.length === 0) {
+        showToast(issuesOnly ? '카드로 만들 입고 이상·오류 건이 없습니다.' : '카드로 만들 입고 내역이 없습니다.');
+        return;
+      }
+
+      try {
+        const W = 1080;
+        const PAD = 38;
+        const CARD_W = W - PAD * 2;
+        const maxRows = Math.min(targetEntries.length, 24);
+        const shownEntries = targetEntries.slice(0, maxRows);
+        const hiddenCnt = targetEntries.length - shownEntries.length;
+
+        const rowH = 112;
+        const headerH = 152;
+        const kpiH = 102;
+        const footerH = 74 + (hiddenCnt > 0 ? 34 : 0);
+        const H = headerH + kpiH + 26 + (shownEntries.length * (rowH + 12)) + footerH;
+
+        const canvas = document.createElement('canvas');
+        canvas.width = W;
+        canvas.height = H;
+        const c = canvas.getContext('2d');
+
+        const roundRect = (x, y, w, h, r) => {
+          c.beginPath();
+          c.moveTo(x + r, y);
+          c.arcTo(x + w, y, x + w, y + h, r);
+          c.arcTo(x + w, y + h, x, y + h, r);
+          c.arcTo(x, y + h, x, y, r);
+          c.arcTo(x, y, x + w, y, r);
+          c.closePath();
+        };
+        const clipText = (txt, maxW) => {
+          let s = String(txt || '');
+          if (c.measureText(s).width <= maxW) return s;
+          while (s.length > 1 && c.measureText(s + '…').width > maxW) s = s.slice(0, -1);
+          return s + '…';
+        };
+        const fmtBoxRem = (ea, pk) => {
+          const n = Math.abs(Number(ea) || 0);
+          if (n === 0) return '0EA';
+          if (pk <= 1) return `${n.toLocaleString()}EA`;
+          const b = Math.floor(n / pk), r = n % pk;
+          return r > 0 ? `${b}박스+잔${r}` : `${b}박스`;
+        };
+
+        c.fillStyle = '#f1f5f9';
+        c.fillRect(0, 0, W, H);
+
+        const grad = c.createLinearGradient(0, 0, W, headerH);
+        if (issuesOnly) {
+          grad.addColorStop(0, '#991b1b');
+          grad.addColorStop(1, '#dc2626');
+        } else {
+          grad.addColorStop(0, '#0f172a');
+          grad.addColorStop(1, '#1d4ed8');
+        }
+        c.fillStyle = grad;
+        c.fillRect(0, 0, W, headerH);
+
+        const scopeTag = ctx.isDateMerged && ctx.sessions.length > 1
+          ? `일일 통합 ${ctx.sessions.length}전표`
+          : `${ctx.activeSess.inType || '일반입고'}${ctx.activeSess.memo ? ' · ' + ctx.activeSess.memo : ''}`;
+
+        c.fillStyle = 'rgba(255,255,255,0.88)';
+        c.font = '700 22px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+        c.fillText(`KCTC 물류센터 3F · ${ctx.date} (${scopeTag})`, PAD, 48);
+
+        c.fillStyle = '#ffffff';
+        c.font = '900 40px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+        c.fillText(issuesOnly ? '⚠️ 일일 입고오류 · 이상 현황 보고' : '📋 일일 입고검수 현황 보고', PAD, 102);
+
+        const nowStr = new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit', hour12: false });
+        c.fillStyle = 'rgba(255,255,255,0.82)';
+        c.font = '600 20px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+        c.fillText(`작성: ${worker}  |  생성시각: ${ctx.date} ${nowStr}`, PAD, 134);
+
+        let totAsn = 0, totEff = 0, totDmg = 0, totOver = 0, totShort = 0;
+        targetEntries.forEach(e => {
+          const m = computeInboundItemMetrics(e.item);
+          totAsn += m.asnQty;
+          totEff += m.effectiveEa;
+          totDmg += m.dmgEa;
+          if (m.asnQty > 0 && m.diffQty > 0) totOver += m.diffQty;
+          if (m.asnQty > 0 && m.diffQty < 0) totShort += Math.abs(m.diffQty);
+        });
+
+        const kpis = [
+          { lbl: issuesOnly ? '오류·이상 품목' : '보고 대상 품목', val: `${targetEntries.length}건`, col: issuesOnly ? '#dc2626' : '#0f172a' },
+          { lbl: 'ASN 예정 합계', val: `${totAsn.toLocaleString()} EA`, col: '#334155' },
+          { lbl: '실입고 합계', val: `${totEff.toLocaleString()} EA`, col: '#0284c7' },
+          { lbl: '파손 / 과부족', val: totDmg > 0 ? `파손 ${totDmg.toLocaleString()}EA` : (totOver > 0 ? `과입고 +${totOver.toLocaleString()}` : (totShort > 0 ? `부족 -${totShort.toLocaleString()}` : '정상')), col: (totDmg > 0 || totOver > 0 || totShort > 0) ? '#b91c1c' : '#059669' }
+        ];
+        const kpiY = headerH + 16;
+        const kpiGap = 14;
+        const kpiW = (CARD_W - kpiGap * 3) / 4;
+        kpis.forEach((k, i) => {
+          const kx = PAD + i * (kpiW + kpiGap);
+          roundRect(kx, kpiY, kpiW, 84, 14);
+          c.fillStyle = '#ffffff';
+          c.fill();
+          c.strokeStyle = '#cbd5e1';
+          c.lineWidth = 2;
+          c.stroke();
+
+          c.fillStyle = '#64748b';
+          c.font = '700 18px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+          c.fillText(k.lbl, kx + 16, kpiY + 30);
+
+          c.fillStyle = k.col;
+          c.font = '900 26px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+          c.fillText(clipText(k.val, kpiW - 28), kx + 16, kpiY + 66);
+        });
+
+        let curY = kpiY + kpiH + 10;
+        shownEntries.forEach((e, idx) => {
+          const it = e.item;
+          const m = computeInboundItemMetrics(it);
+          roundRect(PAD, curY, CARD_W, rowH, 14);
+          c.fillStyle = '#ffffff';
+          c.fill();
+          c.strokeStyle = m.isIssue ? '#fca5a5' : '#cbd5e1';
+          c.lineWidth = 2;
+          c.stroke();
+
+          roundRect(PAD, curY, 10, rowH, 4);
+          c.fillStyle = m.isIssue ? '#dc2626' : '#0284c7';
+          c.fill();
+
+          const slipTag = (ctx.isDateMerged && ctx.sessions.length > 1 && e.slipLabel) ? `[${e.slipLabel}] ` : '';
+          c.fillStyle = '#0f172a';
+          c.font = '900 23px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+          const titleTxt = `${idx + 1}. ${slipTag}[${it.skuId}] ${it.skuName || ''}`;
+          c.fillText(clipText(titleTxt, CARD_W - 270), PAD + 24, curY + 34);
+
+          const badgeTxt = m.manualIssues.length > 0 ? m.manualIssues.join('·') : m.judge;
+          c.font = '800 18px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+          const bw = Math.min(230, Math.max(108, c.measureText(badgeTxt).width + 26));
+          roundRect(PAD + CARD_W - bw - 14, curY + 11, bw, 32, 9);
+          c.fillStyle = m.isIssue ? '#fee2e2' : '#dcfce7';
+          c.fill();
+          c.fillStyle = m.isIssue ? '#b91c1c' : '#15803d';
+          c.fillText(clipText(badgeTxt, bw - 18), PAD + CARD_W - bw - 2, curY + 33);
+
+          const diffStr = (m.asnQty > 0 && m.diffQty !== 0)
+            ? ` | ${m.diffQty > 0 ? '과입고 +' : '부족 -'}${Math.abs(m.diffQty).toLocaleString()}EA(${fmtBoxRem(m.diffQty, m.pack)})`
+            : '';
+          const dmgStr = m.dmgEa > 0 ? ` | 파손 ${m.dmgEa.toLocaleString()}EA(${fmtBoxRem(m.dmgEa, m.pack)})` : '';
+          const qtyStr = `ASN ${m.asnQty.toLocaleString()}EA → 실입고 ${m.effectiveEa.toLocaleString()}EA (${fmtBoxRem(m.effectiveEa, m.pack)}, 입수 ${m.pack})${diffStr}${dmgStr}`;
+          c.fillStyle = '#1e293b';
+          c.font = '700 19px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+          c.fillText(clipText(qtyStr, CARD_W - 40), PAD + 24, curY + 67);
+
+          const lotStr = m.lots.length > 0 ? m.lots.join(',') : '-';
+          const expStr = m.minExp || '-';
+          const stStr = it.procStatus || '검수완료';
+          const memoStr = it.memo ? ` | 비고: ${it.memo}` : '';
+          c.fillStyle = '#475569';
+          c.font = '600 17.5px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+          c.fillText(clipText(`유형: ${it.inType || e.sess.inType || '일반입고'} | LOT: ${lotStr} | EXP: ${expStr} | 상태: ${stStr}${memoStr}`, CARD_W - 40), PAD + 24, curY + 96);
+
+          curY += rowH + 12;
+        });
+
+        if (hiddenCnt > 0) {
+          c.fillStyle = '#64748b';
+          c.font = '700 19px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+          c.fillText(`※ 외 ${hiddenCnt}건은 엑셀(.xlsx) 또는 카톡 문구 복사로 전체 확인 가능합니다.`, PAD + 8, curY + 22);
+          curY += 34;
+        }
+
+        c.fillStyle = '#64748b';
+        c.font = '700 18px -apple-system, BlinkMacSystemFont, "Malgun Gothic", sans-serif';
+        c.fillText('KCTC 3F WMS 재고스캐너 · 자동 생성 보고서', PAD, H - 28);
+
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/png'));
+        if (!blob) throw new Error('이미지 생성 실패');
+        const fname = `${issuesOnly ? '입고오류보고' : '입고검수보고'}_${ctx.date}.png`;
+        const fileObj = new File([blob], fname, { type: 'image/png' });
+
+        if (navigator.canShare && navigator.canShare({ files: [fileObj] })) {
+          try {
+            await navigator.share({
+              files: [fileObj],
+              title: `${issuesOnly ? '[입고오류 보고]' : '[입고검수 보고]'} ${ctx.date}`,
+              text: `${ctx.date} ${issuesOnly ? '입고오류' : '입고검수'} 요약 카드 (${targetEntries.length}건)`
+            });
+            showToast('🖼️ 요약 카드 이미지를 공유했습니다!');
+            return;
+          } catch (shErr) {
+            if (shErr && shErr.name === 'AbortError') return;
+          }
+        }
+        const dlUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = dlUrl;
+        a.download = fname;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(dlUrl), 3000);
+        showToast(`🖼️ ${fname} 저장 완료! 카카오톡에서 바로 첨부하세요.`);
+      } catch (err) {
+        showToast('카드 이미지 생성 오류: ' + (err.message || err));
+      }
     }
 
     // --- 마감 보고 2: 엑셀 (.xlsx) 일일통합 / 전표별 4시트 자동 생성 ---
@@ -19965,10 +20430,10 @@ function onFallbackScanSuccess(decodedText) {
       if (bodyEl) bodyEl.scrollTop = 0;
     };
 
-    // ================= v40.4 Dual-Target One-Click GitHub Deploy (WEB PWA + Private PC Script) =================
+    // ================= v40.5 Triple-Target One-Click GitHub Deploy (WEB PWA + Private PC + GAS clasp) =================
     const GH_DEPLOY_CFG_KEY = 'wms_gh_deploy_cfg_v1';
     const GH_PC_DEPLOY_CFG_KEY = 'wms_gh_pc_deploy_cfg_v1';
-    let ghDeployTarget = 'WEB'; // 'WEB' | 'PC'
+    let ghDeployTarget = 'WEB'; // 'WEB' | 'PC' | 'GAS'
     let ghStagedFiles = [];
     let ghIsDeploying = false;
     let ghPostDeployTimer = null;
@@ -19997,7 +20462,7 @@ function onFallbackScanSuccess(decodedText) {
 
     function loadGhDeployConfig(targetOverride) {
       const tgt = targetOverride || ghDeployTarget;
-      if (tgt === 'PC') {
+      if (tgt === 'PC' || tgt === 'GAS') {
         let cfg = { repo: '', branch: 'main', basePath: '', token: '', reuseWebToken: true };
         try {
           const raw = localStorage.getItem(GH_PC_DEPLOY_CFG_KEY);
@@ -20032,18 +20497,18 @@ function onFallbackScanSuccess(decodedText) {
       const repoEl = document.getElementById('ghCfgRepo');
       if (repoEl && repoEl.value !== repo) repoEl.value = repo;
 
-      if (ghDeployTarget === 'PC') {
+      if (ghDeployTarget === 'PC' || ghDeployTarget === 'GAS') {
         const reuseChk = document.getElementById('chkGhReuseWebToken');
         const reuseWebToken = !!(reuseChk && reuseChk.checked);
         const prev = loadGhDeployConfig('PC');
         const pcCfg = {
-          repo, branch, basePath,
+          repo, branch, basePath: (ghDeployTarget === 'PC' ? basePath : (prev.basePath || '')),
           token: reuseWebToken ? (prev.token || '') : token,
           reuseWebToken
         };
         try { localStorage.setItem(GH_PC_DEPLOY_CFG_KEY, JSON.stringify(pcCfg)); } catch (e) {}
         syncGhDeployBadges();
-        return loadGhDeployConfig('PC');
+        return loadGhDeployConfig(ghDeployTarget);
       }
 
       const cfg = { repo, branch, basePath, token };
@@ -20059,13 +20524,17 @@ function onFallbackScanSuccess(decodedText) {
     }
 
     function setGhDeployTarget(target) {
-      ghDeployTarget = (target === 'PC') ? 'PC' : 'WEB';
+      ghDeployTarget = (target === 'PC' || target === 'GAS') ? target : 'WEB';
       document.querySelectorAll('#ghTargetTabs .gh-target-tab').forEach(b => {
         b.classList.toggle('active', b.dataset.ght === ghDeployTarget);
       });
 
       const isPc = (ghDeployTarget === 'PC');
+      const isGas = (ghDeployTarget === 'GAS');
+      const isPrivateTarget = (isPc || isGas);
+
       const secBanner = document.getElementById('ghPcSecurityBanner');
+      const gasBanner = document.getElementById('ghGasSecurityBanner');
       const reuseWrap = document.getElementById('ghReuseWebTokWrap');
       const tokWrap = document.getElementById('ghTokenInputWrap');
       const titleTxt = document.getElementById('ghCfgTitleTxt');
@@ -20076,12 +20545,29 @@ function onFallbackScanSuccess(decodedText) {
       const fInp = document.getElementById('ghDeployFileInput');
 
       if (secBanner) secBanner.style.display = isPc ? 'block' : 'none';
-      if (reuseWrap) reuseWrap.style.display = isPc ? 'flex' : 'none';
-      if (titleTxt) titleTxt.textContent = isPc ? '1. 회사 PC 비공개(Private) 저장소 설정' : '1. GitHub 웹 앱 저장소 설정 (이 기기에만 저장)';
-      if (repoLbl) repoLbl.textContent = isPc ? '비공개 저장소 (예: zeanus/wms-pc-sync)' : '저장소 (아이디/저장소명)';
-      if (fTitle) fTitle.textContent = isPc ? '2. 회사 PC용 2_sheet.ps1 (또는 PC ZIP) 선택' : '2. 배포 파일 선택 (ZIP 1개 또는 HTML·JS 직접 선택)';
-      if (dMain) dMain.textContent = isPc ? '🖥️ 2_sheet_v2.xx.ps1 또는 PC 배포 ZIP 고르기' : '📦 배포할 ZIP / HTML / JS 파일 고르기';
-      if (dSub) dSub.textContent = isPc ? 'ZIP · .ps1 · .txt(안드로이드 자동변환) 모두 선택 가능 → 2_sheet.ps1 자동인식' : 'ZIP · HTML · JS · .txt(안드로이드 자동변환) 모두 자동인식 · 이름정리';
+      if (gasBanner) gasBanner.style.display = isGas ? 'block' : 'none';
+      if (reuseWrap) reuseWrap.style.display = isPrivateTarget ? 'flex' : 'none';
+      if (titleTxt) {
+        titleTxt.textContent = isGas
+          ? '1. 서버(GAS) 비공개 저장소 설정 (PC와 동일 저장소)'
+          : (isPc ? '1. 회사 PC 비공개(Private) 저장소 설정' : '1. GitHub 웹 앱 저장소 설정 (이 기기에만 저장)');
+      }
+      if (repoLbl) repoLbl.textContent = isPrivateTarget ? '비공개 저장소 (예: zeanus/wms-pc-sync)' : '저장소 (아이디/저장소명)';
+      if (fTitle) {
+        fTitle.textContent = isGas
+          ? '2. Code.gs · 입고검수.gs · appsscript.json (또는 ZIP) 선택'
+          : (isPc ? '2. 회사 PC용 2_sheet.ps1 (또는 PC ZIP) 선택' : '2. 배포 파일 선택 (ZIP 1개 또는 HTML·JS 직접 선택)');
+      }
+      if (dMain) {
+        dMain.textContent = isGas
+          ? '☁️ Code.gs / 입고검수.js / GAS 배포 ZIP 고르기'
+          : (isPc ? '🖥️ 2_sheet_v2.xx.ps1 또는 PC 배포 ZIP 고르기' : '📦 배포할 ZIP / HTML / JS 파일 고르기');
+      }
+      if (dSub) {
+        dSub.textContent = isGas
+          ? 'gas/Code.js 자동경로 정리 · .txt 자동변환 인식 → GitHub Actions clasp 자동배포'
+          : (isPc ? 'ZIP · .ps1 · .txt(안드로이드 자동변환) 모두 선택 가능 → 2_sheet.ps1 자동인식' : 'ZIP · HTML · JS · .txt(안드로이드 자동변환) 모두 자동인식 · 이름정리');
+      }
       if (fInp) {
         fInp.removeAttribute('accept');
         fInp.value = '';
@@ -20093,12 +20579,12 @@ function onFallbackScanSuccess(decodedText) {
       const pEl = document.getElementById('ghCfgBasePath');
       const tEl = document.getElementById('ghCfgToken');
       const rChk = document.getElementById('chkGhReuseWebToken');
-      if (rEl) { rEl.value = cfg.repo; rEl.placeholder = isPc ? '예: zeanus/wms-pc-sync' : '예: zeanus/loc-scanner'; }
+      if (rEl) { rEl.value = cfg.repo; rEl.placeholder = isPrivateTarget ? '예: zeanus/wms-pc-sync' : '예: zeanus/loc-scanner'; }
       if (bEl) bEl.value = cfg.branch;
-      if (pEl) pEl.value = cfg.basePath;
-      if (tEl) { tEl.value = isPc ? (cfg.token || '') : cfg.token; tEl.type = 'password'; }
-      if (isPc && rChk) rChk.checked = !!cfg.reuseWebToken;
-      if (tokWrap) tokWrap.style.display = (isPc && cfg.reuseWebToken) ? 'none' : 'block';
+      if (pEl) pEl.value = isGas ? '' : cfg.basePath;
+      if (tEl) { tEl.value = isPrivateTarget ? (cfg.token || '') : cfg.token; tEl.type = 'password'; }
+      if (isPrivateTarget && rChk) rChk.checked = !!cfg.reuseWebToken;
+      if (tokWrap) tokWrap.style.display = (isPrivateTarget && cfg.reuseWebToken) ? 'none' : 'block';
 
       const eye = document.getElementById('btnGhTokenEye');
       if (eye) eye.textContent = '보기';
@@ -20125,17 +20611,22 @@ function onFallbackScanSuccess(decodedText) {
       const btn = document.getElementById('btnGhDeployRun');
       const selCnt = ghStagedFiles.filter(f => f.checked).length;
       const isPc = (ghDeployTarget === 'PC');
+      const isGas = (ghDeployTarget === 'GAS');
       if (btn && !ghIsDeploying) {
         btn.disabled = !(ready && selCnt > 0);
-        btn.style.background = isPc ? '#059669' : '#0284c7';
+        btn.style.background = isGas ? '#7c3aed' : (isPc ? '#059669' : '#0284c7');
         if (selCnt > 0) {
-          btn.textContent = isPc
-            ? `🖥️ Private 저장소에 2_sheet.ps1 커밋 (PC 자동갱신)`
-            : `🚀 선택 ${selCnt}개 파일 GitHub에 바로 커밋·배포`;
+          btn.textContent = isGas
+            ? `☁️ gas/ 커밋 → Apps Script 자동 배포 (${selCnt}건)`
+            : (isPc
+              ? '🖥️ Private 저장소에 2_sheet.ps1 커밋 (PC 자동갱신)'
+              : `🚀 선택 ${selCnt}개 파일 GitHub에 바로 커밋·배포`);
         } else {
-          btn.textContent = isPc
-            ? '🖥️ 배포할 2_sheet.ps1 파일을 먼저 선택하세요'
-            : '🚀 배포할 ZIP·HTML 파일을 먼저 선택하세요';
+          btn.textContent = isGas
+            ? '☁️ 배포할 Code.gs / ZIP 파일을 먼저 선택하세요'
+            : (isPc
+              ? '🖥️ 배포할 2_sheet.ps1 파일을 먼저 선택하세요'
+              : '🚀 배포할 ZIP·HTML 파일을 먼저 선택하세요');
         }
       }
     }
@@ -20163,7 +20654,7 @@ function onFallbackScanSuccess(decodedText) {
       if (!confirm('이 기기에 저장된 GitHub 토큰을 삭제할까요?')) return;
       const inp = document.getElementById('ghCfgToken');
       if (inp) inp.value = '';
-      if (ghDeployTarget === 'PC') {
+      if (ghDeployTarget === 'PC' || ghDeployTarget === 'GAS') {
         const chk = document.getElementById('chkGhReuseWebToken');
         if (chk) chk.checked = false;
         const wrap = document.getElementById('ghTokenInputWrap');
@@ -20175,7 +20666,7 @@ function onFallbackScanSuccess(decodedText) {
 
     function openGhDeployModal(initialTarget) {
       isModalOpen = true;
-      setGhDeployTarget(initialTarget === 'PC' ? 'PC' : 'WEB');
+      setGhDeployTarget((initialTarget === 'PC' || initialTarget === 'GAS') ? initialTarget : 'WEB');
       const m = document.getElementById('ghDeployModal');
       if (m) m.classList.add('open');
       const sb = document.getElementById('ghDeployScrollBody');
@@ -20290,8 +20781,7 @@ function onFallbackScanSuccess(decodedText) {
 
     function normalizeDirectUploadName(fname, bytes) {
       const rawBase = String(fname || '').split(/[\\/]/).pop();
-      // Strip Android auto-appended .txt suffix (e.g. 2_sheet_v2.18.ps1.txt -> 2_sheet_v2.18.ps1)
-      const base = rawBase.replace(/(\.(?:ps1|html?|js|json|zip))\.txt$/i, '$1');
+      const base = rawBase.replace(/(\.(?:ps1|html?|js|gs|json|zip|ya?ml))\.txt$/i, '$1');
       const headTxt = bytes ? new TextDecoder('utf-8').decode(bytes.subarray(0, Math.min(bytes.length, 16000))) : '';
 
       if (ghDeployTarget === 'PC') {
@@ -20301,10 +20791,21 @@ function onFallbackScanSuccess(decodedText) {
         }
         return base;
       }
+      if (ghDeployTarget === 'GAS') {
+        if (/^appsscript\.json$/i.test(base)) return 'gas/appsscript.json';
+        if (/^code.*\.(?:gs|js|txt)$/i.test(base)) return 'gas/Code.js';
+        if (/입고검수.*\.(?:gs|js|txt)$/i.test(base)) return 'gas/입고검수.js';
+        if (/\.(?:gs|js)$/i.test(base)) return 'gas/' + base.replace(/\.gs$/i, '.js');
+        if (/\.txt$/i.test(base)) {
+          if (headTxt.includes('function doGet') && headTxt.includes('function doPost')) return 'gas/Code.js';
+          if (headTxt.includes('handleInboundGet_') || headTxt.includes('handleInboundPost_')) return 'gas/입고검수.js';
+          if (headTxt.includes('"timeZone"') && headTxt.includes('"webapp"')) return 'gas/appsscript.json';
+        }
+        return 'gas/' + base;
+      }
       if (/^index.*\.html?$/i.test(base)) return 'index.html';
       if (/^sw.*\.js$/i.test(base)) return 'sw.js';
       if (/^manifest.*\.json$/i.test(base)) return 'manifest.json';
-      // Content-based fallback when Android renames downloaded file to *.txt
       if (/\.txt$/i.test(base)) {
         if (/^\s*<!DOCTYPE\s+html/i.test(headTxt) || headTxt.includes('GAS_API_URL')) return 'index.html';
         if (headTxt.includes('SW_VERSION') && headTxt.includes('self.addEventListener')) return 'sw.js';
@@ -20321,6 +20822,16 @@ function onFallbackScanSuccess(decodedText) {
             const txt = dec.decode(e.bytes.subarray(0, 2500));
             const m = txt.match(/\$ScriptVersion\s*=\s*"([^"]+)"/) || txt.match(/2_sheet\.ps1\s+(v[\d.]+)/i);
             if (m) return m[1];
+          }
+        }
+        return '';
+      }
+      if (ghDeployTarget === 'GAS') {
+        for (const e of entries) {
+          if (/Code\.js$/i.test(e.path)) {
+            const txt = dec.decode(e.bytes.subarray(0, 2000));
+            const m = txt.match(/v\d+(?:\.\d+)?/i);
+            if (m) return m[0];
           }
         }
         return '';
@@ -20344,26 +20855,29 @@ function onFallbackScanSuccess(decodedText) {
 
     function isForbiddenSensitiveFile(path, bytes) {
       const isPc = (ghDeployTarget === 'PC');
-      if (/\.(env|pem|key)$/i.test(path) || /wms_secrets\.json$/i.test(path) || /pc_updater_config\.json$/i.test(path)) {
-        return '보안상 비밀키/설정 파일은 GitHub에 업로드할 수 없습니다.';
+      const isGas = (ghDeployTarget === 'GAS');
+      if (/\.(env|pem|key)$/i.test(path) || /wms_secrets\.json$/i.test(path) || /pc_updater_config\.json$/i.test(path) || /\.clasprc\.json$/i.test(path) || /\.clasp\.json$/i.test(path)) {
+        return '보안상 비밀키/인증 파일(.clasprc.json 등)은 저장소에 업로드할 수 없습니다.';
       }
       if (!isPc && /\.ps1$/i.test(path)) {
-        return 'PowerShell(.ps1) 파일은 [🖥️ 회사 PC] 비공개 저장소 탭에서만 올릴 수 있습니다.';
+        return 'PowerShell(.ps1) 파일은 [🖥️ PC (2_sheet)] 탭에서만 올릴 수 있습니다.';
       }
       if (isPc && !/\.ps1$/i.test(path)) {
         return '회사 PC 탭에서는 .ps1 스크립트 파일만 업로드할 수 있습니다.';
       }
-      if (/\.(html?|js|json|txt|ps1)$/i.test(path)) {
+      if (isGas && !/^gas\/.+\.(?:js|gs|json|html)$/i.test(path)) {
+        return '서버(GAS) 탭에서는 Code.js / 입고검수.js / appsscript.json 파일만 올릴 수 있습니다.';
+      }
+      if (/\.(html?|js|gs|json|txt|ps1)$/i.test(path)) {
         const sample = new TextDecoder('utf-8').decode(bytes.subarray(0, Math.min(bytes.length, 300000)));
         if (/\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/.test(sample)) {
           return '파일 내부에 GitHub 토큰 패턴이 감지되어 업로드를 차단했습니다.';
         }
-        // Block hardcoded WMS password (v2.17+ loads from local wms_secrets.json via $WmsPwCrypto)
         if (/<Col id="USER_PW_CRYPTO">(?!\$\(Escape-Xml \$WmsPwCrypto\))[^<$]{6,}/i.test(sample)) {
           return '하드코딩된 WMS 비밀번호가 감지되었습니다. 암호가 분리된 v2.17 이상 스크립트만 업로드할 수 있습니다.';
         }
         if (!isPc && sample.includes('USER_PW_CRYPTO')) {
-          return '공개 웹 저장소에는 WMS 로그인 코드가 포함된 파일을 올릴 수 없습니다.';
+          return '웹/서버 탭에는 WMS 로그인 코드가 포함된 파일을 올릴 수 없습니다.';
         }
       }
       return '';
@@ -20384,10 +20898,14 @@ function onFallbackScanSuccess(decodedText) {
             const entries = await extractZipEntriesBrowser(ab);
             entries.forEach(en => {
               let norm = en.path.replace(/^\/+/, '');
+              const base = norm.split('/').pop();
               if (ghDeployTarget === 'PC') {
-                const base = norm.split('/').pop();
                 if (/^2_sheet.*\.ps1$/i.test(base)) {
                   collected.set('2_sheet.ps1', en.bytes);
+                }
+              } else if (ghDeployTarget === 'GAS') {
+                if (/\.(?:gs|js|json|html)$/i.test(base) && !/^\.clasp/i.test(base)) {
+                  collected.set(normalizeDirectUploadName(base, en.bytes), en.bytes);
                 }
               } else if (norm) {
                 collected.set(norm, en.bytes);
@@ -20406,7 +20924,7 @@ function onFallbackScanSuccess(decodedText) {
           else ghStagedFiles.push({ path: p, bytes, checked: true });
         });
 
-        const prio = { 'index.html': 1, 'sw.js': 2, 'manifest.json': 3, '2_sheet.ps1': 1 };
+        const prio = { 'index.html': 1, 'sw.js': 2, 'manifest.json': 3, '2_sheet.ps1': 1, 'gas/Code.js': 1, 'gas/입고검수.js': 2, 'gas/appsscript.json': 3 };
         ghStagedFiles.sort((a, b) => (prio[a.path] || 99) - (prio[b.path] || 99) || a.path.localeCompare(b.path));
 
         if (blocked.length > 0) {
@@ -20416,11 +20934,16 @@ function onFallbackScanSuccess(decodedText) {
         if (ghDeployTarget === 'PC' && ghStagedFiles.length === 0 && blocked.length === 0) {
           appendGhLog('ℹ️ 선택한 파일에서 2_sheet*.ps1을 찾지 못했습니다.', 'gh-log-err');
         }
+        if (ghDeployTarget === 'GAS' && ghStagedFiles.length === 0 && blocked.length === 0) {
+          appendGhLog('ℹ️ 선택한 파일에서 Code.gs / .js / appsscript.json을 찾지 못했습니다.', 'gh-log-err');
+        }
 
         const ver = detectVersionFromStaged(ghStagedFiles);
         const msgEl = document.getElementById('ghCommitMsgInput');
         if (msgEl) {
-          if (ghDeployTarget === 'PC') {
+          if (ghDeployTarget === 'GAS') {
+            msgEl.value = ver ? `Deploy GAS ${ver} (clasp Auto-Deploy)` : `Update GAS (${new Date().toISOString().slice(0, 10)})`;
+          } else if (ghDeployTarget === 'PC') {
             msgEl.value = ver ? `Update 2_sheet.ps1 ${ver} (PC Auto-Update)` : `Update 2_sheet.ps1 (${new Date().toISOString().slice(0, 10)})`;
           } else {
             msgEl.value = ver ? `Deploy ${ver} (One-Click PWA)` : `Update PWA (${new Date().toISOString().slice(0, 10)})`;
@@ -20477,6 +21000,13 @@ function onFallbackScanSuccess(decodedText) {
       return btoa(binary);
     }
 
+    function base64ToUtf8String(b64) {
+      const bin = atob(String(b64 || '').replace(/\s+/g, ''));
+      const bytes = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+      return new TextDecoder('utf-8').decode(bytes);
+    }
+
     async function computeGitBlobSha1(bytes) {
       const header = new TextEncoder().encode(`blob ${bytes.length}\0`);
       const combined = new Uint8Array(header.length + bytes.length);
@@ -20521,6 +21051,7 @@ function onFallbackScanSuccess(decodedText) {
     async function testGhDeployConnection() {
       const cfg = saveGhDeployConfig();
       const tok = cfg.effectiveToken;
+      const isPrivateTarget = (ghDeployTarget === 'PC' || ghDeployTarget === 'GAS');
       if (!cfg.repo || !cfg.repo.includes('/')) { showToast('저장소를 아이디/저장소명 형식으로 입력하세요.'); return; }
       if (!tok) { showToast('GitHub 개인 토큰(PAT)을 먼저 입력하세요.'); return; }
       clearGhLog();
@@ -20530,9 +21061,9 @@ function onFallbackScanSuccess(decodedText) {
         const isPrivate = !!(info && info.private === true);
         const canPush = !!(info && info.permissions && info.permissions.push);
 
-        if (ghDeployTarget === 'PC' && !isPrivate) {
-          appendGhLog(`🛡️ [보안 차단] ${info.full_name}은 공개(Public) 저장소입니다! 회사 PC 스크립트는 반드시 Private 저장소로 설정하세요.`, 'gh-log-err');
-          showToast('공개 저장소에는 PC 스크립트를 올릴 수 없습니다.');
+        if (isPrivateTarget && !isPrivate) {
+          appendGhLog(`🛡️ [보안 차단] ${info.full_name}은 공개(Public) 저장소입니다! 회사 PC·서버 스크립트는 반드시 Private 저장소로 설정하세요.`, 'gh-log-err');
+          showToast('공개 저장소에는 PC·서버 스크립트를 올릴 수 없습니다.');
           return;
         }
 
@@ -20554,6 +21085,8 @@ function onFallbackScanSuccess(decodedText) {
       const cfg = saveGhDeployConfig();
       const tok = cfg.effectiveToken;
       const isPc = (ghDeployTarget === 'PC');
+      const isGas = (ghDeployTarget === 'GAS');
+      const isPrivateTarget = (isPc || isGas);
       if (!cfg.repo || !cfg.repo.includes('/')) { showToast('저장소(아이디/저장소명)를 입력하세요.'); return; }
       if (!tok) { showToast('GitHub 토큰을 입력하세요.'); return; }
       const targets = ghStagedFiles.filter(f => f.checked);
@@ -20565,16 +21098,15 @@ function onFallbackScanSuccess(decodedText) {
       clearGhLog();
 
       try {
-        // Hard-enforce Private repo check on every PC script deploy
-        if (isPc) {
+        if (isPrivateTarget) {
           appendGhLog(`0/5 비공개(Private) 저장소 보안 검증 중 (${cfg.repo})...`, 'gh-log-info');
           const repoInfo = await ghApiRequest(`/repos/${cfg.repo}`, tok, 'GET');
           if (!repoInfo || repoInfo.private !== true) {
-            throw new Error(`보안 차단: ${cfg.repo}은 Public 저장소입니다. 회사 PC 스크립트는 Private 저장소에만 올릴 수 있습니다.`);
+            throw new Error(`보안 차단: ${cfg.repo}은 Public 저장소입니다. 회사 PC·서버 코드는 Private 저장소에만 올릴 수 있습니다.`);
           }
         }
 
-        const basePrefix = cfg.basePath ? (cfg.basePath + '/') : '';
+        const basePrefix = (!isGas && cfg.basePath) ? (cfg.basePath + '/') : '';
         const commitMsg = String((document.getElementById('ghCommitMsgInput') || {}).value || '').trim() || 'Deploy update';
 
         appendGhLog(`1/5 브랜치(${cfg.branch}) 최신 커밋 조회 중...`, 'gh-log-info');
@@ -20582,7 +21114,6 @@ function onFallbackScanSuccess(decodedText) {
         try {
           refData = await ghApiRequest(`/repos/${cfg.repo}/git/ref/heads/${encodeURIComponent(cfg.branch)}`, tok, 'GET');
         } catch (refErr) {
-          // Brand-new empty Private repo (no commits yet): use Contents API PUT for first file!
           if (isPc && targets.length === 1 && /404|409|empty/i.test(String(refErr.message || ''))) {
             const firstPath = basePrefix + targets[0].path.replace(/^\/+/, '');
             appendGhLog(`   빈 저장소 감지 → 최초 파일(${firstPath}) 초기화 커밋 중...`, 'gh-log-info');
@@ -20611,6 +21142,14 @@ function onFallbackScanSuccess(decodedText) {
         (existingTree.tree || []).forEach(node => {
           if (node.type === 'blob') existingShaMap.set(node.path, node.sha);
         });
+
+        if (isGas) {
+          const hasManifestInRepo = existingShaMap.has('gas/appsscript.json');
+          const hasManifestStaged = targets.some(t => t.path === 'gas/appsscript.json');
+          if (!hasManifestInRepo && !hasManifestStaged) {
+            appendGhLog('⚠️ 안내: 저장소에 gas/appsscript.json이 아직 없습니다. 최초 1회 clasp clone으로 받은 gas 폴더 전체(appsscript.json, 입고검수.js 포함)를 먼저 올려야 Actions가 정상 배포됩니다.', 'gh-log-err');
+          }
+        }
 
         const treeItems = [];
         let skippedCnt = 0;
@@ -20675,12 +21214,15 @@ function onFallbackScanSuccess(decodedText) {
         const actLink = document.getElementById('ghActionsLink');
         if (actLink) {
           actLink.href = isPc ? `https://github.com/${cfg.repo}` : `https://github.com/${cfg.repo}/actions`;
-          actLink.textContent = isPc ? '비공개 저장소 보기 ↗' : 'GitHub Actions 보기 ↗';
+          actLink.textContent = isGas ? 'GAS 자동배포 로그 보기 ↗' : (isPc ? '비공개 저장소 보기 ↗' : 'GitHub Actions 보기 ↗');
           actLink.style.display = 'inline';
         }
 
         playBeep(1560, 0.08);
-        if (isPc) {
+        if (isGas) {
+          appendGhLog('☁️ 완료! GitHub Actions(clasp)가 약 20~35초 내에 기존 GAS 웹 앱 주소 그대로 서버 코드를 교체합니다.', 'gh-log-info');
+          showToast('☁️ 서버(GAS) 커밋 완료! 약 30초 뒤 자동 반영됩니다.');
+        } else if (isPc) {
           appendGhLog('🖥️ 완료! 회사 PC의 run_2_sheet.ps1이 최대 5분 이내에 자동으로 내려받아 문법 검사·백업 후 즉시 적용합니다.', 'gh-log-info');
           showToast('🖥️ 회사 PC 스크립트 커밋 완료! 5분 내 자동 반영됩니다.');
         } else {
@@ -20721,6 +21263,244 @@ function onFallbackScanSuccess(decodedText) {
           showToast('아직 GitHub Pages 빌드 중입니다. 20초 뒤 다시 눌러주세요.');
         }
       }, 900);
+    }
+
+    // ================= v40.5 Company PC Live Telemetry & Remote Command Queue =================
+    let pcTelemetryCache = null;
+    let pcLogActiveTab = 'CMD';
+    let pcActiveWaitingCmdId = '';
+    let pcPollTimer = null;
+
+    function openPcRemoteModal() {
+      isModalOpen = true;
+      const m = document.getElementById('pcRemoteModal');
+      if (m) m.classList.add('open');
+      const sb = document.getElementById('pcRemoteScrollBody');
+      if (sb) sb.scrollTop = 0;
+      loadPcTelemetryFromGitHub(false);
+    }
+
+    function closePcRemoteModal() {
+      stopPcCommandPolling();
+      const m = document.getElementById('pcRemoteModal');
+      if (m) m.classList.remove('open');
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => { if (!hasAnyOpenModal()) isModalOpen = false; }, 200);
+      }
+    }
+
+    function stopPcCommandPolling() {
+      if (pcPollTimer) {
+        clearInterval(pcPollTimer);
+        pcPollTimer = null;
+      }
+      const pb = document.getElementById('pcCmdPollBadge');
+      if (pb) pb.textContent = '';
+    }
+
+    function setPcLogTab(tab) {
+      pcLogActiveTab = tab || 'CMD';
+      document.querySelectorAll('#pcLogTabs .pc-log-tab').forEach(b => {
+        b.classList.toggle('active', b.dataset.plt === pcLogActiveTab);
+      });
+      renderPcTelemetryView();
+    }
+
+    function fmtRelMinutes(epochMs) {
+      if (!epochMs) return '';
+      const diffMin = Math.max(0, Math.floor((Date.now() - Number(epochMs)) / 60000));
+      if (diffMin < 1) return '방금 전';
+      if (diffMin < 60) return `${diffMin}분 전`;
+      const h = Math.floor(diffMin / 60);
+      const m = diffMin % 60;
+      return `${h}시간 ${m}분 전`;
+    }
+
+    function renderPcTelemetryView() {
+      const t = pcTelemetryCache;
+      const verBadge = document.getElementById('pcRemoteVerBadge');
+      const verHostEl = document.getElementById('pcStatVerHost');
+      const updEl = document.getElementById('pcStatUpdated');
+      const asnEl = document.getElementById('pcStatAsnCfg');
+      const modeEl = document.getElementById('pcStatMode');
+      const sumEl = document.getElementById('pcStatSummaryBar');
+      const metaEl = document.getElementById('pcCmdMetaLine');
+      const boxEl = document.getElementById('pcLogViewerBox');
+      const moreHint = document.getElementById('morePcVerHint');
+
+      if (!t) {
+        if (verBadge) { verBadge.textContent = '대기중'; verBadge.className = 'badge badge-res'; }
+        if (verHostEl) verHostEl.textContent = '-';
+        if (updEl) updEl.textContent = '-';
+        if (asnEl) asnEl.textContent = '-';
+        if (modeEl) modeEl.textContent = '-';
+        if (metaEl) metaEl.innerHTML = '';
+        return;
+      }
+
+      const verStr = t.scriptVersion || '?';
+      const relStr = fmtRelMinutes(t.updatedEpochMs);
+      if (verBadge) {
+        verBadge.textContent = `${verStr}${relStr ? ' · ' + relStr : ''}`;
+        verBadge.className = 'badge badge-ok';
+      }
+      if (moreHint) moreHint.textContent = `${verStr} →`;
+      if (verHostEl) verHostEl.textContent = `${verStr} (${t.pcHost || 'WMS-PC'})`;
+      if (updEl) updEl.textContent = `${String(t.updatedAt || '-').slice(5)}${relStr ? ' (' + relStr + ')' : ''}`;
+      if (asnEl) asnEl.textContent = `빠름 ${t.asnDaysBack ?? '-'}일 / 전체 ${t.asnDaysBackFull ?? '-'}일 · 화주 ${t.allocSellerId || '전체'}`;
+      if (modeEl) modeEl.textContent = `${t.lastMode || '-'} (${t.lastElapsedSec ?? '-'}초)`;
+      if (sumEl) sumEl.textContent = t.lastSummary || '-';
+
+      if (!boxEl) return;
+      if (pcLogActiveTab === 'SYNC') {
+        const arr = Array.isArray(t.syncLogTail) ? t.syncLogTail : [];
+        if (metaEl) metaEl.innerHTML = `<span>최근 <b>${arr.length}줄</b> (sync_log.txt)</span><span>${escapeHtml(t.updatedAt || '')}</span>`;
+        boxEl.textContent = arr.length > 0 ? arr.join('\n') : 'sync_log.txt 기록이 아직 없습니다.';
+        boxEl.scrollTop = boxEl.scrollHeight;
+      } else if (pcLogActiveTab === 'ASN') {
+        const arr = Array.isArray(t.asnDebugSlips) ? t.asnDebugSlips : [];
+        if (metaEl) metaEl.innerHTML = `<span>최근 <b>${arr.length}줄</b> (asn_debug_sample.txt)</span><span>${escapeHtml(t.updatedAt || '')}</span>`;
+        boxEl.textContent = arr.length > 0 ? arr.join('\n') : 'ASN 전표 디버그 기록이 아직 없습니다.';
+        boxEl.scrollTop = 0;
+      } else {
+        const c = t.lastCmd;
+        if (!c) {
+          if (metaEl) metaEl.innerHTML = '<span>실행된 원격 명령 없음</span>';
+          boxEl.textContent = '위에서 원격 명령 버튼을 누르면 최대 2분 내에 회사 PC가 자동 실행하고 결과를 여기에 표시합니다.';
+        } else {
+          const st = String(c.status || '').toUpperCase();
+          const pillCls = st === 'DONE' ? 'done' : (st === 'RUNNING' ? 'running' : 'error');
+          const pillTxt = st === 'DONE' ? '✅ 완료' : (st === 'RUNNING' ? '⏳ 실행중' : '❌ 오류');
+          if (metaEl) {
+            metaEl.innerHTML = `<span><b>${escapeHtml(c.action || '')}</b> (${c.elapsedSec ?? 0}s) · ${escapeHtml(c.finishedAt || c.startedAt || '')}</span><span class="pc-cmd-status-pill ${pillCls}">${pillTxt}</span>`;
+          }
+          boxEl.textContent = c.output || '(출력 없음)';
+          boxEl.scrollTop = 0;
+        }
+      }
+    }
+
+    async function loadPcTelemetryFromGitHub(silent) {
+      const cfg = loadGhDeployConfig('PC');
+      const repoLbl = document.getElementById('pcRemoteRepoLbl');
+      const boxEl = document.getElementById('pcLogViewerBox');
+      if (repoLbl) repoLbl.textContent = cfg.repo || '미설정';
+
+      if (!cfg.repo || !cfg.repo.includes('/') || !cfg.effectiveToken) {
+        if (boxEl) boxEl.textContent = '먼저 [⚡ 원클릭 GitHub 배포 → 🖥️ PC (2_sheet)] 탭에서 비공개 저장소와 토큰을 연결해 주세요.';
+        return null;
+      }
+
+      try {
+        const meta = await ghApiRequest(`/repos/${cfg.repo}/contents/status/pc_status.json?ref=${encodeURIComponent(cfg.branch)}`, cfg.effectiveToken, 'GET');
+        const jsonTxt = base64ToUtf8String(meta.content);
+        pcTelemetryCache = JSON.parse(jsonTxt);
+        renderPcTelemetryView();
+
+        if (pcActiveWaitingCmdId && pcTelemetryCache && pcTelemetryCache.lastCmd && pcTelemetryCache.lastCmd.id === pcActiveWaitingCmdId) {
+          const st = String(pcTelemetryCache.lastCmd.status || '').toUpperCase();
+          if (st === 'DONE' || st === 'ERROR') {
+            pcActiveWaitingCmdId = '';
+            stopPcCommandPolling();
+            playBeep(st === 'DONE' ? 1560 : 440, 0.08);
+            showToast(st === 'DONE' ? '✅ 회사 PC 원격 명령 완료! 결과를 확인하세요.' : '⚠️ 회사 PC 원격 명령 오류 — 로그를 확인하세요.');
+          } else if (st === 'RUNNING') {
+            const pb = document.getElementById('pcCmdPollBadge');
+            if (pb) pb.textContent = '⏳ PC 실행 중... (15초마다 자동확인)';
+          }
+        } else if (!silent) {
+          showToast(`🖥️ 회사 PC 상태 갱신됨 (${pcTelemetryCache.scriptVersion || ''})`);
+        }
+        return pcTelemetryCache;
+      } catch (err) {
+        const msg = String(err && err.message || err);
+        if (/404|없음/i.test(msg)) {
+          if (boxEl && !pcTelemetryCache) {
+            boxEl.textContent = '아직 회사 PC에서 상태 보고(status/pc_status.json)가 올라오지 않았습니다.\n\n[1] 하단 [🚀 2_sheet.ps1 배포 열기]에서 v2.19 ZIP을 커밋해 주세요.\n[2] 회사 PC가 5분 내에 v2.19로 자동 갱신되면 여기 화면에 버전과 로그가 바로 표시됩니다.';
+          }
+        } else if (!silent) {
+          showToast('PC 상태 조회 오류: ' + msg);
+        }
+        return null;
+      }
+    }
+
+    async function issuePcRemoteCommand(action, paramsObj, labelKo) {
+      const cfg = loadGhDeployConfig('PC');
+      if (!cfg.repo || !cfg.repo.includes('/') || !cfg.effectiveToken) {
+        showToast('먼저 GitHub 비공개 저장소와 토큰을 설정해 주세요.');
+        return;
+      }
+      if (!confirm(`[${labelKo}] 명령을 회사 PC로 전송할까요?\n(최대 2분 내 백그라운드 스케줄러가 자동 실행합니다.)`)) return;
+
+      const btns = document.querySelectorAll('#pcRemoteModal .pc-cmd-btn');
+      btns.forEach(b => b.disabled = true);
+      try {
+        const cmdId = 'cmd_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+        const queuePayload = {
+          id: cmdId,
+          action: action,
+          params: paramsObj || {},
+          issuedAt: new Date().toISOString(),
+          issuedBy: (document.getElementById('workerName') || {}).value || 'phone'
+        };
+
+        let existingSha = '';
+        try {
+          const cur = await ghApiRequest(`/repos/${cfg.repo}/contents/commands/queue.json?ref=${encodeURIComponent(cfg.branch)}`, cfg.effectiveToken, 'GET');
+          if (cur && cur.sha) existingSha = cur.sha;
+        } catch (e) {}
+
+        const contentBytes = new TextEncoder().encode(JSON.stringify(queuePayload, null, 2));
+        const putBody = {
+          message: `RemoteCmd: ${action} (${cmdId})`,
+          content: uint8ToBase64Chunked(contentBytes),
+          branch: cfg.branch
+        };
+        if (existingSha) putBody.sha = existingSha;
+
+        await ghApiRequest(`/repos/${cfg.repo}/contents/commands/queue.json`, cfg.effectiveToken, 'PUT', putBody);
+
+        pcActiveWaitingCmdId = cmdId;
+        setPcLogTab('CMD');
+        const pb = document.getElementById('pcCmdPollBadge');
+        if (pb) pb.textContent = '⏳ PC 대기 중... (15초마다 자동확인)';
+        const metaEl = document.getElementById('pcCmdMetaLine');
+        if (metaEl) {
+          metaEl.innerHTML = `<span><b>${escapeHtml(action)}</b> 전송됨</span><span class="pc-cmd-status-pill running">⏳ 대기중 (최대 2분)</span>`;
+        }
+        const boxEl = document.getElementById('pcLogViewerBox');
+        if (boxEl) {
+          boxEl.textContent = `📡 명령 [${labelKo}]이 비공개 저장소로 전송되었습니다.\n회사 PC의 2분 스케줄러(v2.19)가 수신·실행하면 결과가 자동으로 표시됩니다...`;
+        }
+
+        playBeep(1320, 0.06);
+        showToast(`📡 [${labelKo}] 전송 완료! 최대 2분 내 결과가 표시됩니다.`);
+
+        stopPcCommandPolling();
+        let pollCnt = 0;
+        pcPollTimer = setInterval(() => {
+          pollCnt++;
+          if (pollCnt > 28) {
+            stopPcCommandPolling();
+            return;
+          }
+          loadPcTelemetryFromGitHub(true);
+        }, 15000);
+      } catch (err) {
+        showToast('원격 명령 전송 실패: ' + (err.message || err));
+      } finally {
+        btns.forEach(b => b.disabled = false);
+      }
+    }
+
+    function copyCurrentPcLogView() {
+      const box = document.getElementById('pcLogViewerBox');
+      if (!box || !box.textContent.trim()) {
+        showToast('복사할 로그 내용이 없습니다.');
+        return;
+      }
+      copyToClipboard(box.textContent, '📋 PC 로그/결과가 클립보드에 복사되었습니다!');
     }
   </script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
