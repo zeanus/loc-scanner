@@ -1,5 +1,5 @@
-// PWA 자동 업데이트 지원 서비스 워커 (v40.3 - 네트워크 우선 + 구캐시 자동 정리)
-const SW_VERSION = 'v40.3-20261213';
+// PWA 자동 업데이트 지원 서비스 워커 (v40.2 - 네트워크 우선 + 구캐시 자동 정리)
+const SW_VERSION = 'v40.2-20261213';
 const CACHE_NAME = 'wms-scanner-' + SW_VERSION;
 
 self.addEventListener('install', (event) => {
