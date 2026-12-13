@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-13-v40.1-pda-modals -->
+  <!-- Build: 2026-12-13-v40.3-gh-deploy -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -3311,6 +3311,124 @@
       border: 1px solid rgba(239, 68, 68, 0.35);
     }
     .v40-btn-del-ghost:active { background: #dc2626; color: #fff; }
+
+    /* === v40.2 PLAIN-KOREAN FORENSIC CARDS === */
+    .gt-plain-head {
+      display: flex; justify-content: space-between; align-items: center;
+      gap: 6px; flex-wrap: wrap; margin-bottom: 6px;
+    }
+    .gt-loc-title {
+      font-size: 15px; font-weight: 900; color: #f8fafc;
+      letter-spacing: 0.3px; font-variant-numeric: tabular-nums;
+    }
+    .gt-rank-num {
+      display: inline-block; font-size: 11px; font-weight: 900;
+      padding: 1px 6px; border-radius: 6px; margin-right: 4px;
+      background: rgba(148, 163, 184, 0.18); color: #cbd5e1;
+      vertical-align: middle;
+    }
+    .gt-rank-num.top { background: rgba(239, 68, 68, 0.25); color: #fca5a5; }
+    .gt-tier-pill {
+      display: inline-flex; align-items: center; gap: 3px;
+      font-size: 11px; font-weight: 800; padding: 3px 7px; border-radius: 6px;
+      white-space: nowrap;
+    }
+    .gt-tier-pill.easy { background: rgba(34, 197, 94, 0.16); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.35); }
+    .gt-tier-pill.mid  { background: rgba(56, 189, 248, 0.15); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .gt-tier-pill.high { background: rgba(245, 158, 11, 0.16); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.38); }
+    .gt-plain-reasons {
+      list-style: none; margin: 5px 0 0 0; padding: 7px 9px;
+      background: rgba(15, 23, 42, 0.72); border: 1px solid var(--pda-border-hi);
+      border-radius: 8px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .gt-plain-reasons li {
+      font-size: 12px; color: #e2e8f0; line-height: 1.4; font-weight: 600;
+      display: flex; align-items: flex-start; gap: 6px;
+    }
+    .gt-plain-reasons li .r-dot {
+      width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; flex-shrink: 0;
+      background: #38bdf8;
+    }
+    .gt-plain-reasons li.key-clue .r-dot { background: #f87171; }
+    .gt-plain-reasons li.key-clue { color: #fef2f2; font-weight: 700; }
+    .gt-math-details {
+      margin-top: 6px; font-size: 11px; color: #64748b;
+    }
+    .gt-math-details summary {
+      cursor: pointer; user-select: none; color: #94a3b8; font-weight: 700;
+      list-style: none; display: inline-flex; align-items: center; gap: 4px;
+    }
+    .gt-math-details summary::-webkit-details-marker { display: none; }
+    .gt-math-box {
+      margin-top: 4px; padding: 6px 8px; border-radius: 6px;
+      background: #070b14; border: 1px solid #1e293b;
+      color: #94a3b8; font-size: 11px; line-height: 1.45;
+      font-variant-numeric: tabular-nums;
+    }
+    .gt-guide-banner {
+      background: rgba(56, 189, 248, 0.08); border: 1px solid rgba(56, 189, 248, 0.30);
+      border-radius: 9px; padding: 8px 10px; margin-bottom: 8px;
+      font-size: 11.5px; color: #cbd5e1; line-height: 1.45;
+    }
+    .gt-guide-banner b { color: #7dd3fc; }
+
+    /* === v40.3 ONE-CLICK GITHUB ZIP DEPLOY === */
+    .v40-deploy-banner-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 10px; padding: 11px 12px; border-radius: 11px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.22) 0%, rgba(13, 148, 136, 0.22) 100%);
+      color: #f8fafc; cursor: pointer; text-align: left;
+    }
+    .v40-deploy-banner-btn:active { transform: scale(0.985); }
+    .v40-deploy-banner-left { display: flex; align-items: center; gap: 9px; }
+    .v40-deploy-banner-left svg { width: 20px; height: 20px; stroke: #38bdf8; fill: none; stroke-width: 2; flex-shrink: 0; }
+    .v40-deploy-banner-title { font-size: 13px; font-weight: 900; color: #f8fafc; }
+    .v40-deploy-banner-sub { font-size: 10.5px; font-weight: 600; color: #94a3b8; margin-top: 1px; }
+
+    #ghDeployModal { z-index: 78; padding: 0; align-items: flex-end; }
+    #ghDeployModal .modal-sheet.v40-flex-sheet {
+      display: flex; flex-direction: column;
+      width: 100%; max-width: 580px;
+      height: 90vh; max-height: 90vh;
+      padding: 0; overflow: hidden;
+      border-radius: 18px 18px 0 0;
+      border: 1px solid var(--pda-border-hi); border-bottom: none;
+      background: var(--pda-bg);
+    }
+    .gh-dropzone {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+      padding: 16px 12px; border-radius: 12px;
+      border: 1.5px dashed rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.08);
+      color: #e0f2fe; cursor: pointer; text-align: center;
+      margin-bottom: 10px; transition: 0.12s;
+    }
+    .gh-dropzone:active { background: rgba(56, 189, 248, 0.16); }
+    .gh-file-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 9px; border-radius: 8px;
+      background: var(--pda-surface-3); border: 1px solid var(--pda-border-hi);
+      margin-bottom: 5px; font-size: 12px;
+    }
+    .gh-file-row label {
+      display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; cursor: pointer;
+    }
+    .gh-file-name {
+      font-weight: 800; color: #f8fafc;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .gh-file-size { font-size: 11px; color: #94a3b8; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .gh-log-box {
+      background: #070b14; border: 1px solid var(--pda-border-hi);
+      border-radius: 9px; padding: 8px 10px;
+      font-size: 11.5px; color: #cbd5e1; line-height: 1.5;
+      max-height: 170px; overflow-y: auto; font-variant-numeric: tabular-nums;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .gh-log-ok { color: #86efac; font-weight: 800; }
+    .gh-log-err { color: #fca5a5; font-weight: 800; }
+    .gh-log-info { color: #7dd3fc; }
   </style>
 </head>
 <body>
@@ -3576,7 +3694,7 @@
       </button>
       <button type="button" class="v40-nav-btn" data-v40tab="FORENSIC" onclick="switchV40Tab('FORENSIC')">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="3" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21" y2="12"/></svg>
-        <span>포렌식</span>
+        <span>유령추적</span>
         <span id="v40NavForensicBadge" class="v40-nav-badge">0</span>
       </button>
     </div>
@@ -3703,8 +3821,130 @@
         </button>
       </div>
 
-      <button type="button" class="btn btn-dark" style="width:100%; margin-top:10px; border:1px solid #334155;" onclick="closeMoreToolsSheet(); loadList()">↻ 전체 데이터 강제 새로고침</button>
+      <button type="button" class="v40-deploy-banner-btn" onclick="closeMoreToolsSheet(); openGhDeployModal()">
+        <div class="v40-deploy-banner-left">
+          <svg viewBox="0 0 24 24"><path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><line x1="8" y1="20" x2="16" y2="20"/></svg>
+          <div>
+            <div class="v40-deploy-banner-title">⚡ 앱 원클릭 GitHub 배포</div>
+            <div class="v40-deploy-banner-sub">ZIP · HTML 파일 선택 → GitHub 자동 커밋 (PC 원격 불필요)</div>
+          </div>
+        </div>
+        <span style="font-size:12px; font-weight:900; color:#38bdf8; white-space:nowrap;">열기 →</span>
+      </button>
+
+      <button type="button" class="btn btn-dark" style="width:100%; margin-top:8px; border:1px solid #334155;" onclick="closeMoreToolsSheet(); loadList()">↻ 전체 데이터 강제 새로고침</button>
       <span id="stInboundBadge" style="display:none;"></span>
+    </div>
+  </div>
+
+
+  <!-- ================= v40.3 모달: 원클릭 GitHub ZIP 자동 배포 ================= -->
+  <div id="ghDeployModal" class="modal-backdrop" onclick="if(event.target===this) closeGhDeployModal()">
+    <div class="modal-sheet v40-flex-sheet">
+      <div class="v40-sheet-hdr">
+        <div class="v40-sheet-grabber"></div>
+        <div class="modal-header" style="margin-bottom:0;">
+          <span class="modal-badge">⚡ 원클릭 GitHub 자동 배포</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <span id="ghDeployConnBadge" class="badge badge-stock" style="margin-left:0;">미설정</span>
+            <button type="button" class="v40-icon-btn" style="height:29px; min-width:29px; padding:0;" onclick="closeGhDeployModal()">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="v40-sheet-body" id="ghDeployScrollBody">
+        <!-- 1. 저장소 & 토큰 설정 (최초 1회만 입력, 폰 내부에만 저장) -->
+        <div class="v40-m-card">
+          <div class="v40-m-sec-lbl" style="cursor:pointer;" onclick="toggleGhCfgSection()">
+            <span>1. GitHub 연결 설정 (이 기기에만 저장)</span>
+            <span id="ghCfgToggleLbl" style="color:#38bdf8;">접기 ▲</span>
+          </div>
+          <div id="ghCfgFields">
+            <div class="row-flex" style="gap:6px; margin-bottom:7px;">
+              <div style="flex:1.4;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">저장소 (아이디/저장소명)</label>
+                <input type="text" id="ghCfgRepo" placeholder="예: myid/wms-scanner" style="padding:8px 9px; font-size:12.5px; font-weight:700;" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="saveGhDeployConfig()">
+              </div>
+              <div style="flex:0.6;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">브랜치</label>
+                <input type="text" id="ghCfgBranch" value="main" placeholder="main" style="padding:8px 8px; font-size:12.5px; font-weight:700; text-align:center;" autocomplete="off" autocapitalize="off" onchange="saveGhDeployConfig()">
+              </div>
+            </div>
+
+            <div style="margin-bottom:7px;">
+              <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">GitHub 개인 토큰 (PAT · Contents 쓰기 권한)</label>
+              <div class="row-flex" style="gap:5px;">
+                <input type="password" id="ghCfgToken" placeholder="github_pat_... 또는 ghp_..." style="padding:8px 9px; font-size:12.5px;" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="saveGhDeployConfig()">
+                <button type="button" id="btnGhTokenEye" class="btn-xs" style="height:36px; padding:0 10px;" onclick="toggleGhTokenVisibility()">보기</button>
+              </div>
+            </div>
+
+            <div class="row-flex" style="gap:6px; margin-bottom:7px;">
+              <div style="flex:1;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">하위 폴더 경로 (루트 배포면 비워둠)</label>
+                <input type="text" id="ghCfgBasePath" placeholder="비워두면 저장소 최상위(/)" style="padding:7px 9px; font-size:12px;" autocomplete="off" autocapitalize="off" onchange="saveGhDeployConfig()">
+              </div>
+              <div style="display:flex; gap:5px; align-self:flex-end;">
+                <button type="button" class="btn-xs" style="height:34px; border-color:rgba(56,189,248,0.5); color:#7dd3fc; background:rgba(56,189,248,0.12);" onclick="testGhDeployConnection()">연결 테스트</button>
+                <button type="button" class="btn-xs" style="height:34px; border-color:rgba(239,68,68,0.45); color:#fca5a5;" onclick="clearGhDeployToken()">토큰삭제</button>
+              </div>
+            </div>
+
+            <details class="gt-math-details" style="margin-top:4px;">
+              <summary style="color:#7dd3fc;">🔑 GitHub 토큰(PAT) 1분 발급 방법 보기 ▾</summary>
+              <div class="gt-math-box" style="color:#cbd5e1; line-height:1.6;">
+                1) GitHub 로그인 → 우측 상단 프로필 → <b>Settings</b> → 맨 아래 <b>Developer settings</b><br>
+                2) <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b><br>
+                3) Repository access: <b>Only select repositories</b> → 앱 저장소 1개만 선택<br>
+                4) Permissions → Repository permissions → <b>Contents: Read and write</b> 선택 후 생성<br>
+                5) 생성된 <b>github_pat_...</b> 문자열을 복사해 위 칸에 붙여넣으면 끝! (이 폰 브라우저에만 보관됩니다)
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 2. 배포할 ZIP 또는 HTML/JS 파일 선택 -->
+        <div class="v40-m-card">
+          <div class="v40-m-sec-lbl">
+            <span>2. 배포 파일 선택 (ZIP 1개 또는 HTML·JS 직접 선택)</span>
+            <span id="ghStageCountLbl" style="color:#5eead4;">선택 0건</span>
+          </div>
+
+          <label class="gh-dropzone">
+            <span style="font-size:14px; font-weight:900; color:#38bdf8;">📦 배포할 ZIP / HTML / JS 파일 고르기</span>
+            <span style="font-size:11px; color:#94a3b8;">예: loc_scanner_v40.x_pwa.zip 선택 시 자동 압축해제 · 이름 자동정리</span>
+            <input type="file" id="ghDeployFileInput" accept=".zip,.html,.htm,.js,.json,.png" multiple style="display:none;" onchange="handleGhDeployFilePick(event)">
+          </label>
+
+          <div id="ghStagedFilesList"></div>
+
+          <div id="ghCommitMsgWrap" style="display:none; margin-top:8px;">
+            <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:3px;">커밋 메시지 (자동 생성)</label>
+            <input type="text" id="ghCommitMsgInput" placeholder="Deploy PWA update" style="padding:8px 9px; font-size:12.5px; font-weight:700;">
+          </div>
+        </div>
+
+        <!-- 3. 실시간 배포 로그 & 업데이트 반영 확인 -->
+        <div id="ghDeployLogCard" class="v40-m-card" style="display:none; margin-bottom:4px;">
+          <div class="v40-m-sec-lbl">
+            <span>3. 배포 진행 상태</span>
+            <a id="ghActionsLink" href="#" target="_blank" rel="noopener" style="display:none; color:#38bdf8; font-size:11px; text-decoration:none;">GitHub Actions 보기 ↗</a>
+          </div>
+          <div id="ghDeployLogBox" class="gh-log-box"></div>
+          <button type="button" id="btnGhCheckUpdateAfter" class="btn btn-audit" style="display:none; width:100%; margin-top:8px; padding:10px; font-size:12.5px;" onclick="triggerPwaCheckAfterDeploy()">
+            🔄 새 버전 반영 확인 (배포 1분 후 터치)
+          </button>
+        </div>
+      </div>
+
+      <div class="v40-sheet-ftr">
+        <div class="v40-ftr-cta">
+          <button type="button" class="btn btn-outline" style="flex:0.35;" onclick="closeGhDeployModal()">닫기</button>
+          <button type="button" id="btnGhDeployRun" class="btn btn-primary" style="flex:0.95; background:#0284c7;" onclick="executeGhOneClickDeploy()" disabled>
+            🚀 GitHub에 바로 커밋·배포
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -4687,37 +4927,37 @@
   <div id="ghostTraceModal" class="modal-backdrop v40-tab-screen">
     <div class="modal-sheet" style="max-height:94vh; max-width:600px; padding:13px;">
       <div class="modal-header">
-        <span class="modal-badge" style="background:rgba(99,102,241,0.16); color:#a5b4fc;">👻 유령재고 역추적 · 오류존 제외</span>
+        <span class="modal-badge" style="background:rgba(56,189,248,0.14); color:#7dd3fc;">유령재고 추적 · 현장 순찰</span>
         <div style="display:flex; gap:4px; align-items:center;">
-          <button type="button" class="btn-xs" style="border-color:#4338ca; color:#a5b4fc;" onclick="fetchGhostTraceData(false)">🔄 재분석</button>
+          <button type="button" class="btn-xs" style="border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="fetchGhostTraceData(false)">🔄 재분석</button>
           <button type="button" class="btn-xs" onclick="closeGhostTraceModal()">닫기 ✕</button>
         </div>
       </div>
 
       <div class="gt-mode-tabs" id="gtModeTabs">
         <button type="button" class="ib-mode-tab active" data-gttab="ISLAND" onclick="setGhostTraceTab('ISLAND')">
-          🔥 베이즈 <span class="ib-mode-cnt" id="gtCntIsland">0</span>
+          의심 빈칸 <span class="ib-mode-cnt" id="gtCntIsland">0</span>
         </button>
         <button type="button" class="ib-mode-tab" data-gttab="RECV" onclick="setGhostTraceTab('RECV')">
-          🚚 RECV <span class="ib-mode-cnt" id="gtCntRecv">0</span>
+          도크 대기 <span class="ib-mode-cnt" id="gtCntRecv">0</span>
         </button>
         <button type="button" class="ib-mode-tab" data-gttab="TIMEGAP" onclick="setGhostTraceTab('TIMEGAP')">
-          ⏱️ 3D운동학 <span class="ib-mode-cnt" id="gtCntTimeGap">0</span>
+          시간 공백 <span class="ib-mode-cnt" id="gtCntTimeGap">0</span>
         </button>
         <button type="button" class="ib-mode-tab" data-gttab="FEFO" onclick="setGhostTraceTab('FEFO')">
-          🧬 FEFO·지문 <span class="ib-mode-cnt" id="gtCntFefo">0</span>
+          방치·패턴 <span class="ib-mode-cnt" id="gtCntFefo">0</span>
         </button>
         <button type="button" class="ib-mode-tab" data-gttab="BBGAP" onclick="setGhostTraceTab('BBGAP')">
-          🔢 BB공백 <span class="ib-mode-cnt" id="gtCntBbGap">0</span>
+          번호 누락 <span class="ib-mode-cnt" id="gtCntBbGap">0</span>
         </button>
         <button type="button" class="ib-mode-tab" data-gttab="CANCEL" onclick="setGhostTraceTab('CANCEL')">
-          ❌ 취소할당 <span class="ib-mode-cnt" id="gtCntCancel">0</span>
+          출고 취소 <span class="ib-mode-cnt" id="gtCntCancel">0</span>
         </button>
         <button type="button" class="ib-mode-tab" data-gttab="MASS" onclick="setGhostTraceTab('MASS')">
-          ⚖️ 질량·타층 <span class="ib-mode-cnt" id="gtCntMass">0</span>
+          타층·원장 <span class="ib-mode-cnt" id="gtCntMass">0</span>
         </button>
         <button type="button" class="ib-mode-tab" data-gttab="EXCL" onclick="setGhostTraceTab('EXCL')">
-          🅿️ 제외기준 <span class="ib-mode-cnt" id="gtCntExcl">0</span>
+          제외 설정 <span class="ib-mode-cnt" id="gtCntExcl">0</span>
         </button>
       </div>
 
@@ -7768,7 +8008,7 @@ function onFallbackScanSuccess(decodedText) {
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.1 PDA Dark`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.3 PDA Dark`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -11171,7 +11411,7 @@ function onFallbackScanSuccess(decodedText) {
 
     // ================= v25 2단계: 합적 추천 · 적치 빈자리 추천 · 연속 실사 · 카톡 보고 =================
     function hasAnyOpenModal() {
-      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal', 'inboundUnresolvedModal', 'photoAnnotateModal', 'photoCompareModal', 'labelPrintModal', 'ghostTraceModal'];
+      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal', 'inboundUnresolvedModal', 'photoAnnotateModal', 'photoCompareModal', 'labelPrintModal', 'ghostTraceModal', 'ghDeployModal', 'moreToolsSheetModal', 'filterSheetModal'];
       return ids.some(id => {
         const el = document.getElementById(id);
         return !!(el && el.classList.contains('open'));
@@ -13072,7 +13312,7 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
-    const APP_BUILD_ID = '2026-12-13-v40.1-pda-modals';
+    const APP_BUILD_ID = '2026-12-13-v40.3-gh-deploy';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
@@ -17422,6 +17662,70 @@ function onFallbackScanSuccess(decodedText) {
       return !!(aInfo && aInfo.state === 'MATCH' && aInfo.extraCount === 0 && aInfo.actQty === 0);
     }
 
+    function fmtPlainDurationSec(sec) {
+      const s = Math.max(0, Math.round(Number(sec) || 0));
+      if (s < 60) return `${s}초`;
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return r > 0 ? `${m}분 ${r}초` : `${m}분`;
+    }
+
+    function translateSwapLabelPlain(rawLbl) {
+      const s = String(rawLbl || '');
+      if (s.includes('미러')) return '↔ 맞은편';
+      if (s.includes('등맞댐')) return '⇆ 뒤쪽랙';
+      if (s.includes('-1단')) return '↓ 아래칸';
+      if (s.includes('+1단')) return '↑ 위칸';
+      if (s.includes('전치')) return '🔀 번호바뀜';
+      return s;
+    }
+
+    function translateHabitPlain(rawHabit) {
+      return String(rawHabit || '-')
+        .replace(/맞은편 미러/g, '맞은편 랙 착각')
+        .replace(/등맞댐 관통/g, '뒤쪽 등맞댐 랙 착각')
+        .replace(/±1단 수직밀림/g, '위·아래 단 착각')
+        .replace(/열번호 전치/g, '열 번호 뒤바뀜(예:13↔31)')
+        .replace(/인접열 밀림/g, '바로 옆 열 착각');
+    }
+
+    function buildPlainIslandReasons(it) {
+      const list = [];
+      const sw = Number(it.skipWave) || 0;
+      const lam = Number(it.lambda) || 0;
+      const poisP = (it.poisP !== undefined && it.poisP !== null) ? Number(it.poisP) : 1;
+      const reasonRaw = String(it.reason || '');
+
+      if (sw >= 2) {
+        list.push({ key: true, text: `양옆 칸을 채우면서 이 칸만 ${sw}번 연속 건너뜀 (이미 실물이 있어 피했을 가능성 높음)` });
+      } else if (sw === 1) {
+        list.push({ key: true, text: '양옆 칸을 채우면서 이 칸만 1번 건너뜀 (실물 적치 의심)' });
+      }
+      if (it.isSandwiched) {
+        list.push({ key: true, text: '앞·뒤 파렛트 번호(BB) 적치 작업 사이에 낀 빈칸' });
+      }
+      if (it.isTimeGap) {
+        list.push({ key: true, text: '작업자 적치 시간 공백 사이에 낀 빈칸 (전산 없이 1파렛트 투입 의심)' });
+      }
+      if (lam >= 1.0 && poisP < 0.2) {
+        list.push({ key: false, text: `양옆 주변 칸은 평균 ${lam}번씩 채워졌는데 이 칸만 계속 비어있음` });
+      }
+      if (it.adjMissingSku) {
+        const isPareto = reasonRaw.includes('파레토');
+        list.push({ key: isPareto, text: `바로 옆 칸에 ${isPareto ? '고액 ' : ''}누락·실종 의심 품목(${it.adjMissingSku}) 보관 중` });
+      }
+      if (reasonRaw.includes('좌우만재')) {
+        list.push({ key: false, text: '좌우 랙이 모두 꽉 찬 상태에서 혼자만 전산 빈칸' });
+      }
+      if (it.neverPicked) {
+        list.push({ key: false, text: '최근 180일간 출고 이력 없음' });
+      }
+      if (list.length === 0) {
+        list.push({ key: false, text: '주변 회전율 대비 장기간 전산 빈칸으로 남아 있음' });
+      }
+      return list;
+    }
+
     function renderGhostTraceBody() {
       const body = document.getElementById('ghostTraceBody');
       if (!body) return;
@@ -17431,30 +17735,33 @@ function onFallbackScanSuccess(decodedText) {
         const activeItems = list.filter(x => x.active !== false && x.status !== '수동해제' && x.status !== '해소완료(자동해제)');
         const closedItems = list.filter(x => x.active === false || x.status === '수동해제' || x.status === '해소완료(자동해제)');
         body.innerHTML = `
-          <div class="card" style="background:rgba(99,102,241,0.12); border:1.5px solid #818cf8; padding:10px; margin-bottom:9px;">
-            <div style="font-size:12px; font-weight:900; color:#a5b4fc; margin-bottom:6px;">➕ 특정 파렛트 · 입고오류존 추가 제외</div>
+          <div class="gt-guide-banner">
+            <b>제외 설정 안내:</b> 입고오류존이나 정상 피킹·반품 구역을 등록하면 추적 목록과 경보에서 자동으로 빠집니다. (예: <b>3F-PICK*</b> 입력 시 해당 구역 전체 제외)
+          </div>
+          <div class="card" style="background:rgba(99,102,241,0.10); border:1px solid rgba(129,140,248,0.45); padding:10px; margin-bottom:9px;">
+            <div style="font-size:12px; font-weight:900; color:#a5b4fc; margin-bottom:6px;">➕ 제외할 파렛트 · 구역 추가</div>
             <div class="row-flex" style="gap:5px; margin-bottom:5px;">
-              <select id="gtExclType" style="width:110px; padding:6px 5px; border:1px solid #cbd5e1; border-radius:7px; font-size:11.5px; font-weight:800;">
+              <select id="gtExclType" style="width:110px; padding:6px 5px; font-size:11.5px; font-weight:800;">
                 <option value="파렛트">파렛트(BB/LOT)</option>
                 <option value="로케이션범위">로케이션범위</option>
-                <option value="로케이션">단일 로케이션</option>
+                <option value="로케이션">구역·로케이션</option>
                 <option value="전표">ASN 전표번호</option>
               </select>
-              <input type="text" id="gtExclTarget" placeholder="예: BB2026121100091 또는 3F-G04-01-01~3F-G04-02-06" style="padding:6px 8px; font-size:12px; text-transform:uppercase;">
+              <input type="text" id="gtExclTarget" placeholder="예: 3F-PICK* 또는 3F-G02-01-01~3F-G02-08-06" style="padding:6px 8px; font-size:12px; text-transform:uppercase;">
             </div>
             <div class="row-flex" style="gap:5px;">
-              <select id="gtExclReason" style="width:115px; padding:6px 5px; border:1px solid #cbd5e1; border-radius:7px; font-size:11.5px; font-weight:800;">
+              <select id="gtExclReason" style="width:115px; padding:6px 5px; font-size:11.5px; font-weight:800;">
                 <option value="파손입고">파손입고(미확정)</option>
                 <option value="과입고대기">과입고(전산대기)</option>
                 <option value="입고오류존">입고오류존</option>
                 <option value="반품회수">반품/회수</option>
-                <option value="영구제외">영구제외</option>
+                <option value="영구제외">정상구역(영구제외)</option>
               </select>
               <input type="text" id="gtExclNote" placeholder="비고 (선택)" style="padding:6px 8px; font-size:12px;">
-              <button type="button" class="btn-xs" style="background:#4338ca; color:#fff; border-color:#4338ca; padding:6px 10px;" onclick="submitExclusionFromForm()">등록</button>
+              <button type="button" class="btn-xs" style="background:#0284c7; color:#fff; border-color:#38bdf8; padding:6px 10px;" onclick="submitExclusionFromForm()">등록</button>
             </div>
           </div>
-          <div style="font-size:11.5px; font-weight:900; color:#a5b4fc; margin-bottom:6px;">🅿️ 현재 적용중인 제외 기준 (${activeItems.length}건)</div>
+          <div style="font-size:11.5px; font-weight:900; color:#cbd5e1; margin-bottom:6px;">적용중인 제외 규칙 (${activeItems.length}건)</div>
           ${activeItems.length === 0
             ? '<div class="card" style="text-align:center; color:#94a3b8; font-size:12px;">등록된 제외 기준이 없습니다.</div>'
             : activeItems.map(it => {
@@ -17464,52 +17771,52 @@ function onFallbackScanSuccess(decodedText) {
                     <div style="display:flex; justify-content:space-between; align-items:center; gap:6px;">
                       <div>
                         <span class="badge badge-extra" style="margin-left:0;">${escapeHtml(it.type)}</span>
-                        <strong style="font-size:12.5px; color:#e0e7ff; margin-left:4px;">${escapeHtml(it.target)}</strong>
+                        <strong style="font-size:13px; color:#f8fafc; margin-left:4px;">${escapeHtml(it.target)}</strong>
                       </div>
                       <button type="button" class="btn-mini" onclick="removeExclusionRule('${safeT}')">해제</button>
                     </div>
                     <div style="font-size:11px; color:#94a3b8; margin-top:3px;">
-                      사유: <b>${escapeHtml(it.reason || '-')}</b>${it.note ? ` · ${escapeHtml(it.note)}` : ''}${it.regAt ? ` · ${escapeHtml(it.regAt.slice(5, 16))}` : ''}
+                      사유: <b style="color:#cbd5e1;">${escapeHtml(it.reason || '-')}</b>${it.note ? ` · ${escapeHtml(it.note)}` : ''}${it.regAt ? ` · ${escapeHtml(it.regAt.slice(5, 16))}` : ''}
                     </div>
                   </div>
                 `;
               }).join('')}
-          ${closedItems.length > 0 ? `<div style="font-size:11px; color:#94a3b8; margin-top:8px;">✓ 자동/수동 해제 완료 이력 ${closedItems.length}건</div>` : ''}
+          ${closedItems.length > 0 ? `<div style="font-size:11px; color:#64748b; margin-top:8px;">✓ 해제 완료 이력 ${closedItems.length}건</div>` : ''}
         `;
         return;
       }
 
       if (ghostTraceLoading && !ghostTraceData) {
-        body.innerHTML = `<div class="card" style="text-align:center; padding:26px; font-weight:800; color:#a5b4fc;">⏳ v39 베이즈 · 포아송 · 3D운동학 · FEFO 심층 분석 중...</div>`;
+        body.innerHTML = `<div class="card" style="text-align:center; padding:26px; font-weight:800; color:#7dd3fc;">⏳ 유령재고 의심 위치 분석 중...</div>`;
         return;
       }
       if (!ghostTraceData) {
-        body.innerHTML = `<div class="card" style="text-align:center; padding:20px;"><button type="button" class="btn btn-primary" onclick="fetchGhostTraceData(false)">🧬 v39 베이즈 포렌식 불러오기</button></div>`;
+        body.innerHTML = `<div class="card" style="text-align:center; padding:20px;"><button type="button" class="btn btn-primary" style="background:#0284c7;" onclick="fetchGhostTraceData(false)">유령재고 분석 결과 불러오기</button></div>`;
         return;
       }
 
-      // 음성 증거 반영 후보 버튼 렌더러 (✓빈으로 확인된 칸은 회색 취소선 + 남은 후보 확률 재집중 표시)
       const renderCandButtons = (locs) => {
-        if (!locs || locs.length === 0) return `<div style="font-size:11px; color:#94a3b8; margin-top:4px;">시간소거 통과 빈칸 후보 없음</div>`;
+        if (!locs || locs.length === 0) return `<div style="font-size:11px; color:#94a3b8; margin-top:5px;">주변 의심 빈칸 후보 없음</div>`;
         let checkedCnt = 0;
         const btns = locs.map(c => {
           const doneEmpty = isLocConfirmedEmptyByField(c);
           if (doneEmpty) checkedCnt++;
-          const st = doneEmpty ? 'opacity:0.45; text-decoration:line-through; border-color:#94a3b8; color:#64748b; background:#f1f5f9;' : '';
-          return `<button type="button" class="gt-cand-btn" style="${st}" onclick="jumpGhostLocTo2DMap('${c.replace(/'/g, "\\'")}')">${doneEmpty ? '✓빈 ' : '🎯 '}${escapeHtml(c)}</button>`;
+          const st = doneEmpty ? 'opacity:0.45; text-decoration:line-through; border-color:#475569; color:#64748b; background:#0f172a;' : '';
+          return `<button type="button" class="gt-cand-btn" style="${st}" onclick="jumpGhostLocTo2DMap('${c.replace(/'/g, "\\'")}')">${doneEmpty ? '✓빈칸확인 ' : '📍 '}${escapeHtml(c)}</button>`;
         }).join('');
         const reNote = (checkedCnt > 0 && checkedCnt < locs.length)
-          ? `<div style="font-size:10.5px; color:#5eead4; font-weight:800; margin-top:3px;">🔄 음성증거 반영: ${checkedCnt}칸 빈칸 확인됨 → 남은 ${locs.length - checkedCnt}칸 확률 상향 집중!</div>`
+          ? `<div style="font-size:11px; color:#5eead4; font-weight:800; margin-top:4px;">✓ ${checkedCnt}칸 비어있음 확인 → 남은 ${locs.length - checkedCnt}칸을 집중 확인하세요</div>`
           : '';
-        return `<div class="gt-cand-wrap">${btns}</div>${reNote}`;
+        return `<div style="font-size:11px; color:#cbd5e1; font-weight:800; margin-top:6px;">확인해 볼 빈칸 후보:</div><div class="gt-cand-wrap" style="margin-top:4px;">${btns}</div>${reNote}`;
       };
 
       const renderSwapButtons = (swaps) => {
         if (!swaps || swaps.length === 0) return '';
-        return `<div class="gt-swap-row">${swaps.map(sw => {
+        return `<div style="font-size:11px; color:#cbd5e1; font-weight:800; margin-top:7px;">함께 확인해 볼 인접 랙 (오적치·자리바뀜 의심):</div><div class="gt-swap-row" style="margin-top:4px;">${swaps.map(sw => {
           const safeL = String(sw.loc || '').replace(/'/g, "\\'");
           const shortL = String(sw.loc || '').replace(/^3F-/, '');
-          return `<button type="button" class="gt-swap-btn" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">${escapeHtml(sw.label)} ${escapeHtml(shortL)}</button>`;
+          const lbl = translateSwapLabelPlain(sw.label);
+          return `<button type="button" class="gt-swap-btn" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">${escapeHtml(lbl)} ${escapeHtml(shortL)}</button>`;
         }).join('')}</div>`;
       };
 
@@ -17523,119 +17830,148 @@ function onFallbackScanSuccess(decodedText) {
           activeList.sort((a, b) => (Number(b.probPct) || 0) - (Number(a.probPct) || 0) || (Number(b.koopman) || 0) - (Number(a.koopman) || 0));
         }
 
+        const guideBanner = `
+          <div class="gt-guide-banner">
+            <b>전산은 빈칸인데 실물이 꽂혀 있을 가능성이 높은 자리</b>입니다. <b>[확인 쉬운순]</b>을 누르면 걸어서 바로 볼 수 있는 <b>1~2단</b>부터 정렬됩니다. 비어있음을 확인하면 실사 창에서 <b>[0 (일치)]</b>로 저장해 목록에서 지우세요.
+          </div>
+        `;
         const sortBar = `
-          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:7px; flex-wrap:wrap;">
-            <div class="status-seg">
-              <button type="button" class="seg-btn ${gtIslandSortMode === 'PROB' ? 'active' : ''}" onclick="setGtIslandSort('PROB')">🔥 베이즈 확률순</button>
-              <button type="button" class="seg-btn ${gtIslandSortMode === 'KOOPMAN' ? 'active' : ''}" onclick="setGtIslandSort('KOOPMAN')">💰 쿠프만 ROI순(저단·고가우선)</button>
+          <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:8px; flex-wrap:wrap;">
+            <div class="status-seg" style="flex:1;">
+              <button type="button" class="seg-btn ${gtIslandSortMode === 'PROB' ? 'active' : ''}" style="flex:1;" onclick="setGtIslandSort('PROB')">🚨 의심도 높은순</button>
+              <button type="button" class="seg-btn ${gtIslandSortMode === 'KOOPMAN' ? 'active' : ''}" style="flex:1;" onclick="setGtIslandSort('KOOPMAN')">🚶 확인 쉬운순 (저단 우선)</button>
             </div>
-            ${checkedEmptyCnt > 0 ? `<span style="font-size:10.5px; color:#5eead4; font-weight:800;">✓빈 제외 ${checkedEmptyCnt}칸</span>` : ''}
+            ${checkedEmptyCnt > 0 ? `<span style="font-size:11px; color:#5eead4; font-weight:800;">✓확인완료 ${checkedEmptyCnt}칸 제외</span>` : ''}
           </div>
         `;
         if (activeList.length === 0) {
-          body.innerHTML = sortBar + `<div class="card" style="text-align:center; padding:22px; background:rgba(34,197,94,0.10); color:#4ade80; font-weight:900;">✅ 남은 고확률 베이즈 의심 빈칸 0건!</div>`;
+          body.innerHTML = guideBanner + sortBar + `<div class="card" style="text-align:center; padding:22px; background:rgba(34,197,94,0.10); color:#4ade80; font-weight:900;">✅ 확인할 의심 빈칸이 모두 완료되었습니다!</div>`;
           return;
         }
-        body.innerHTML = sortBar + activeList.map((it, idx) => {
+        body.innerHTML = guideBanner + sortBar + activeList.map((it, idx) => {
           const safeL = String(it.loc || '').replace(/'/g, "\\'");
           const pr = Number(it.probPct) || 0;
           const sw = Number(it.skipWave) || 0;
-          const pTxt = (it.poisP !== undefined && it.poisP < 0.2) ? `p=${it.poisP < 0.001 ? '<0.001' : Number(it.poisP).toFixed(3)}` : '';
+          const tier = Number(it.tier) || parseInt(parseCodeParts(it.loc, '3F').level, 10) || 1;
+
+          let tierCls = 'easy';
+          let tierLbl = `🚶 ${tier}단 · 바로 확인`;
+          if (tier === 3) { tierCls = 'mid'; tierLbl = `👀 ${tier}단 · 시야 확인`; }
+          else if (tier >= 4) { tierCls = 'high'; tierLbl = `🚜 ${tier}단 · 지게차 필요`; }
+
+          const levelLabel = pr >= 85 ? '매우 높음' : (pr >= 65 ? '높음' : '보통');
+          const reasons = buildPlainIslandReasons(it);
+          const pDisp = (it.poisP !== undefined && it.poisP < 1) ? (it.poisP < 0.001 ? '<0.001' : Number(it.poisP).toFixed(3)) : '-';
+
           return `
-            <div class="gt-card gt-island" style="${pr >= 75 || sw >= 2 ? 'border-left-color:#991b1b; background:rgba(239,68,68,0.12);' : ''}">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-                <div>
-                  <strong style="font-size:13.5px; color:${pr >= 75 ? '#991b1b' : '#5b21b6'};">#${idx + 1} ${escapeHtml(it.loc)}</strong>
-                  <span class="gt-prob-pill ${pr >= 75 ? 'high' : ''}">${pr}%</span>
-                  ${pTxt ? `<span class="badge badge-stock">${pTxt}</span>` : ''}
-                  ${sw > 0 ? `<span class="badge badge-diff">🔥${sw}회</span>` : ''}
+            <div class="gt-card gt-island" style="${pr >= 75 || sw >= 2 ? 'border-left-color:#ef4444; background:rgba(239,68,68,0.08);' : 'border-left-color:#a855f7;'}">
+              <div class="gt-plain-head">
+                <div style="display:flex; align-items:center; gap:5px; flex-wrap:wrap;">
+                  <span class="gt-rank-num ${idx < 10 ? 'top' : ''}">#${idx + 1}</span>
+                  <span class="gt-loc-title">${escapeHtml(it.loc)}</span>
+                  <span class="gt-prob-pill ${pr >= 75 ? 'high' : ''}">의심 ${pr}% · ${levelLabel}</span>
                 </div>
-                <strong style="font-size:11.5px; color:#5eead4;">ROI ${it.koopman || 0} (c=${it.checkCost || 1})</strong>
+                <span class="gt-tier-pill ${tierCls}">${tierLbl}</span>
               </div>
-              <div style="font-size:11px; color:#94a3b8; margin-top:3px;">${escapeHtml(it.reason || '')} · 좌우평균 λ=${it.lambda || 0}</div>
-              <div style="display:flex; gap:5px; margin-top:6px;">
-                <button type="button" class="btn-xs" style="flex:1; background:rgba(56,189,248,0.10); border-color:#93c5fd; color:#60a5fa;" onclick="jumpGhostLocTo2DMap('${safeL}')">🗺️ 2D지도 역순찰</button>
-                <button type="button" class="btn-xs" style="flex:1; background:rgba(20,184,166,0.10); border-color:#5eead4; color:#5eead4;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">🔍 실사·유령등록</button>
+
+              <ul class="gt-plain-reasons">
+                ${reasons.map(r => `<li class="${r.key ? 'key-clue' : ''}"><span class="r-dot"></span><span>${escapeHtml(r.text)}</span></li>`).join('')}
+              </ul>
+
+              <details class="gt-math-details">
+                <summary>상세 통계 수치 보기 ▾</summary>
+                <div class="gt-math-box">
+                  베이즈 추정확률: ${pr}% · 포아송 p값: ${pDisp} · 좌우 주변 평균 적치: ${it.lambda || 0}회 · 본인 칸 적치: ${it.selfArrivals || 0}회 · 효율점수(ROI): ${it.koopman || 0} (단수비용 ${it.checkCost || 1}) · 최종도착: ${escapeHtml(it.lastArrival || '없음')}
+                </div>
+              </details>
+
+              <div style="display:flex; gap:6px; margin-top:8px;">
+                <button type="button" class="btn-xs" style="flex:1; padding:8px 6px; background:rgba(56,189,248,0.12); border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="jumpGhostLocTo2DMap('${safeL}')">🗺️ 2D지도 위치보기</button>
+                <button type="button" class="btn-xs" style="flex:1; padding:8px 6px; background:rgba(20,184,166,0.14); border-color:rgba(45,212,191,0.45); color:#5eead4;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">🔍 확인 · 실사등록</button>
               </div>
             </div>
           `;
         }).join('');
       } else if (ghostTraceTab === 'RECV') {
         const list = ghostTraceData.recvSuspects || [];
+        const hdr = `<div class="gt-guide-banner"><b>도크 대기(3F-RECV) 장기 잔류:</b> 검수는 끝났지만 전산상 적치가 안 된 파렛트입니다. 이미 랙에 꽂혔을 가능성이 높으므로 아래 <b>빈칸 후보</b>를 확인하세요.</div>`;
         if (list.length === 0) {
-          body.innerHTML = `<div class="card" style="text-align:center; padding:22px; background:rgba(34,197,94,0.10); color:#4ade80; font-weight:900;">✅ 제외파렛트·오류존 외 3F-RECV 잔류 용의자 0건!</div>`;
+          body.innerHTML = hdr + `<div class="card" style="text-align:center; padding:22px; background:rgba(34,197,94,0.10); color:#4ade80; font-weight:900;">✅ 3F-RECV 장기 잔류 파렛트 0건!</div>`;
           return;
         }
-        body.innerHTML = list.map(x => {
+        body.innerHTML = hdr + list.map(x => {
           const safePal = String(x.palletId || '').replace(/'/g, "\\'");
           const safeSku = String(x.skuId || '').replace(/'/g, "\\'");
-          const elimBadge = (x.eliminatedCnt > 0) ? `<span class="badge badge-ok" style="margin-left:2px;">시간소거 -${x.eliminatedCnt}칸</span>` : '';
+          const elimBadge = (x.eliminatedCnt > 0) ? `<span class="badge badge-ok" style="margin-left:2px;">무관한 칸 ${x.eliminatedCnt}곳 제외</span>` : '';
           return `
             <div class="gt-card">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:4px;">
                 <div>
-                  <span class="badge badge-diff" style="margin-left:0;">📅 ${escapeHtml(x.eventDate)}${x.daysAgo > 0 ? ` (+${x.daysAgo}일)` : ''}</span>
-                  <span class="badge badge-stock" style="margin-left:2px;">${escapeHtml(x.matchType)}</span>
+                  <span class="badge badge-diff" style="margin-left:0;">입고 ${escapeHtml(x.eventDate)}${x.daysAgo > 0 ? ` (${x.daysAgo}일 경과)` : ''}</span>
                   ${elimBadge}
                 </div>
-                <strong style="font-size:13px; color:#dc2626;">${(Number(x.qty) || 0).toLocaleString()}EA (${escapeHtml(x.boxConv)})</strong>
+                <strong style="font-size:13px; color:#fca5a5;">${(Number(x.qty) || 0).toLocaleString()} EA (${escapeHtml(x.boxConv)})</strong>
               </div>
-              <div style="font-size:12.5px; font-weight:900; color:#f8fafc;">${escapeHtml(x.palletId)} · [${escapeHtml(x.skuId)}] ${escapeHtml(x.skuName || '')}</div>
-              <div style="font-size:11px; color:#38bdf8; margin-top:3px; font-weight:800;">👷 추정: ${escapeHtml(x.workerEst)} (${escapeHtml(x.timeEst)}) · ${escapeHtml(x.neighborSummary)}</div>
+              <div style="font-size:13px; font-weight:900; color:#f8fafc;">${escapeHtml(x.palletId)} · [${escapeHtml(x.skuId)}] ${escapeHtml(x.skuName || '')}</div>
+              <div style="font-size:11.5px; color:#7dd3fc; margin-top:4px; font-weight:700;">추정 작업자: ${escapeHtml(x.workerEst)} (${escapeHtml(x.timeEst)}) · 주변 적치: ${escapeHtml(x.neighborSummary)}</div>
               ${renderCandButtons(x.candLocs)}
-              <div style="display:flex; gap:5px; margin-top:7px;">
-                <button type="button" class="btn-xs" style="background:rgba(168,85,247,0.12); border-color:#c084fc; color:#d8b4fe;" onclick="quickExcludePalletPrompt('${safePal}', '${safeSku}')">🅿️ 파손·오류존 제외</button>
+              <div style="display:flex; gap:5px; margin-top:8px;">
+                <button type="button" class="btn-xs" style="background:rgba(168,85,247,0.12); border-color:rgba(192,132,252,0.45); color:#d8b4fe;" onclick="quickExcludePalletPrompt('${safePal}', '${safeSku}')">파손·오류존으로 제외</button>
               </div>
             </div>
           `;
         }).join('');
       } else if (ghostTraceTab === 'TIMEGAP') {
         const list = ghostTraceData.timeGapSuspects || [];
-        const medTxt = ghostTraceData.empiricalMedCycle ? `학습된 3F 기준 적치사이클: ${ghostTraceData.empiricalMedCycle}초 (휴게·점심 자동제외)` : '';
-        const hdr = `<div style="font-size:11px; color:#5eead4; font-weight:800; margin-bottom:7px; background:rgba(20,184,166,0.10); padding:6px 8px; border-radius:7px; border:1px solid #99f6e4;">⏱️ 3D 운동학 잔차(+Δt) + 인지오류(작업전환·마감러시) 분석<br>${escapeHtml(medTxt)}</div>`;
+        const medTxt = ghostTraceData.empiricalMedCycle ? `평소 1파렛트 적치 기준 약 ${fmtPlainDurationSec(ghostTraceData.empiricalMedCycle)} (점심·휴게시간 자동 제외)` : '';
+        const hdr = `<div class="gt-guide-banner"><b>적치 시간 공백 구간:</b> 작업자가 평소보다 유독 오래 머문 시간대입니다. 전산 스캔 없이 파렛트 1개를 몰래 꽂고 지나갔을 가능성이 있어 <b>사잇칸 후보</b>를 추출했습니다.<br><span style="color:#5eead4;">${escapeHtml(medTxt)}</span></div>`;
         if (list.length === 0) {
-          body.innerHTML = hdr + `<div class="card" style="text-align:center; padding:22px; background:rgba(34,197,94,0.10); color:#4ade80; font-weight:900;">✅ 3D 운동학 잔차(+110~540초) 고의심 사잇칸 0건!</div>`;
+          body.innerHTML = hdr + `<div class="card" style="text-align:center; padding:22px; background:rgba(34,197,94,0.10); color:#4ade80; font-weight:900;">✅ 의심되는 적치 시간 공백 구간 0건!</div>`;
           return;
         }
-        body.innerHTML = hdr + list.map(t => `
-          <div class="gt-card gt-tgap" style="${t.hasCogRisk ? 'border-left-color:#d97706; background:rgba(245,158,11,0.11);' : ''}">
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:3px;">
-              <div>
-                <span class="badge badge-stock" style="margin-left:0;">📅 ${escapeHtml(t.ymd)}</span>
-                <span class="badge badge-diff">잔차 +${t.residualSec || 0}초</span>
-                ${t.hasCogRisk ? `<span class="badge badge-alloc">${escapeHtml(t.cogFlags)}</span>` : ''}
+        body.innerHTML = hdr + list.map(t => {
+          const extraDur = fmtPlainDurationSec(t.residualSec || 0);
+          return `
+            <div class="gt-card gt-tgap" style="${t.hasCogRisk ? 'border-left-color:#f59e0b; background:rgba(245,158,11,0.09);' : ''}">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:4px;">
+                <div>
+                  <span class="badge badge-stock" style="margin-left:0;">${escapeHtml(t.ymd)}</span>
+                  <span class="badge badge-diff">평소보다 +${escapeHtml(extraDur)} 지연</span>
+                  ${t.hasCogRisk ? `<span class="badge badge-alloc">${escapeHtml(t.cogFlags)}</span>` : ''}
+                </div>
+                <strong style="font-size:12px; color:#5eead4;">작업자: ${escapeHtml(t.worker)}</strong>
               </div>
-              <strong style="font-size:12px; color:#5eead4;">👷 ${escapeHtml(t.worker)}</strong>
+              <div style="font-size:12.5px; font-weight:900; color:#f8fafc;">${escapeHtml(t.prevLoc)} 적치 후 → [중간 투입 의심] → ${escapeHtml(t.currLoc)}</div>
+              <div style="font-size:11.5px; color:#94a3b8; margin-top:3px;">동반 품목: <b style="color:#e2e8f0;">${escapeHtml(t.skuHint)}</b> · 소요: ${escapeHtml(t.timeWindow)}</div>
+              ${renderCandButtons(t.candLocs)}
             </div>
-            <div style="font-size:12px; font-weight:900; color:#f8fafc;">${escapeHtml(t.prevLoc)} → [미검수 투입의심] → ${escapeHtml(t.currLoc)}</div>
-            <div style="font-size:11px; color:#94a3b8; margin-top:2px;">${escapeHtml(t.timeWindow)} · SKU: ${escapeHtml(t.skuHint)}</div>
-            ${renderCandButtons(t.candLocs)}
-          </div>
-        `).join('');
+          `;
+        }).join('');
       } else if (ghostTraceTab === 'FEFO') {
         const fefoList = ghostTraceData.fefoAnomalies || [];
         const opList = ghostTraceData.operatorMatrix || [];
-        let fefoHtml = `<div style="font-size:12px; font-weight:900; color:#fb7185; margin-bottom:6px;">🧬 FEFO 생존분석 역전 (${fefoList.length}랙 — 더 늦은 유통기한만 출고되고 방치된 랙)</div>`;
+        const hdr = `<div class="gt-guide-banner"><b>선입선출 방치 랙 & 작업자 실수 패턴:</b> 유통기한이 더 빠른데도 출고되지 않고 오래 멈춰 있는 랙은 <b>실물이 다른 칸과 바뀌었을 가능성</b>이 높습니다.</div>`;
+        let fefoHtml = hdr + `<div style="font-size:12px; font-weight:900; color:#fda4af; margin-bottom:6px;">유통기한 빠른데 오래 방치된 랙 (${fefoList.length}건)</div>`;
         if (fefoList.length === 0) {
-          fefoHtml += `<div class="card" style="text-align:center; padding:14px; background:rgba(34,197,94,0.10); color:#4ade80; font-weight:800; font-size:12px; margin-bottom:10px;">✅ FEFO 선입선출 역전 이상 랙 0건</div>`;
+          fefoHtml += `<div class="card" style="text-align:center; padding:14px; background:rgba(34,197,94,0.10); color:#4ade80; font-weight:800; font-size:12px; margin-bottom:10px;">✅ 선입선출 역전 방치 랙 0건</div>`;
         } else {
           fefoHtml += fefoList.map(f => {
             const safeL = String(f.loc || '').replace(/'/g, "\\'");
             return `
               <div class="gt-card gt-fefo">
-                <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:3px;">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:4px;">
                   <div>
-                    <strong style="font-size:13px; color:#fb7185;">${escapeHtml(f.loc)}</strong>
-                    <span class="badge badge-diff">무출고 ${f.stallDays}일</span>
+                    <strong style="font-size:14px; color:#f8fafc;">${escapeHtml(f.loc)}</strong>
+                    <span class="badge badge-diff">${f.stallDays}일째 출고없음</span>
                     <span class="badge badge-alloc">유통 ${escapeHtml(f.expYmd)}</span>
                   </div>
-                  <strong style="font-size:12.5px; color:#f8fafc;">${(Number(f.qty) || 0).toLocaleString()}EA</strong>
+                  <strong style="font-size:13px; color:#7dd3fc;">${(Number(f.qty) || 0).toLocaleString()} EA</strong>
                 </div>
-                <div style="font-size:12px; font-weight:800; color:#f8fafc;">[${escapeHtml(f.skuId)}] ${escapeHtml(f.skuName || '')}</div>
-                <div style="font-size:11px; color:#94a3b8; margin-top:2px;">비교: 더 늦은 유통 <b>${escapeHtml(f.newerLoc)}</b>(${escapeHtml(f.newerExp)}, +${f.expGapDays}일)은 ${escapeHtml(f.newerOut)} 출고됨</div>
-                <div style="display:flex; gap:5px; margin-top:6px;">
-                  <button type="button" class="btn-xs" style="flex:1; background:rgba(225,29,72,0.14); border-color:#fda4af; color:#fb7185;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">🔍 이 랙 즉시실사</button>
-                  <button type="button" class="btn-xs" style="background:rgba(56,189,248,0.10); border-color:#93c5fd; color:#60a5fa;" onclick="jumpGhostLocTo2DMap('${safeL}')">🗺️ 지도</button>
+                <div style="font-size:12px; font-weight:800; color:#e2e8f0;">[${escapeHtml(f.skuId)}] ${escapeHtml(f.skuName || '')}</div>
+                <div style="font-size:11.5px; color:#fca5a5; margin-top:3px;">※ 더 늦은 유통기한(<b>${escapeHtml(f.newerLoc)}</b> · ${escapeHtml(f.newerExp)})은 ${escapeHtml(f.newerOut)}에 먼저 출고됨</div>
+                <div style="display:flex; gap:5px; margin-top:7px;">
+                  <button type="button" class="btn-xs" style="flex:1; padding:7px; background:rgba(239,68,68,0.16); border-color:rgba(248,113,113,0.45); color:#fca5a5;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">🔍 이 랙 즉시실사</button>
+                  <button type="button" class="btn-xs" style="padding:7px 12px; background:rgba(56,189,248,0.12); border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="jumpGhostLocTo2DMap('${safeL}')">🗺️ 지도</button>
                 </div>
                 ${renderSwapButtons(f.swaps)}
               </div>
@@ -17643,18 +17979,21 @@ function onFallbackScanSuccess(decodedText) {
           }).join('');
         }
 
-        let opHtml = `<div style="font-size:12px; font-weight:900; color:#a5b4fc; margin:12px 0 6px 0;">👷 작업자별 오류 지문 행렬 (180일 재이동 수습 패턴)</div>`;
+        let opHtml = `<div style="font-size:12px; font-weight:900; color:#a5b4fc; margin:12px 0 6px 0;">작업자별 재이동 실수 패턴 (최근 180일 기준)</div>`;
         if (opList.length === 0) {
-          opHtml += `<div class="card" style="text-align:center; color:#94a3b8; font-size:11.5px;">작업자 재이동 이력 없음</div>`;
+          opHtml += `<div class="card" style="text-align:center; color:#94a3b8; font-size:11.5px;">분석할 재이동 이력 없음</div>`;
         } else {
           opHtml += opList.slice(0, 15).map(o => `
-            <div class="gt-card gt-excl" style="padding:8px 10px;">
+            <div class="gt-card gt-excl" style="padding:9px 10px;">
               <div style="display:flex; justify-content:space-between; align-items:center;">
-                <strong style="font-size:12.5px; color:#e0e7ff;">👷 ${escapeHtml(o.worker)}</strong>
-                <span style="font-size:11.5px; font-weight:900; color:${o.relocRate >= 5 ? '#dc2626' : '#0369a1'};">수습 ${o.relocs}건 / ${o.putaways}적치 (${o.relocRate}%)</span>
+                <strong style="font-size:13px; color:#f8fafc;">${escapeHtml(o.worker)}</strong>
+                <span style="font-size:11.5px; font-weight:900; color:${o.relocRate >= 5 ? '#fca5a5' : '#7dd3fc'};">재이동 ${o.relocs}건 / 총 ${o.putaways}건 (${o.relocRate}%)</span>
               </div>
-              <div style="font-size:11px; color:#94a3b8; margin-top:3px;">
-                주습관: <b style="color:#a5b4fc;">${escapeHtml(o.topHabit)}</b> · 미러 ${o.mirror} / 등맞댐 ${o.back2back} / ±1단 ${o.tierShift} / 전치 ${o.bayTranspose}
+              <div style="font-size:11.5px; color:#cbd5e1; margin-top:3px;">
+                자주 나는 실수: <b style="color:#a5b4fc;">${escapeHtml(translateHabitPlain(o.topHabit))}</b>
+              </div>
+              <div style="font-size:10.5px; color:#94a3b8; margin-top:2px;">
+                맞은편 ${o.mirror}회 · 뒤쪽랙 ${o.back2back}회 · 위아래칸 ${o.tierShift}회 · 열번호바뀜 ${o.bayTranspose}회
               </div>
             </div>
           `).join('');
@@ -17662,52 +18001,55 @@ function onFallbackScanSuccess(decodedText) {
         body.innerHTML = fefoHtml + opHtml;
       } else if (ghostTraceTab === 'BBGAP') {
         const list = ghostTraceData.bbSerialGaps || [];
+        const hdr = `<div class="gt-guide-banner"><b>파렛트 번호(BB) 중간 누락:</b> 연속으로 적치된 앞·뒤 파렛트 번호 사이에서 <b>중간 번호가 비어 있습니다.</b> 전산 등록 없이 아래 빈칸에 꽂혔을 가능성이 있어 확인이 필요합니다.</div>`;
         if (list.length === 0) {
-          body.innerHTML = `<div class="card" style="text-align:center; padding:22px; background:rgba(34,197,94,0.10); color:#4ade80; font-weight:900;">✅ 연속 적치 사이에서 증발한 BB 채번 공백 0건!</div>`;
+          body.innerHTML = hdr + `<div class="card" style="text-align:center; padding:22px; background:rgba(34,197,94,0.10); color:#4ade80; font-weight:900;">✅ 중간에 누락된 파렛트 번호(BB) 0건!</div>`;
           return;
         }
-        body.innerHTML = list.map(g => {
+        body.innerHTML = hdr + list.map(g => {
           const safeBB = String(g.missingBB || '').replace(/'/g, "\\'");
+          const badgeTxt = g.sev === 'high' ? '누락 의심 높음' : '번호 건너뜀';
           return `
-            <div class="gt-card gt-bbgap" style="${g.sev === 'high' ? 'border-left-color:#dc2626; background:rgba(239,68,68,0.12);' : ''}">
+            <div class="gt-card gt-bbgap" style="${g.sev === 'high' ? 'border-left-color:#ef4444; background:rgba(239,68,68,0.09);' : ''}">
               <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:4px;">
                 <div>
-                  <span class="badge ${g.sev === 'high' ? 'badge-diff' : 'badge-alloc'}" style="margin-left:0;">${escapeHtml(g.badge)}</span>
-                  <span class="badge-date-pill">📅 ${escapeHtml(g.ymd)}</span>
+                  <span class="badge ${g.sev === 'high' ? 'badge-diff' : 'badge-alloc'}" style="margin-left:0;">${badgeTxt}</span>
+                  <span class="badge-date-pill">${escapeHtml(g.ymd)}</span>
                 </div>
-                <strong style="font-size:12.5px; color:#f87171;">${escapeHtml(g.missingBB)}</strong>
+                <strong style="font-size:13px; color:#fca5a5;">${escapeHtml(g.missingBB)}</strong>
               </div>
-              <div style="font-size:11.5px; font-weight:800; color:#f8fafc;">👷 ${escapeHtml(g.worker)} · SKU: ${escapeHtml(g.skuHint)}${g.timeDiffMin >= 0 ? ` (${g.timeDiffMin}분 사이)` : ''}</div>
-              <div style="font-size:11px; color:#94a3b8; margin-top:2px;">앞: ${escapeHtml(g.prevBB)}<br>뒤: ${escapeHtml(g.nextBB)}</div>
+              <div style="font-size:12px; font-weight:800; color:#f8fafc;">작업자: ${escapeHtml(g.worker)} · 품목: ${escapeHtml(g.skuHint)}${g.timeDiffMin >= 0 ? ` (${g.timeDiffMin}분 사이)` : ''}</div>
+              <div style="font-size:11px; color:#94a3b8; margin-top:3px;">직전 적치: ${escapeHtml(g.prevBB)}<br>직후 적치: ${escapeHtml(g.nextBB)}</div>
               ${renderCandButtons(g.candLocs)}
-              <div style="display:flex; gap:5px; margin-top:6px;">
-                <button type="button" class="btn-xs" style="background:rgba(168,85,247,0.12); border-color:#c084fc; color:#d8b4fe;" onclick="quickExcludePalletPrompt('${safeBB}', '')">🅿️ 미사용·파손 제외</button>
+              <div style="display:flex; gap:5px; margin-top:7px;">
+                <button type="button" class="btn-xs" style="background:rgba(168,85,247,0.12); border-color:rgba(192,132,252,0.45); color:#d8b4fe;" onclick="quickExcludePalletPrompt('${safeBB}', '')">미사용·파손 제외</button>
               </div>
             </div>
           `;
         }).join('');
       } else if (ghostTraceTab === 'CANCEL') {
         const list = ghostTraceData.cancelledAllocList || [];
+        const hdr = `<div class="gt-guide-banner"><b>출고(피킹) 취소·미확정 랙:</b> 피커가 출고하러 갔다가 <b>물건이 없거나 다른 품목이 있어 취소</b>된 자리일 확률이 높습니다. 해당 랙과 인접 랙을 바로 확인하세요.</div>`;
         if (list.length === 0) {
-          body.innerHTML = `<div class="card" style="text-align:center; padding:22px; color:#94a3b8; font-size:12px;">수집된 취소·삭제 출고할당 이력이 없습니다.</div>`;
+          body.innerHTML = hdr + `<div class="card" style="text-align:center; padding:22px; color:#94a3b8; font-size:12px;">수집된 출고 취소·미확정 이력이 없습니다.</div>`;
           return;
         }
-        body.innerHTML = list.map(c => {
+        body.innerHTML = hdr + list.map(c => {
           const safeL = String(c.loc || '').replace(/'/g, "\\'");
           return `
             <div class="gt-card gt-cancel">
-              <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:3px;">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap; margin-bottom:4px;">
                 <div>
-                  <span class="badge badge-diff" style="margin-left:0;">❌ 취소 ${c.cancelCount}회</span>
-                  <strong style="font-size:13px; color:#f87171; margin-left:4px;">${escapeHtml(c.loc)}</strong>
+                  <span class="badge badge-diff" style="margin-left:0;">출고취소 ${c.cancelCount}회</span>
+                  <strong style="font-size:14px; color:#f8fafc; margin-left:4px;">${escapeHtml(c.loc)}</strong>
                 </div>
-                <strong style="font-size:12.5px; color:#dc2626;">미확정 ${(Number(c.totalUnpicked) || 0).toLocaleString()}EA</strong>
+                <strong style="font-size:12.5px; color:#fca5a5;">미출고 ${(Number(c.totalUnpicked) || 0).toLocaleString()} EA</strong>
               </div>
-              <div style="font-size:12px; font-weight:800; color:#f8fafc;">[${escapeHtml(c.skuId)}] ${escapeHtml(c.skuName || '')}</div>
-              <div style="font-size:11px; color:#94a3b8; margin-top:2px;">최근: ${escapeHtml(c.lastDt)} · 현재 랙재고: <b>${(Number(c.curLocQty) || 0).toLocaleString()}EA</b>${c.rmk ? ` · ${escapeHtml(c.rmk)}` : ''}</div>
-              <div style="display:flex; gap:4px; margin-top:6px;">
-                <button type="button" class="btn-xs" style="flex:1; background:rgba(20,184,166,0.10); border-color:#5eead4; color:#5eead4;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">🔍 문제랙 확인</button>
-                <button type="button" class="btn-xs" style="background:rgba(56,189,248,0.10); border-color:#93c5fd; color:#60a5fa;" onclick="jumpGhostLocTo2DMap('${safeL}')">🗺️ 지도</button>
+              <div style="font-size:12px; font-weight:800; color:#e2e8f0;">[${escapeHtml(c.skuId)}] ${escapeHtml(c.skuName || '')}</div>
+              <div style="font-size:11px; color:#94a3b8; margin-top:3px;">최근 일시: ${escapeHtml(c.lastDt)} · 현재 전산재고: <b style="color:#7dd3fc;">${(Number(c.curLocQty) || 0).toLocaleString()} EA</b>${c.rmk ? ` · ${escapeHtml(c.rmk)}` : ''}</div>
+              <div style="display:flex; gap:5px; margin-top:7px;">
+                <button type="button" class="btn-xs" style="flex:1; padding:7px; background:rgba(20,184,166,0.14); border-color:rgba(45,212,191,0.45); color:#5eead4;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">🔍 이 랙 즉시확인</button>
+                <button type="button" class="btn-xs" style="padding:7px 12px; background:rgba(56,189,248,0.12); border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="jumpGhostLocTo2DMap('${safeL}')">🗺️ 지도</button>
               </div>
               ${renderSwapButtons(c.swaps)}
             </div>
@@ -17720,39 +18062,39 @@ function onFallbackScanSuccess(decodedText) {
         const asnList = ghostTraceData.pastAsnSuspects || [];
 
         const uploaderHtml = `
-          <div class="card" style="background:rgba(56,189,248,0.10); border:1.5px solid #60a5fa; padding:10px; margin-bottom:9px;">
+          <div class="card" style="background:rgba(56,189,248,0.09); border:1px solid rgba(56,189,248,0.42); padding:10px; margin-bottom:9px;">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
               <div>
-                <div style="font-size:12px; font-weight:900; color:#93c5fd;">⚖️ 2단계: 화주사 납품원장 · 단가표 업로드</div>
-                <div style="font-size:10.5px; color:#94a3b8; margin-top:2px;">
+                <div style="font-size:12.5px; font-weight:900; color:#7dd3fc;">화주사 납품 원장 · 단가표 비교</div>
+                <div style="font-size:11px; color:#94a3b8; margin-top:2px;">
                   ${ghostTraceData.shipperRowTotal > 0
-                    ? `로드됨 ${ghostTraceData.shipperRowTotal}행 · 총 추정손실 <b>${(ghostTraceData.totalEstLossManWon || 0).toLocaleString()}만원</b> · LOT상쇄 ${ghostTraceData.lotSwapCount || 0}건`
-                    : '화주 6개월 납품/출고 엑셀(SKU·수량·단가)을 올리면 파레토 Top 20과 취소ASN 소거가 자동 실행됩니다.'}
+                    ? `비교완료 ${ghostTraceData.shipperRowTotal}행 · 추정 차이액 <b style="color:#fca5a5;">${(ghostTraceData.totalEstLossManWon || 0).toLocaleString()}만원</b> · LOT 오입력 상쇄 ${ghostTraceData.lotSwapCount || 0}건`
+                    : '화주사 6개월 납품 엑셀(SKU·수량·단가)을 올리면 수량 차이 큰 상위 품목과 취소 전표를 자동 분류합니다.'}
                 </div>
               </div>
-              <label class="btn-xs" style="background:#1d4ed8; color:#fff; border-color:#1d4ed8; cursor:pointer; padding:7px 10px;">
+              <label class="btn-xs" style="background:#0284c7; color:#fff; border-color:#38bdf8; cursor:pointer; padding:7px 10px;">
                 📤 엑셀 업로드
                 <input type="file" accept=".xlsx,.xls,.csv" style="display:none;" onchange="handleShipperLedgerExcelUpload(event)">
               </label>
             </div>
-            <div id="gtShipperUploadStatus" style="display:none; font-size:11px; font-weight:800; color:#60a5fa; margin-top:6px;"></div>
+            <div id="gtShipperUploadStatus" style="display:none; font-size:11px; font-weight:800; color:#7dd3fc; margin-top:6px;"></div>
           </div>
         `;
 
         let paretoHtml = '';
         if (massList.length > 0) {
-          paretoHtml = `<div style="font-size:12px; font-weight:900; color:#60a5fa; margin-bottom:6px;">💎 파레토 손실액 Top 20 · LOT상쇄 (${massList.length}건)</div>` +
+          paretoHtml = `<div style="font-size:12px; font-weight:900; color:#7dd3fc; margin-bottom:6px;">납품 대비 누락 의심 상위 품목 (${massList.length}건)</div>` +
             massList.slice(0, 30).map((m, idx) => `
-              <div class="gt-card gt-pareto" style="${m.isLotSwap ? 'border-left-color:#0284c7; background:rgba(56,189,248,0.10);' : (idx < 10 ? 'border-left-color:#dc2626; background:rgba(239,68,68,0.12);' : '')}">
+              <div class="gt-card gt-pareto" style="${m.isLotSwap ? 'border-left-color:#0284c7; background:rgba(56,189,248,0.09);' : (idx < 10 ? 'border-left-color:#ef4444; background:rgba(239,68,68,0.10);' : '')}">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; flex-wrap:wrap;">
                   <div>
                     <span class="badge ${m.isLotSwap ? 'badge-stock' : 'badge-diff'}" style="margin-left:0;">#${idx + 1} ${escapeHtml(m.verdict)}</span>
                   </div>
-                  <strong style="font-size:12.5px; color:#dc2626;">${m.estLossManWon > 0 ? `${m.estLossManWon.toLocaleString()}만원` : `${m.missingQty.toLocaleString()}EA`}</strong>
+                  <strong style="font-size:13px; color:#fca5a5;">${m.estLossManWon > 0 ? `${m.estLossManWon.toLocaleString()}만원` : `${m.missingQty.toLocaleString()} EA`}</strong>
                 </div>
-                <div style="font-size:12px; font-weight:900; color:#f8fafc; margin-top:3px;">[${escapeHtml(m.skuId)}] ${escapeHtml(m.skuName || '')}</div>
-                <div style="font-size:11px; color:#94a3b8; margin-top:2px;">화주 ${m.shipperQty.toLocaleString()} vs WMS적치 ${m.wmsPutawayQty.toLocaleString()} → 차이 <b>${m.missingQty.toLocaleString()}EA</b>${m.cumPct > 0 ? ` · 누적 ${m.cumPct}%` : ''}</div>
-                ${m.otherLocs ? `<div style="font-size:11px; color:#fb923c; font-weight:800; margin-top:2px;">🏢 타층 발견: ${escapeHtml(m.otherLocs)}</div>` : ''}
+                <div style="font-size:12.5px; font-weight:900; color:#f8fafc; margin-top:3px;">[${escapeHtml(m.skuId)}] ${escapeHtml(m.skuName || '')}</div>
+                <div style="font-size:11px; color:#94a3b8; margin-top:2px;">화주납품 ${m.shipperQty.toLocaleString()} vs 창고적치 ${m.wmsPutawayQty.toLocaleString()} → 차이 <b style="color:#fca5a5;">${m.missingQty.toLocaleString()} EA</b>${m.cumPct > 0 ? ` (전체 손실의 누적 ${m.cumPct}%)` : ''}</div>
+                ${m.otherLocs ? `<div style="font-size:11px; color:#fdba74; font-weight:800; margin-top:2px;">타층 발견 위치: ${escapeHtml(m.otherLocs)}</div>` : ''}
                 ${m.cumPct > 0 ? `<div class="gt-pareto-bar"><div class="gt-pareto-fill" style="width:${Math.min(100, m.cumPct)}%;"></div></div>` : ''}
               </div>
             `).join('');
@@ -17761,42 +18103,42 @@ function onFallbackScanSuccess(decodedText) {
         let ofHtml = '';
         const suspectOf = ofList.filter(o => o.is3FPrimary);
         if (ofList.length > 0) {
-          ofHtml = `<div style="font-size:12px; font-weight:900; color:#fb923c; margin:10px 0 6px 0;">🏢 타 층(1F/2F) 교차검증 — 3F 주력 SKU 오적치 의심 (${suspectOf.length} / 전체 ${ofList.length}건)</div>` +
+          ofHtml = `<div style="font-size:12px; font-weight:900; color:#fdba74; margin:10px 0 6px 0;">1층·2층 오적치 의심 — 3층 주력 품목이 다른 층에 등록됨 (${suspectOf.length}건 / 전체 ${ofList.length}건)</div>` +
             (suspectOf.length > 0 ? suspectOf : ofList).slice(0, 30).map(o => `
               <div class="gt-card gt-otherfl">
                 <div style="display:flex; justify-content:space-between; align-items:center; gap:5px;">
-                  <div><span class="badge ${o.is3FPrimary ? 'badge-diff' : 'badge-stock'}" style="margin-left:0;">${escapeHtml(o.floor)}</span> <strong style="font-size:12.5px; color:#fdba74;">${escapeHtml(o.loc)}</strong></div>
-                  <strong style="font-size:12.5px; color:#dc2626;">${(Number(o.qty) || 0).toLocaleString()}EA</strong>
+                  <div><span class="badge ${o.is3FPrimary ? 'badge-diff' : 'badge-stock'}" style="margin-left:0;">${escapeHtml(o.floor)}</span> <strong style="font-size:13px; color:#f8fafc;">${escapeHtml(o.loc)}</strong></div>
+                  <strong style="font-size:12.5px; color:#fca5a5;">${(Number(o.qty) || 0).toLocaleString()} EA</strong>
                 </div>
-                <div style="font-size:12px; font-weight:800; color:#f8fafc; margin-top:2px;">[${escapeHtml(o.skuId)}] ${escapeHtml(o.skuName || '')}</div>
-                <div style="font-size:11px; color:#94a3b8; margin-top:2px;">3F 보유 ${o.cnt3FRacks}랙 · 3F 180일적치 ${o.cnt3FPut}회 · PLT:${escapeHtml(o.palletId || '-')}</div>
+                <div style="font-size:12px; font-weight:800; color:#e2e8f0; margin-top:3px;">[${escapeHtml(o.skuId)}] ${escapeHtml(o.skuName || '')}</div>
+                <div style="font-size:11px; color:#94a3b8; margin-top:2px;">3층 보관 중 ${o.cnt3FRacks}랙 · 3층 적치이력 ${o.cnt3FPut}회 · LOT: ${escapeHtml(o.palletId || '-')}</div>
               </div>
             `).join('');
         }
 
         let outHtml = '';
         if (outList.length > 0) {
-          outHtml = `<div style="font-size:12px; font-weight:900; color:#38bdf8; margin:10px 0 6px 0;">🛰️ 3F 비표준·특수 사각지대 재고 (${outList.length}건 중 상위 15)</div>` +
+          outHtml = `<div style="font-size:12px; font-weight:900; color:#7dd3fc; margin:10px 0 6px 0;">3층 비표준·임시 로케이션 재고 (${outList.length}건 중 상위 15)</div>` +
             outList.slice(0, 15).map(o => `
-              <div class="gt-card" style="border-left-color:#0284c7; background:rgba(56,189,248,0.10);">
+              <div class="gt-card" style="border-left-color:#0284c7; background:rgba(56,189,248,0.09);">
                 <div style="display:flex; justify-content:space-between;">
-                  <strong style="font-size:12px; color:#38bdf8;">${escapeHtml(o.loc)}</strong>
-                  <strong style="font-size:12px; color:#dc2626;">${(Number(o.qty) || 0).toLocaleString()}EA</strong>
+                  <strong style="font-size:12.5px; color:#7dd3fc;">${escapeHtml(o.loc)}</strong>
+                  <strong style="font-size:12.5px; color:#fca5a5;">${(Number(o.qty) || 0).toLocaleString()} EA</strong>
                 </div>
-                <div style="font-size:11.5px; font-weight:800; color:#f8fafc;">[${escapeHtml(o.skuId)}] ${escapeHtml(o.skuName || '')}</div>
+                <div style="font-size:11.5px; font-weight:800; color:#f8fafc; margin-top:2px;">[${escapeHtml(o.skuId)}] ${escapeHtml(o.skuName || '')}</div>
               </div>
             `).join('');
         }
 
-        let asnHtml = `<div style="font-size:12px; font-weight:900; color:#ea580c; margin:10px 0 6px 0;">📋 과거 미마감·부족 ASN (${asnList.length}건${ghostTraceData.cancelledAsnElimCount > 0 ? ` · 취소소거 ${ghostTraceData.cancelledAsnElimCount}` : ''})</div>`;
+        let asnHtml = `<div style="font-size:12px; font-weight:900; color:#fdba74; margin:10px 0 6px 0;">과거 미마감·부족 입고전표 (${asnList.length}건${ghostTraceData.cancelledAsnElimCount > 0 ? ` · 취소전표 ${ghostTraceData.cancelledAsnElimCount}건 제외` : ''})</div>`;
         asnHtml += asnList.slice(0, 40).map(x => `
-          <div class="gt-card gt-asn" style="${x.isShipperCancelled ? 'opacity:0.55; border-left-color:#94a3b8; background:#0f172a;' : ''}">
+          <div class="gt-card gt-asn" style="${x.isShipperCancelled ? 'opacity:0.5; border-left-color:#64748b; background:#0f172a;' : ''}">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; margin-bottom:3px;">
-              <span class="badge ${x.isShipperCancelled ? 'badge-ok' : 'badge-alloc'}" style="margin-left:0;">📅 ${escapeHtml(x.exptYmd)} · ${escapeHtml(x.ioNo)} (${escapeHtml(x.statNm)})</span>
-              <strong style="font-size:12px; color:#dc2626;">미검수 ${(Number(x.shortQty) || 0).toLocaleString()}EA</strong>
+              <span class="badge ${x.isShipperCancelled ? 'badge-ok' : 'badge-alloc'}" style="margin-left:0;">${escapeHtml(x.exptYmd)} · ${escapeHtml(x.ioNo)} (${escapeHtml(x.statNm)})</span>
+              <strong style="font-size:12px; color:#fca5a5;">미검수 ${(Number(x.shortQty) || 0).toLocaleString()} EA</strong>
             </div>
             <div style="font-size:12px; font-weight:900; color:#f8fafc;">[${escapeHtml(x.skuId)}] ${escapeHtml(x.skuName || '')}</div>
-            <div style="font-size:11px; color:#94a3b8; margin-top:2px;">동반구역: <b>${escapeHtml(x.topZones)}</b></div>
+            <div style="font-size:11px; color:#94a3b8; margin-top:2px;">당일 동반 적치 구역: <b style="color:#e2e8f0;">${escapeHtml(x.topZones)}</b></div>
             ${renderCandButtons(x.candLocs)}
           </div>
         `).join('');
@@ -19587,6 +19929,541 @@ function onFallbackScanSuccess(decodedText) {
       const bodyEl = document.getElementById('auditModalScrollBody');
       if (bodyEl) bodyEl.scrollTop = 0;
     };
+
+    // ================= v40.3 One-Click ZIP-to-GitHub Atomic Deploy =================
+    const GH_DEPLOY_CFG_KEY = 'wms_gh_deploy_cfg_v1';
+    let ghStagedFiles = []; // [{ path, bytes: Uint8Array, checked: true, versionHint: '' }]
+    let ghIsDeploying = false;
+    let ghPostDeployTimer = null;
+
+    function detectDefaultGhRepo() {
+      try {
+        const host = String(window.location.hostname || '').toLowerCase();
+        if (host.endsWith('.github.io')) {
+          const owner = host.replace(/\.github\.io$/, '');
+          const segs = String(window.location.pathname || '').split('/').filter(Boolean);
+          const repo = (segs.length > 0 && !segs[0].includes('.')) ? segs[0] : `${owner}.github.io`;
+          return `${owner}/${repo}`;
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function loadGhDeployConfig() {
+      let cfg = { repo: '', branch: 'main', basePath: '', token: '' };
+      try {
+        const raw = localStorage.getItem(GH_DEPLOY_CFG_KEY);
+        if (raw) cfg = Object.assign(cfg, JSON.parse(raw));
+      } catch (e) {}
+      if (!cfg.repo) cfg.repo = detectDefaultGhRepo();
+      if (!cfg.branch) cfg.branch = 'main';
+      return cfg;
+    }
+
+    function saveGhDeployConfig() {
+      const repo = String((document.getElementById('ghCfgRepo') || {}).value || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
+      const branch = String((document.getElementById('ghCfgBranch') || {}).value || 'main').trim() || 'main';
+      const basePath = String((document.getElementById('ghCfgBasePath') || {}).value || '').trim().replace(/^\/+|\/+$/g, '');
+      const token = String((document.getElementById('ghCfgToken') || {}).value || '').trim();
+      const repoEl = document.getElementById('ghCfgRepo');
+      if (repoEl && repoEl.value !== repo) repoEl.value = repo;
+      const cfg = { repo, branch, basePath, token };
+      try { localStorage.setItem(GH_DEPLOY_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      syncGhDeployBadges();
+      return cfg;
+    }
+
+    function syncGhDeployBadges() {
+      const cfg = loadGhDeployConfig();
+      const badge = document.getElementById('ghDeployConnBadge');
+      const ready = !!(cfg.repo && cfg.repo.includes('/') && cfg.token);
+      if (badge) {
+        badge.textContent = ready ? `${cfg.repo} (${cfg.branch})` : '설정 필요';
+        badge.className = ready ? 'badge badge-ok' : 'badge badge-res';
+        badge.style.marginLeft = '0';
+      }
+      const btn = document.getElementById('btnGhDeployRun');
+      const selCnt = ghStagedFiles.filter(f => f.checked).length;
+      if (btn && !ghIsDeploying) {
+        btn.disabled = !(ready && selCnt > 0);
+        btn.textContent = selCnt > 0
+          ? `🚀 선택 ${selCnt}개 파일 GitHub에 바로 커밋·배포`
+          : '🚀 배포할 ZIP·HTML 파일을 먼저 선택하세요';
+      }
+    }
+
+    function toggleGhCfgSection(forceOpen) {
+      const box = document.getElementById('ghCfgFields');
+      const lbl = document.getElementById('ghCfgToggleLbl');
+      if (!box) return;
+      const isHidden = (box.style.display === 'none');
+      const openNow = (typeof forceOpen === 'boolean') ? forceOpen : isHidden;
+      box.style.display = openNow ? 'block' : 'none';
+      if (lbl) lbl.textContent = openNow ? '접기 ▲' : '설정 편집 ▾';
+    }
+
+    function toggleGhTokenVisibility() {
+      const inp = document.getElementById('ghCfgToken');
+      const btn = document.getElementById('btnGhTokenEye');
+      if (!inp) return;
+      const isPw = (inp.type === 'password');
+      inp.type = isPw ? 'text' : 'password';
+      if (btn) btn.textContent = isPw ? '숨김' : '보기';
+    }
+
+    function clearGhDeployToken() {
+      if (!confirm('이 기기에 저장된 GitHub 토큰을 삭제할까요?')) return;
+      const inp = document.getElementById('ghCfgToken');
+      if (inp) inp.value = '';
+      saveGhDeployConfig();
+      showToast('GitHub 토큰이 이 기기에서 삭제되었습니다.');
+    }
+
+    function openGhDeployModal() {
+      isModalOpen = true;
+      const cfg = loadGhDeployConfig();
+      const rEl = document.getElementById('ghCfgRepo');
+      const bEl = document.getElementById('ghCfgBranch');
+      const pEl = document.getElementById('ghCfgBasePath');
+      const tEl = document.getElementById('ghCfgToken');
+      if (rEl) rEl.value = cfg.repo;
+      if (bEl) bEl.value = cfg.branch;
+      if (pEl) pEl.value = cfg.basePath;
+      if (tEl) { tEl.value = cfg.token; tEl.type = 'password'; }
+      const eye = document.getElementById('btnGhTokenEye');
+      if (eye) eye.textContent = '보기';
+
+      // 이미 설정 완료된 경우 설정 영역은 접고 파일 선택이 바로 보이게
+      const isConfigured = !!(cfg.repo && cfg.repo.includes('/') && cfg.token);
+      toggleGhCfgSection(!isConfigured);
+
+      ghStagedFiles = [];
+      const fInp = document.getElementById('ghDeployFileInput');
+      if (fInp) fInp.value = '';
+      renderGhStagedFiles();
+      const logCard = document.getElementById('ghDeployLogCard');
+      if (logCard) logCard.style.display = 'none';
+      syncGhDeployBadges();
+
+      const m = document.getElementById('ghDeployModal');
+      if (m) m.classList.add('open');
+      const sb = document.getElementById('ghDeployScrollBody');
+      if (sb) sb.scrollTop = 0;
+    }
+
+    function closeGhDeployModal() {
+      const m = document.getElementById('ghDeployModal');
+      if (m) m.classList.remove('open');
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => { if (!hasAnyOpenModal()) isModalOpen = false; }, 200);
+      }
+    }
+
+    function appendGhLog(msg, cls) {
+      const card = document.getElementById('ghDeployLogCard');
+      const box = document.getElementById('ghDeployLogBox');
+      if (card) card.style.display = 'block';
+      if (!box) return;
+      const div = document.createElement('div');
+      if (cls) div.className = cls;
+      div.textContent = msg;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearGhLog() {
+      const box = document.getElementById('ghDeployLogBox');
+      if (box) box.innerHTML = '';
+      const act = document.getElementById('ghActionsLink');
+      if (act) act.style.display = 'none';
+      const chkBtn = document.getElementById('btnGhCheckUpdateAfter');
+      if (chkBtn) chkBtn.style.display = 'none';
+    }
+
+    // Pure-JS ZIP parser (STORE + DEFLATE via built-in DecompressionStream, zero CDN dependency)
+    async function inflateRawBytes(u8) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('이 브라우저는 내장 ZIP 해제를 지원하지 않습니다. 크롬을 최신으로 업데이트하거나 .html/.js 파일을 직접 선택해 주세요.');
+      }
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(u8);
+      writer.close();
+      const ab = await new Response(ds.readable).arrayBuffer();
+      return new Uint8Array(ab);
+    }
+
+    async function extractZipEntriesBrowser(arrayBuffer) {
+      const u8 = new Uint8Array(arrayBuffer);
+      const dv = new DataView(arrayBuffer);
+      const len = u8.length;
+      if (len < 22) throw new Error('올바른 ZIP 파일이 아닙니다.');
+
+      // End of Central Directory (0x06054b50) backward search
+      const minPos = Math.max(0, len - 65557);
+      let eocdPos = -1;
+      for (let i = len - 22; i >= minPos; i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) {
+          eocdPos = i;
+          break;
+        }
+      }
+      if (eocdPos < 0) throw new Error('ZIP 중앙 디렉터리를 찾지 못했습니다.');
+
+      const totalEntries = dv.getUint16(eocdPos + 10, true);
+      const cdOffset = dv.getUint32(eocdPos + 16, true);
+      const decoder = new TextDecoder('utf-8');
+      let ptr = cdOffset;
+      const rawEntries = [];
+
+      for (let idx = 0; idx < totalEntries; idx++) {
+        if (ptr + 46 > len || dv.getUint32(ptr, true) !== 0x02014b50) break;
+        const method = dv.getUint16(ptr + 10, true);
+        const compSize = dv.getUint32(ptr + 20, true);
+        const nameLen = dv.getUint16(ptr + 28, true);
+        const extraLen = dv.getUint16(ptr + 30, true);
+        const commentLen = dv.getUint16(ptr + 32, true);
+        const localOff = dv.getUint32(ptr + 42, true);
+        const name = decoder.decode(u8.subarray(ptr + 46, ptr + 46 + nameLen)).replace(/\\/g, '/');
+        ptr += 46 + nameLen + extraLen + commentLen;
+
+        if (!name || name.endsWith('/') || name.startsWith('__MACOSX/') || name.endsWith('/.DS_Store') || name === '.DS_Store') continue;
+        if (localOff + 30 > len || dv.getUint32(localOff, true) !== 0x04034b50) continue;
+
+        const lNameLen = dv.getUint16(localOff + 26, true);
+        const lExtraLen = dv.getUint16(localOff + 28, true);
+        const dataStart = localOff + 30 + lNameLen + lExtraLen;
+        const compBytes = u8.subarray(dataStart, dataStart + compSize);
+
+        let fileBytes;
+        if (method === 0) {
+          fileBytes = new Uint8Array(compBytes);
+        } else if (method === 8) {
+          fileBytes = await inflateRawBytes(compBytes);
+        } else {
+          throw new Error(`지원하지 않는 ZIP 압축방식(${method}): ${name}`);
+        }
+        rawEntries.push({ path: name, bytes: fileBytes });
+      }
+
+      // If all entries live inside a single top-level folder, strip that folder prefix
+      if (rawEntries.length > 0 && rawEntries.every(e => e.path.includes('/'))) {
+        const firstPrefix = rawEntries[0].path.split('/')[0] + '/';
+        if (rawEntries.every(e => e.path.startsWith(firstPrefix))) {
+          rawEntries.forEach(e => { e.path = e.path.slice(firstPrefix.length); });
+        }
+      }
+      return rawEntries;
+    }
+
+    function normalizeDirectUploadName(fname) {
+      const base = String(fname || '').split(/[\\/]/).pop();
+      if (/^index.*\.html?$/i.test(base)) return 'index.html';
+      if (/^sw.*\.js$/i.test(base)) return 'sw.js';
+      if (/^manifest.*\.json$/i.test(base)) return 'manifest.json';
+      return base;
+    }
+
+    function detectVersionFromStaged(entries) {
+      const dec = new TextDecoder('utf-8');
+      for (const e of entries) {
+        if (/sw\.js$/i.test(e.path)) {
+          const txt = dec.decode(e.bytes.subarray(0, 400));
+          const m = txt.match(/SW_VERSION\s*=\s*['"]([^'"]+)['"]/);
+          if (m) return m[1];
+        }
+      }
+      for (const e of entries) {
+        if (/index\.html$/i.test(e.path)) {
+          const txt = dec.decode(e.bytes.subarray(0, 1200));
+          const m = txt.match(/Build:\s*([^\s>]+)/i);
+          if (m) return m[1];
+        }
+      }
+      return '';
+    }
+
+    function isForbiddenSensitiveFile(path, bytes) {
+      if (/\.(ps1|env|pem|key)$/i.test(path)) return '보안상 스크립트/비밀키 파일(.ps1/.env)은 공개 웹 저장소에 업로드할 수 없습니다.';
+      if (/\.(html?|js|json|txt)$/i.test(path)) {
+        const sample = new TextDecoder('utf-8').decode(bytes.subarray(0, Math.min(bytes.length, 250000)));
+        if (sample.includes('USER_PW_CRYPTO') || /\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/.test(sample)) {
+          return '파일 내부에 로그인 암호 또는 GitHub 토큰 패턴이 감지되어 업로드를 차단했습니다.';
+        }
+      }
+      return '';
+    }
+
+    async function handleGhDeployFilePick(event) {
+      const files = Array.from((event && event.target && event.target.files) || []);
+      if (files.length === 0) return;
+
+      ghStagedFiles = [];
+      clearGhLog();
+      try {
+        const collected = new Map();
+        for (const f of files) {
+          const ab = await f.arrayBuffer();
+          if (/\.zip$/i.test(f.name)) {
+            const entries = await extractZipEntriesBrowser(ab);
+            entries.forEach(en => {
+              const norm = en.path.replace(/^\/+/, '');
+              if (norm) collected.set(norm, en.bytes);
+            });
+          } else {
+            const norm = normalizeDirectUploadName(f.name);
+            collected.set(norm, new Uint8Array(ab));
+          }
+        }
+
+        const blocked = [];
+        collected.forEach((bytes, p) => {
+          const err = isForbiddenSensitiveFile(p, bytes);
+          if (err) blocked.push(`${p}: ${err}`);
+          else ghStagedFiles.push({ path: p, bytes, checked: true });
+        });
+
+        // Sort index.html & sw.js first
+        const prio = { 'index.html': 1, 'sw.js': 2, 'manifest.json': 3 };
+        ghStagedFiles.sort((a, b) => (prio[a.path] || 99) - (prio[b.path] || 99) || a.path.localeCompare(b.path));
+
+        if (blocked.length > 0) {
+          showToast('⚠️ 보안 차단 파일이 제외되었습니다.');
+          appendGhLog('🛡️ 보안 차단: ' + blocked.join(' / '), 'gh-log-err');
+        }
+
+        const ver = detectVersionFromStaged(ghStagedFiles);
+        const msgEl = document.getElementById('ghCommitMsgInput');
+        if (msgEl) {
+          msgEl.value = ver ? `Deploy ${ver} (One-Click PWA)` : `Update PWA (${new Date().toISOString().slice(0, 10)})`;
+        }
+        renderGhStagedFiles();
+        syncGhDeployBadges();
+      } catch (err) {
+        showToast('파일 읽기 실패: ' + (err.message || err));
+        appendGhLog('❌ 파일 분석 오류: ' + (err.message || err), 'gh-log-err');
+      }
+    }
+
+    function fmtByteSize(n) {
+      if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + ' MB';
+      if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+      return n + ' B';
+    }
+
+    function toggleGhStagedFile(idx, checked) {
+      if (ghStagedFiles[idx]) ghStagedFiles[idx].checked = !!checked;
+      syncGhDeployBadges();
+    }
+
+    function renderGhStagedFiles() {
+      const box = document.getElementById('ghStagedFilesList');
+      const cntLbl = document.getElementById('ghStageCountLbl');
+      const msgWrap = document.getElementById('ghCommitMsgWrap');
+      if (!box) return;
+      if (cntLbl) cntLbl.textContent = `추출 ${ghStagedFiles.length}건`;
+      if (msgWrap) msgWrap.style.display = ghStagedFiles.length > 0 ? 'block' : 'none';
+      if (ghStagedFiles.length === 0) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = ghStagedFiles.map((f, idx) => `
+        <div class="gh-file-row">
+          <label>
+            <input type="checkbox" ${f.checked ? 'checked' : ''} onchange="toggleGhStagedFile(${idx}, this.checked)">
+            <span class="gh-file-name">${escapeHtml(f.path)}</span>
+          </label>
+          <span class="gh-file-size">${fmtByteSize(f.bytes.length)}</span>
+        </div>
+      `).join('');
+    }
+
+    function uint8ToBase64Chunked(u8) {
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < u8.length; i += chunk) {
+        const sub = u8.subarray(i, Math.min(i + chunk, u8.length));
+        binary += String.fromCharCode.apply(null, sub);
+      }
+      return btoa(binary);
+    }
+
+    async function computeGitBlobSha1(bytes) {
+      const header = new TextEncoder().encode(`blob ${bytes.length}\0`);
+      const combined = new Uint8Array(header.length + bytes.length);
+      combined.set(header, 0);
+      combined.set(bytes, header.length);
+      const hashBuf = await crypto.subtle.digest('SHA-1', combined);
+      return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function ghApiRequest(path, token, method, bodyObj) {
+      const opts = {
+        method: method || 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28'
+        }
+      };
+      if (bodyObj !== undefined) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(bodyObj);
+      }
+      const res = await fetch(`https://api.github.com${path}`, opts);
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        let hint = (data && data.message) ? data.message : `HTTP ${res.status}`;
+        if (res.status === 401) hint = '토큰 인증 실패(401): 토큰 오타 또는 만료 여부를 확인하세요.';
+        else if (res.status === 403) hint = '권한 부족(403): 토큰에 Contents(Read and write) 권한이 필요합니다.';
+        else if (res.status === 404) hint = '저장소/브랜치 없음(404): 아이디/저장소명과 브랜치명을 확인하세요.';
+        throw new Error(hint);
+      }
+      return data;
+    }
+
+    async function testGhDeployConnection() {
+      const cfg = saveGhDeployConfig();
+      if (!cfg.repo || !cfg.repo.includes('/')) { showToast('저장소를 아이디/저장소명 형식으로 입력하세요.'); return; }
+      if (!cfg.token) { showToast('GitHub 개인 토큰(PAT)을 먼저 입력하세요.'); return; }
+      clearGhLog();
+      appendGhLog(`⏳ ${cfg.repo} 연결 확인 중...`, 'gh-log-info');
+      try {
+        const info = await ghApiRequest(`/repos/${cfg.repo}`, cfg.token, 'GET');
+        const canPush = !!(info && info.permissions && info.permissions.push);
+        if (info && info.default_branch) {
+          const bEl = document.getElementById('ghCfgBranch');
+          if (bEl && !bEl.value.trim()) bEl.value = info.default_branch;
+        }
+        saveGhDeployConfig();
+        appendGhLog(`✅ 저장소 확인 성공: ${info.full_name} (기본 브랜치: ${info.default_branch})`, 'gh-log-ok');
+        appendGhLog(canPush ? '✅ 쓰기(Push) 권한 확인됨 — 배포 준비 완료!' : '⚠️ 주의: 이 토큰에 쓰기 권한이 없을 수 있습니다(Contents: Read and write 확인).', canPush ? 'gh-log-ok' : 'gh-log-err');
+        if (canPush) toggleGhCfgSection(false);
+      } catch (err) {
+        appendGhLog('❌ ' + (err.message || err), 'gh-log-err');
+      }
+    }
+
+    async function executeGhOneClickDeploy() {
+      if (ghIsDeploying) return;
+      const cfg = saveGhDeployConfig();
+      if (!cfg.repo || !cfg.repo.includes('/')) { showToast('저장소(아이디/저장소명)를 입력하세요.'); return; }
+      if (!cfg.token) { showToast('GitHub 토큰을 입력하세요.'); return; }
+      const targets = ghStagedFiles.filter(f => f.checked);
+      if (targets.length === 0) { showToast('배포할 파일을 1개 이상 선택하세요.'); return; }
+
+      ghIsDeploying = true;
+      const btn = document.getElementById('btnGhDeployRun');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ GitHub 커밋 중...'; }
+      clearGhLog();
+
+      try {
+        const basePrefix = cfg.basePath ? (cfg.basePath + '/') : '';
+        const commitMsg = String((document.getElementById('ghCommitMsgInput') || {}).value || '').trim() || 'Deploy PWA update';
+
+        appendGhLog(`1/5 브랜치(${cfg.branch}) 최신 커밋 조회 중...`, 'gh-log-info');
+        const refData = await ghApiRequest(`/repos/${cfg.repo}/git/ref/heads/${encodeURIComponent(cfg.branch)}`, cfg.token, 'GET');
+        const baseCommitSha = refData.object.sha;
+
+        const commitData = await ghApiRequest(`/repos/${cfg.repo}/git/commits/${baseCommitSha}`, cfg.token, 'GET');
+        const baseTreeSha = commitData.tree.sha;
+
+        appendGhLog('2/5 기존 파일과 변경 여부(SHA-1) 비교 중...', 'gh-log-info');
+        const existingTree = await ghApiRequest(`/repos/${cfg.repo}/git/trees/${baseTreeSha}?recursive=1`, cfg.token, 'GET');
+        const existingShaMap = new Map();
+        (existingTree.tree || []).forEach(node => {
+          if (node.type === 'blob') existingShaMap.set(node.path, node.sha);
+        });
+
+        const treeItems = [];
+        let skippedCnt = 0;
+        for (const item of targets) {
+          const fullPath = basePrefix + item.path.replace(/^\/+/, '');
+          const localSha = await computeGitBlobSha1(item.bytes);
+          if (existingShaMap.get(fullPath) === localSha) {
+            skippedCnt++;
+            appendGhLog(`   • ${fullPath} — 변경 없음 (건너뜀)`);
+            continue;
+          }
+          appendGhLog(`3/5 업로드 중: ${fullPath} (${fmtByteSize(item.bytes.length)})...`, 'gh-log-info');
+          const blob = await ghApiRequest(`/repos/${cfg.repo}/git/blobs`, cfg.token, 'POST', {
+            content: uint8ToBase64Chunked(item.bytes),
+            encoding: 'base64'
+          });
+          treeItems.push({ path: fullPath, mode: '100644', type: 'blob', sha: blob.sha });
+        }
+
+        if (treeItems.length === 0) {
+          appendGhLog(`✅ 선택한 ${skippedCnt}개 파일 모두 이미 GitHub 최신 상태와 동일합니다!`, 'gh-log-ok');
+          showToast('이미 최신 상태입니다.');
+          return;
+        }
+
+        appendGhLog(`4/5 단일 원자 커밋 생성 중 (${treeItems.length}개 변경 / ${skippedCnt}개 동일)...`, 'gh-log-info');
+        const newTree = await ghApiRequest(`/repos/${cfg.repo}/git/trees`, cfg.token, 'POST', {
+          base_tree: baseTreeSha,
+          tree: treeItems
+        });
+        const newCommit = await ghApiRequest(`/repos/${cfg.repo}/git/commits`, cfg.token, 'POST', {
+          message: commitMsg,
+          tree: newTree.sha,
+          parents: [baseCommitSha]
+        });
+
+        appendGhLog('5/5 브랜치 반영 중...', 'gh-log-info');
+        await ghApiRequest(`/repos/${cfg.repo}/git/refs/heads/${encodeURIComponent(cfg.branch)}`, cfg.token, 'PATCH', {
+          sha: newCommit.sha,
+          force: false
+        });
+
+        appendGhLog(`🎉 배포 커밋 완료! (#${String(newCommit.sha).slice(0, 7)})`, 'gh-log-ok');
+        appendGhLog('⏳ GitHub Pages 빌드 반영까지 보통 40~70초 걸립니다. 잠시 후 상단 업데이트 배너가 자동으로 뜹니다.', 'gh-log-info');
+
+        const actLink = document.getElementById('ghActionsLink');
+        if (actLink) {
+          actLink.href = `https://github.com/${cfg.repo}/actions`;
+          actLink.style.display = 'inline';
+        }
+        const chkBtn = document.getElementById('btnGhCheckUpdateAfter');
+        if (chkBtn) chkBtn.style.display = 'block';
+
+        playBeep(1560, 0.08);
+        showToast(`🚀 GitHub 커밋 완료 (${treeItems.length}파일)! 약 1분 뒤 업데이트 배너가 뜹니다.`);
+
+        // 배포 45초, 75초, 105초 뒤에 자동으로 새 버전 감지 체크
+        if (ghPostDeployTimer) clearTimeout(ghPostDeployTimer);
+        let tries = 0;
+        const pollUpdate = () => {
+          tries++;
+          if (typeof checkRemoteAppUpdate === 'function') checkRemoteAppUpdate(true);
+          if (tries < 4) ghPostDeployTimer = setTimeout(pollUpdate, 30000);
+        };
+        ghPostDeployTimer = setTimeout(pollUpdate, 45000);
+      } catch (err) {
+        appendGhLog('❌ 배포 실패: ' + (err.message || err), 'gh-log-err');
+        showToast('GitHub 배포 실패 — 아래 로그를 확인하세요.');
+      } finally {
+        ghIsDeploying = false;
+        syncGhDeployBadges();
+      }
+    }
+
+    async function triggerPwaCheckAfterDeploy() {
+      showToast('🔄 최신 버전 반영 여부 확인 중...');
+      if (typeof checkRemoteAppUpdate === 'function') {
+        await checkRemoteAppUpdate(true);
+      }
+      setTimeout(() => {
+        const bar = document.getElementById('pwaUpdateBar');
+        if (bar && bar.classList.contains('show')) {
+          closeGhDeployModal();
+          showToast('🆕 새 버전 감지 완료! 상단 [⚡ 지금 업데이트]를 누르세요.');
+        } else {
+          showToast('아직 GitHub Pages 빌드 중입니다. 20초 뒤 다시 눌러주세요.');
+        }
+      }, 900);
+    }
   </script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
 </body>
