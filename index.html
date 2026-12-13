@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-13-v40.0-pda-dark-ui -->
+  <!-- Build: 2026-12-13-v40.1-pda-modals -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -3047,6 +3047,270 @@
       color: #f8fafc;
       box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
     }
+
+    /* =========================================================================
+       v40.1 MODAL PHASE-2 POLISH: STICKY SHEET ARCHITECTURE + DARK PDA FORMS
+       ========================================================================= */
+    /* Flex-column sheet for #auditModal & #inboundItemModal (Sticky Header + Scroll Body + Sticky Footer) */
+    #auditModal, #inboundItemModal {
+      padding: 0;
+      align-items: flex-end;
+    }
+    #auditModal .modal-sheet.v40-flex-sheet,
+    #inboundItemModal .modal-sheet.v40-flex-sheet {
+      display: flex; flex-direction: column;
+      width: 100%; max-width: 580px;
+      height: 92vh; max-height: 92vh;
+      padding: 0; overflow: hidden;
+      border-radius: 18px 18px 0 0;
+      border: 1px solid var(--pda-border-hi);
+      border-bottom: none;
+      background: var(--pda-bg);
+    }
+    .v40-sheet-hdr {
+      flex-shrink: 0;
+      background: var(--pda-surface);
+      border-bottom: 1px solid var(--pda-border-hi);
+      padding: 11px 13px 10px 13px;
+    }
+    .v40-sheet-grabber {
+      width: 36px; height: 4px; border-radius: 99px;
+      background: #334155; margin: 0 auto 9px auto;
+    }
+    .v40-sheet-body {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch;
+      padding: 11px 12px 18px 12px;
+      background: var(--pda-bg);
+    }
+    .v40-sheet-ftr {
+      flex-shrink: 0;
+      background: rgba(17, 24, 39, 0.98);
+      border-top: 1px solid var(--pda-border-hi);
+      padding: 9px 12px calc(10px + env(safe-area-inset-bottom, 0px)) 12px;
+      box-shadow: 0 -6px 20px rgba(0, 0, 0, 0.48);
+    }
+
+    /* Audit Modal Industrial Code Header Banner */
+    .v40-loc-banner {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      background: var(--pda-surface-3);
+      border: 1px solid var(--pda-border-hi);
+      border-left: 4px solid var(--pda-accent);
+      border-radius: 11px;
+      padding: 9px 12px;
+      margin-top: 7px;
+    }
+    .v40-loc-banner-code {
+      font-size: 20px; font-weight: 900; color: var(--pda-text);
+      letter-spacing: 0.4px; font-variant-numeric: tabular-nums;
+      line-height: 1.15;
+    }
+    .v40-loc-banner-sub {
+      font-size: 11px; font-weight: 700; color: var(--pda-sub); margin-top: 2px;
+    }
+
+    /* Section Card inside Modals */
+    .v40-m-card {
+      background: var(--pda-surface);
+      border: 1px solid var(--pda-border-hi);
+      border-radius: 12px;
+      padding: 11px;
+      margin-bottom: 10px;
+    }
+    .v40-m-sec-lbl {
+      display: flex; justify-content: space-between; align-items: center; gap: 6px;
+      font-size: 11px; font-weight: 900; color: var(--pda-sub);
+      letter-spacing: 0.3px; margin-bottom: 8px;
+    }
+
+    /* Tactile Industrial Quantity Stepper & Inputs inside Audit Modal */
+    #auditModal .audit-item-box {
+      background: var(--pda-surface);
+      border: 1px solid var(--pda-border-hi);
+      border-left: 3.5px solid #475569;
+      border-radius: 12px; padding: 11px; margin-bottom: 10px;
+    }
+    #auditModal .audit-item-box.matched {
+      border-color: rgba(34, 197, 94, 0.35);
+      border-left-color: #22c55e;
+      background: rgba(34, 197, 94, 0.06);
+    }
+    #auditModal .audit-item-box.has-diff {
+      border-color: rgba(239, 68, 68, 0.45);
+      border-left-color: #ef4444;
+      background: rgba(239, 68, 68, 0.08);
+    }
+    #auditModal .audit-sys-bar {
+      background: var(--pda-surface-3);
+      border: 1px solid var(--pda-border);
+      border-radius: 9px; padding: 7px 10px;
+      font-size: 12px; font-variant-numeric: tabular-nums;
+    }
+    #auditModal .calc-grid {
+      background: var(--pda-surface-3);
+      border: 1px solid var(--pda-border);
+      border-radius: 10px; padding: 8px;
+      margin-top: 6px;
+    }
+    #auditModal .calc-field input {
+      background: #070b14 !important;
+      border: 1px solid #334155 !important;
+      color: #f8fafc !important;
+      font-size: 16px !important; font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      padding: 8px 4px !important;
+    }
+    #auditModal .calc-op { color: var(--pda-accent); padding-top: 16px; }
+    #auditModal .btn-box-step {
+      background: var(--pda-surface-2); border: 1px solid var(--pda-border-hi);
+      color: #e2e8f0; padding: 6px 2px; border-radius: 7px; font-size: 11px;
+    }
+    #auditModal .btn-box-step:active { background: var(--pda-accent-bg); border-color: var(--pda-accent); color: #fff; }
+    #auditModal .btn-q-match {
+      background: rgba(34, 197, 94, 0.20); border: 1px solid rgba(34, 197, 94, 0.50);
+      color: #86efac; border-radius: 9px; font-size: 12.5px;
+    }
+    #auditModal .btn-q-match:active { background: #16a34a; color: #fff; }
+    #auditModal .btn-q-zero {
+      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.42);
+      color: #fca5a5; border-radius: 9px; font-size: 12px;
+    }
+    #auditModal .btn-q-zero:active { background: #dc2626; color: #fff; }
+
+    .v40-swap-bar {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-bottom: 10px;
+    }
+    .v40-swap-bar button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 9px 8px; border-radius: 10px; font-size: 12px; font-weight: 800; cursor: pointer;
+    }
+    .v40-swap-bar svg { width: 15px; height: 15px; stroke: currentColor; fill: none; stroke-width: 2; }
+
+    /* Dark Tinted Diff Pills & Warning Tags (fixes remaining light-mode pills) */
+    .diff-ok { background: rgba(34, 197, 94, 0.20); color: #86efac; border: 1px solid rgba(34, 197, 94, 0.40); }
+    .diff-plus { background: rgba(56, 189, 248, 0.20); color: #7dd3fc; border: 1px solid rgba(56, 189, 248, 0.40); }
+    .diff-minus { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .audit-warn-tag { background: rgba(239, 68, 68, 0.22); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.45); }
+    .origin-alert { background: rgba(245, 158, 11, 0.18); color: #fde68a; border-color: rgba(245, 158, 11, 0.45); }
+    .st-saving { background: rgba(56, 189, 248, 0.20); color: #7dd3fc; }
+    .st-saved  { background: rgba(34, 197, 94, 0.20); color: #86efac; }
+    .st-dup    { background: rgba(245, 158, 11, 0.20); color: #fde68a; }
+    .st-err    { background: rgba(239, 68, 68, 0.22); color: #fca5a5; }
+    .btn-mini  { background: rgba(239, 68, 68, 0.18); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .ocr-status-box { background: rgba(20, 184, 166, 0.12); border-color: rgba(45, 212, 191, 0.4); color: #5eead4; }
+    .ib-cross-warn { background: rgba(239, 68, 68, 0.16); border-color: rgba(239, 68, 68, 0.45); color: #fca5a5; }
+
+    /* Audit Sticky Footer */
+    .v40-ftr-util {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      margin-bottom: 7px;
+    }
+    .v40-ftr-util .v40-util-btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 6px 10px; border-radius: 8px;
+      border: 1px solid var(--pda-border-hi); background: var(--pda-surface-3);
+      color: #cbd5e1; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .v40-ftr-util .v40-util-btn.kakao {
+      flex: 1; border-color: rgba(250, 204, 21, 0.35);
+      background: rgba(250, 204, 21, 0.10); color: #fde047;
+    }
+    .v40-ftr-util .v40-util-btn svg { width: 14px; height: 14px; stroke: currentColor; fill: none; stroke-width: 2; }
+    .v40-ftr-cta {
+      display: flex; gap: 6px;
+    }
+    .v40-ftr-cta .btn { height: 43px; padding: 0 8px; font-size: 13px; border-radius: 10px; }
+
+    /* === INBOUND ITEM MODAL 3-SUBTAB ARCHITECTURE === */
+    #inboundItemModal .ib-live-summary {
+      background: var(--pda-surface-3);
+      border: 1px solid var(--pda-border-hi);
+      border-radius: 10px; padding: 7px 6px;
+      margin: 8px 0 8px 0;
+    }
+    #inboundItemModal .ib-live-summary .num { font-size: 13px; font-variant-numeric: tabular-nums; }
+    #inboundItemModal .ib-live-summary .lbl { font-size: 9.5px; color: var(--pda-sub); }
+
+    .v40-ib-subtabs {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px;
+      background: var(--pda-surface-3);
+      border: 1px solid var(--pda-border-hi);
+      border-radius: 10px; padding: 3px;
+    }
+    .v40-ib-subtab {
+      display: flex; align-items: center; justify-content: center; gap: 4px;
+      padding: 7px 4px; border: none; border-radius: 7px;
+      background: transparent; color: var(--pda-sub);
+      font-size: 11.5px; font-weight: 800; cursor: pointer;
+      white-space: nowrap; transition: 0.12s;
+    }
+    .v40-ib-subtab.active {
+      background: var(--pda-surface-2); color: var(--pda-accent);
+      box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.42);
+    }
+    .v40-sub-cnt {
+      font-size: 10px; font-weight: 900; padding: 1px 5px; border-radius: 99px;
+      background: rgba(148, 163, 184, 0.16); color: #cbd5e1;
+      font-variant-numeric: tabular-nums;
+    }
+    .v40-sub-cnt.alert { background: rgba(239, 68, 68, 0.28); color: #fca5a5; }
+    .v40-sub-cnt.ok    { background: rgba(56, 189, 248, 0.22); color: #7dd3fc; }
+
+    .v40-ib-pane { display: none; }
+    .v40-ib-pane.active { display: block; }
+
+    /* Collapsible SKU Spec Header inside Inbound Item Tab 1 */
+    .v40-spec-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      cursor: pointer; user-select: none;
+    }
+    .v40-spec-title {
+      font-size: 13px; font-weight: 900; color: var(--pda-text);
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .v40-spec-meta {
+      font-size: 11px; font-weight: 700; color: var(--pda-sub); margin-top: 2px;
+      font-variant-numeric: tabular-nums;
+    }
+    .v40-spec-fields { margin-top: 9px; padding-top: 9px; border-top: 1px solid var(--pda-border-hi); }
+    .v40-spec-fields.collapsed { display: none; }
+
+    /* Inline PDA Alert Nudge Banner inside Tab 1 (jumps to Tab 3 in 1 tap) */
+    .v40-pda-nudge {
+      display: none; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 8px 10px; border-radius: 10px; margin-bottom: 9px;
+      background: rgba(239, 68, 68, 0.14); border: 1px solid rgba(239, 68, 68, 0.45);
+      color: #fca5a5; font-size: 11.5px; font-weight: 800; cursor: pointer;
+    }
+    .v40-pda-nudge.show { display: flex; }
+
+    /* Inbound Pallet Editor Clean Dark Look */
+    #inboundItemModal .ib-plt-editor {
+      background: var(--pda-surface);
+      border: 1px solid var(--pda-border-hi);
+      border-radius: 12px; padding: 11px; margin-bottom: 10px;
+    }
+    #inboundItemModal .ib-full-grid input,
+    #inboundItemModal .ib-partial-grid input {
+      background: #070b14 !important;
+      border-color: #334155 !important;
+      font-variant-numeric: tabular-nums;
+    }
+    #inboundItemModal .ib-plt-preview {
+      background: var(--pda-surface-3);
+      border: 1px solid var(--pda-border-hi);
+      font-variant-numeric: tabular-nums;
+    }
+    #inboundItemModal .ib-section-box {
+      background: var(--pda-surface);
+      border: 1px solid var(--pda-border-hi);
+      border-radius: 12px; padding: 11px; margin-bottom: 10px;
+    }
+    .v40-btn-del-ghost {
+      flex: 0.28; background: rgba(239, 68, 68, 0.12); color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+    }
+    .v40-btn-del-ghost:active { background: #dc2626; color: #fff; }
   </style>
 </head>
 <body>
@@ -3496,130 +3760,147 @@
     </div>
   </div>
 
-  <!-- ================= 모달 2: 재고조사 전산대조 & 실사수량 입력 모달 ================= -->
-  <div id="auditModal" class="modal-backdrop">
-    <div class="modal-sheet">
-      <div class="modal-header">
-        <span class="modal-badge audit" id="auditModalBadge">🔍 재고조사 실사</span>
-        <div style="display:flex; gap:5px; align-items:center;">
-          <button type="button" class="btn-xs" style="border-color:#0f172a; color:#f8fafc; background:#0f172a;" onclick="openLabelPrintFromAudit()">🏷️ 식별표</button>
-          <span class="edit-hint" id="auditModalSubHint">파렛트·라벨 겸용</span>
-        </div>
-      </div>
-
-      <div class="modal-code-input" id="auditModalLocDisplay" style="font-size:22px; padding:10px; margin-bottom:8px; color:#5eead4; border-color:#2dd4bf;">
-        3F-G05-19-03
-      </div>
-
-      <!-- 오차 건 2차 재검수 배너 -->
-      <div id="auditRecheckBanner" class="recheck-banner"></div>
-
-      <!-- 💡 실사 오차 원인 자동 진단 박스 (장기 누적 아카이브 연동) -->
-      <div id="auditDiagBox" class="diag-box diag-ok" style="display:none;"></div>
-
-      <!-- 물건이 다를 때 원터치 교체 / 추가 액션 버튼 -->
-      <div class="swap-action-bar" id="auditSwapActionBar">
-        <button type="button" id="btnSwapToOther" class="btn-swap" onclick="triggerSwapItemMode()">
-          🔄 다른 품목으로 교체
-        </button>
-        <button type="button" id="btnAddFoundItem" class="btn-add-found" onclick="openFoundItemPanel(false)">
-          ➕ 실물 추가 (혼적·미전산)
-        </button>
-      </div>
-
-      <div id="auditModalItemsContainer"></div>
-
-      <!-- 현재 로케이션 30일 이동·적치·출고 경위 바로 보기 -->
-      <div class="hist-inline-wrap" id="auditLocHistoryWrap">
-        <div class="hist-inline-head">
-          <span style="font-size:12px; font-weight:800; color:#f8fafc;" id="auditLocHistTitle">📜 이 자리 전체 이동·변동 경위 (장기 아카이브)</span>
-          <div style="display:flex; gap:5px;">
-            <button type="button" class="btn-xs" style="border-color:#0d9488; color:#5eead4;" id="btnLoadInlineHist" onclick="toggleInlineLocHistory()">경위 불러오기 ▼</button>
-            <button type="button" class="btn-xs" onclick="openHistoryModal(currentAuditLoc)">크게 보기</button>
+  <!-- ================= 모달 2: 재고조사 전산대조 & 실사수량 입력 모달 (v40.1 Dark PDA Sheet) ================= -->
+  <div id="auditModal" class="modal-backdrop" onclick="if(event.target===this) closeAuditModal()">
+    <div class="modal-sheet v40-flex-sheet">
+      <!-- 상단 고정 헤더 -->
+      <div class="v40-sheet-hdr">
+        <div class="v40-sheet-grabber"></div>
+        <div class="modal-header" style="margin-bottom:0;">
+          <span class="modal-badge audit" id="auditModalBadge">재고조사 실사</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <button type="button" class="v40-icon-btn" style="height:29px; font-size:11px; padding:0 8px;" onclick="openLabelPrintFromAudit()">
+              <svg viewBox="0 0 24 24" style="width:14px; height:14px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              <span>식별표</span>
+            </button>
+            <button type="button" class="v40-icon-btn" style="height:29px; min-width:29px; padding:0;" title="닫기" onclick="closeAuditModal()">✕</button>
           </div>
         </div>
-        <div id="auditLocHistSkuPivots" style="padding:0 10px 7px 10px; background:#1e293b; display:none;"></div>
-        <div class="hist-inline-body" id="auditLocHistBody" style="display:none;"></div>
+        <div class="v40-loc-banner">
+          <div style="min-width:0;">
+            <div class="v40-loc-banner-code" id="auditModalLocDisplay">3F-G05-19-03</div>
+            <div class="v40-loc-banner-sub" id="auditModalSubHint">파렛트 · 라벨 겸용 실사</div>
+          </div>
+          <button type="button" class="btn-xs" style="border-color:rgba(56,189,248,0.4); color:#38bdf8; background:rgba(56,189,248,0.10);" onclick="openHistoryModal(currentAuditLoc)">전체 이력</button>
+        </div>
       </div>
 
-      <!-- 등록된 실물(교체/추가) 품목 카드 목록 -->
-      <div id="auditFoundListContainer"></div>
+      <!-- 중앙 스크롤 영역 -->
+      <div class="v40-sheet-body" id="auditModalScrollBody">
+        <!-- 오차 건 2차 재검수 배너 -->
+        <div id="auditRecheckBanner" class="recheck-banner"></div>
 
-      <!-- 실물 라벨(바코드 스캔 + 바코드 없는 라벨 글자 OCR + 검색) 패널 -->
-      <div id="auditExtraWrap" class="found-panel" style="display:none;">
-        <div class="found-panel-head">
-          <span class="found-panel-title" id="foundPanelTitle">📷 실물 라벨 인식 (바코드 · 글자 겸용)</span>
-          <button type="button" class="btn-xs" onclick="closeFoundItemPanel()">닫기 ✕</button>
-        </div>
+        <!-- 실사 오차 원인 자동 진단 박스 -->
+        <div id="auditDiagBox" class="diag-box diag-ok" style="display:none;"></div>
 
-        <div class="phys-btn-row">
-          <button type="button" id="btnPhysicalScanToggle" class="btn-scan-physical" style="flex:1;" onclick="togglePhysicalScan()">
-            📷 바코드 스캔
+        <!-- 원터치 품목 교체 / 실물 추가 바 -->
+        <div class="v40-swap-bar" id="auditSwapActionBar">
+          <button type="button" id="btnSwapToOther" class="btn-swap" onclick="triggerSwapItemMode()">
+            <svg viewBox="0 0 24 24"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+            <span>다른 품목 교체</span>
           </button>
-          <button type="button" id="btnOcrStart" class="btn-ocr-read" onclick="startOcrCameraMode()">
-            🔤 글자 라벨 읽기
+          <button type="button" id="btnAddFoundItem" class="btn-add-found" onclick="openFoundItemPanel(false)">
+            <svg viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            <span>실물 추가 (혼적)</span>
           </button>
         </div>
 
-        <!-- 인라인 카메라 뷰파인더 이동 슬롯 -->
-        <div id="inlineAuditScannerSlot"></div>
+        <!-- 전산 품목 대조 카드 -->
+        <div id="auditModalItemsContainer"></div>
 
-        <!-- 인라인 카메라 보조 도구 (1.0x 배율 전환 · 라이트) -->
-        <div id="inlineCamTools" class="inline-cam-tools" style="display:none;">
-          <button type="button" id="btnInlineZoom" class="btn btn-dark" onclick="cycleInlineZoom()">🔍 1.0x (넓게)</button>
-          <button type="button" id="btnInlineTorch" class="btn btn-dark" onclick="toggleTorch()">🔦 라이트</button>
+        <!-- 등록된 실물(교체/추가) 품목 카드 목록 -->
+        <div id="auditFoundListContainer"></div>
+
+        <!-- 실물 라벨(바코드 스캔 + 글자 OCR + 검색) 패널 -->
+        <div id="auditExtraWrap" class="found-panel" style="display:none;">
+          <div class="found-panel-head">
+            <span class="found-panel-title" id="foundPanelTitle">실물 라벨 인식 (바코드 · 글자 겸용)</span>
+            <button type="button" class="btn-xs" onclick="closeFoundItemPanel()">닫기 ✕</button>
+          </div>
+
+          <div class="phys-btn-row">
+            <button type="button" id="btnPhysicalScanToggle" class="btn-scan-physical" style="flex:1;" onclick="togglePhysicalScan()">
+              📷 바코드 스캔
+            </button>
+            <button type="button" id="btnOcrStart" class="btn-ocr-read" onclick="startOcrCameraMode()">
+              🔤 글자 라벨 읽기
+            </button>
+          </div>
+
+          <div id="inlineAuditScannerSlot"></div>
+
+          <div id="inlineCamTools" class="inline-cam-tools" style="display:none;">
+            <button type="button" id="btnInlineZoom" class="btn btn-dark" onclick="cycleInlineZoom()">🔍 1.0x (넓게)</button>
+            <button type="button" id="btnInlineTorch" class="btn btn-dark" onclick="toggleTorch()">🔦 라이트</button>
+          </div>
+
+          <div id="ocrCaptureBar" class="ocr-capture-bar" style="display:none;">
+            <button type="button" id="btnRunOcrSnap" class="btn btn-audit" style="padding:11px 8px; font-size:13.5px;" onclick="captureAndReadLabelOcr()">
+              📸 지금 라벨 글자 판독
+            </button>
+            <button type="button" class="btn btn-outline" style="flex:0.30; padding:11px 6px;" onclick="stopPhysicalScan(true)">취소</button>
+          </div>
+
+          <div id="ocrStatusBox" class="ocr-status-box"></div>
+          <div id="physicalMatchChoices" style="display:none; margin-bottom:8px;"></div>
+
+          <div class="ac-wrap" style="margin-bottom:0;">
+            <input type="text" id="foundSearchInput"
+                   placeholder="직접 검색: 숫자 3자리(081, 120) · 상품명 · 파렛트ID"
+                   oninput="onFoundSearchInput(this.value)"
+                   autocomplete="off">
+            <div id="foundAcDropdown" class="ac-dropdown"></div>
+          </div>
         </div>
 
-        <!-- 글자 라벨(OCR) 촬영 실행 버튼 바 -->
-        <div id="ocrCaptureBar" class="ocr-capture-bar" style="display:none;">
-          <button type="button" id="btnRunOcrSnap" class="btn btn-audit" style="padding:11px 8px; font-size:14px;" onclick="captureAndReadLabelOcr()">
-            📸 지금 라벨 글자 판독
+        <!-- 현재 로케이션 이동·변동 경위 바로 보기 -->
+        <div class="hist-inline-wrap" id="auditLocHistoryWrap">
+          <div class="hist-inline-head">
+            <span style="font-size:11.5px; font-weight:800; color:#e2e8f0;" id="auditLocHistTitle">이 자리 이동·변동 경위 (장기 아카이브)</span>
+            <div style="display:flex; gap:5px;">
+              <button type="button" class="btn-xs" style="border-color:rgba(45,212,191,0.45); color:#5eead4;" id="btnLoadInlineHist" onclick="toggleInlineLocHistory()">불러오기 ▼</button>
+            </div>
+          </div>
+          <div id="auditLocHistSkuPivots" style="padding:0 10px 7px 10px; background:#1e293b; display:none;"></div>
+          <div class="hist-inline-body" id="auditLocHistBody" style="display:none;"></div>
+        </div>
+
+        <!-- 실사 수량 0일 때 빈자리 자동 등록 연동 옵션 -->
+        <label id="auditAutoEmptyWrap" class="auto-empty-opt" style="display:none;">
+          <input type="checkbox" id="chkAuditAutoEmpty" checked>
+          <span>실물 없음(0) 확인 시 [빈자리 현황]에도 자동 등록</span>
+        </label>
+
+        <!-- 사유 · 메모 카드 -->
+        <div class="v40-m-card" style="margin-bottom:4px;">
+          <div class="v40-m-sec-lbl"><span>불일치 사유 · 메모</span><span style="font-weight:600; opacity:0.7;">원터치 선택</span></div>
+          <div class="chip-wrap" id="auditMemoChips" style="margin-bottom:7px;">
+            <span class="chip" onclick="toggleAuditMemoChip(this, '오적치(자리이동)')">오적치(자리이동)</span>
+            <span class="chip" onclick="toggleAuditMemoChip(this, '전산미반영')">전산미반영</span>
+            <span class="chip" onclick="toggleAuditMemoChip(this, '출고미차감')">출고미차감</span>
+            <span class="chip" onclick="toggleAuditMemoChip(this, '파손/보류')">파손/보류</span>
+            <span class="chip" onclick="toggleAuditMemoChip(this, '혼적')">혼적</span>
+          </div>
+          <input type="text" id="auditModalMemo" placeholder="특이사항 메모 입력 (선택)" style="padding:8px 10px; font-size:12.5px;">
+        </div>
+      </div>
+
+      <!-- 하단 고정 액션 푸터 -->
+      <div class="v40-sheet-ftr">
+        <div class="v40-ftr-util">
+          <button type="button" class="v40-util-btn kakao" onclick="copyCurrentAuditKakaoReport()">
+            <svg viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+            <span>카톡 보고 복사</span>
           </button>
-          <button type="button" class="btn btn-outline" style="flex:0.30; padding:11px 6px;" onclick="stopPhysicalScan(true)">취소</button>
+          <button type="button" id="btnModalFlowToggle" class="flow-order-btn" style="padding:6px 10px; font-size:11.5px;" onclick="toggleAuditFlowOrder()">
+            ↕ 단수우선
+          </button>
         </div>
-
-        <div id="ocrStatusBox" class="ocr-status-box"></div>
-
-        <!-- 스캔/OCR 결과 다중 후보 선택 영역 -->
-        <div id="physicalMatchChoices" style="display:none; margin-bottom:8px;"></div>
-
-        <div class="ac-wrap">
-          <input type="text" id="foundSearchInput"
-                 placeholder="직접 검색: 숫자 3자리(081, 120) · 상품명 · 파렛트ID"
-                 oninput="onFoundSearchInput(this.value)"
-                 autocomplete="off">
-          <div id="foundAcDropdown" class="ac-dropdown"></div>
+        <div class="v40-ftr-cta">
+          <button type="button" class="btn btn-outline" style="flex:0.32;" onclick="closeAuditModal()">닫기</button>
+          <button type="button" id="btnAuditSaveOnly" class="btn btn-audit" style="flex:0.46;" onclick="submitAuditResult(false)">저장</button>
+          <button type="button" id="btnAuditSaveNext" class="btn btn-next-save" style="flex:0.86;" onclick="submitAuditResult(true)">저장 + 다음 ▶</button>
         </div>
-      </div>
-
-      <!-- 실사 수량 0일 때 빈자리 현황 자동 등록 연동 옵션 -->
-      <label id="auditAutoEmptyWrap" class="auto-empty-opt" style="display:none;">
-        <input type="checkbox" id="chkAuditAutoEmpty" checked>
-        <span>📋 실물 없음(0) 확인 시 [빈자리 현황]에도 자동 등록</span>
-      </label>
-
-      <!-- 불일치 사유 원터치 칩 -->
-      <div class="chip-wrap" id="auditMemoChips">
-        <span class="chip" onclick="toggleAuditMemoChip(this, '오적치(자리이동)')">오적치(자리이동)</span>
-        <span class="chip" onclick="toggleAuditMemoChip(this, '전산미반영')">전산미반영</span>
-        <span class="chip" onclick="toggleAuditMemoChip(this, '출고미차감')">출고미차감</span>
-        <span class="chip" onclick="toggleAuditMemoChip(this, '파손/보류')">파손/보류</span>
-        <span class="chip" onclick="toggleAuditMemoChip(this, '혼적')">혼적</span>
-      </div>
-      <input type="text" id="auditModalMemo" placeholder="특이사항 메모 (선택)" style="margin-bottom:12px;">
-
-      <div class="row-flex" style="gap:6px; margin-bottom:8px;">
-        <button type="button" class="btn-kakao-copy" style="margin-bottom:0; flex:1;" onclick="copyCurrentAuditKakaoReport()">
-          💬 카톡 보고 복사
-        </button>
-        <button type="button" id="btnModalFlowToggle" class="flow-order-btn" style="padding:9px 10px; font-size:12px;" onclick="toggleAuditFlowOrder()">
-          ↕ 단수우선
-        </button>
-      </div>
-      <div class="row-flex" style="gap:6px;">
-        <button type="button" class="btn btn-outline" style="flex:0.30; padding:12px 4px;" onclick="closeAuditModal()">닫기</button>
-        <button type="button" id="btnAuditSaveOnly" class="btn btn-audit" style="flex:0.48; padding:12px 6px;" onclick="submitAuditResult(false)">⚡ 저장</button>
-        <button type="button" id="btnAuditSaveNext" class="btn btn-next-save" style="flex:0.82; padding:12px 6px; font-size:13px;" onclick="submitAuditResult(true)">⚡ 저장 + 다음 ▶</button>
       </div>
     </div>
   </div>
@@ -3748,7 +4029,7 @@
         </label>
       </div>
 
-      <div id="consolSummaryBar" style="font-size:12px; font-weight:800; color:#d8b4fe; background:#f5f3ff; border:1px solid #ddd6fe; border-radius:8px; padding:7px 10px; margin-bottom:8px;">
+      <div id="consolSummaryBar" style="font-size:12px; font-weight:800; color:#d8b4fe; background:rgba(168,85,247,0.14); border:1px solid rgba(168,85,247,0.42); border-radius:8px; padding:7px 10px; margin-bottom:8px;">
         분석 중...
       </div>
 
@@ -3931,279 +4212,328 @@
     </div>
   </div>
 
-  <!-- ================= 모달 7: 입고 품목 상세 (파렛트 누적 · 완박스/잔량박스 구분 · 사진 · 적치선점) ================= -->
-  <div id="inboundItemModal" class="modal-backdrop">
-    <div class="modal-sheet" style="max-height:94vh; padding:13px;">
-      <div class="modal-header">
-        <span class="modal-badge" style="background:rgba(56,189,248,0.16); color:#60a5fa;" id="ibItemModalBadge">📦 입고 품목 검수</span>
-        <div style="display:flex; gap:4px; align-items:center; flex-wrap:wrap; justify-content:flex-end;">
-          <button type="button" class="btn-xs" style="background:#0f172a; color:#fff; border-color:#0f172a;" onclick="openLabelPrintFromInboundItem(-1)">🏷️ 식별표</button>
-          <select id="ibEditType" style="padding:4px 5px; border:1px solid #cbd5e1; border-radius:6px; font-size:11px; font-weight:800;">
-            <option value="일반입고">일반입고</option>
-            <option value="재고이관">재고이관</option>
-            <option value="회수">회수</option>
-          </select>
-          <button type="button" class="btn-xs" onclick="closeInboundItemModal()">✕</button>
+  <!-- ================= 모달 7: 입고 품목 상세 (v40.1 Dark PDA 3-Tab Sheet) ================= -->
+  <div id="inboundItemModal" class="modal-backdrop" onclick="if(event.target===this) closeInboundItemModal()">
+    <div class="modal-sheet v40-flex-sheet">
+      <!-- 상단 고정 헤더 + 실시간 집계 바 + 3분할 서브탭 -->
+      <div class="v40-sheet-hdr" style="padding-bottom:8px;">
+        <div class="v40-sheet-grabber"></div>
+        <div class="modal-header" style="margin-bottom:0;">
+          <span class="modal-badge" id="ibItemModalBadge">입고 품목 검수</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <select id="ibEditType" style="padding:4px 7px; font-size:11px; font-weight:800; height:29px;">
+              <option value="일반입고">일반입고</option>
+              <option value="재고이관">재고이관</option>
+              <option value="회수">회수</option>
+            </select>
+            <button type="button" class="v40-icon-btn" style="height:29px; font-size:11px; padding:0 8px;" onclick="openLabelPrintFromInboundItem(-1)">
+              <svg viewBox="0 0 24 24" style="width:14px; height:14px;"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>
+              <span>식별표</span>
+            </button>
+            <button type="button" class="v40-icon-btn" style="height:29px; min-width:29px; padding:0;" title="닫기" onclick="closeInboundItemModal()">✕</button>
+          </div>
+        </div>
+
+        <!-- 실시간 누적 집계 바 (어느 서브탭에서도 상시 표시) -->
+        <div class="ib-live-summary" id="ibItemLiveSummary">
+          <div>
+            <div class="num" id="ibSumPlt" style="color:#5eead4;">0 PLT</div>
+            <div class="lbl">누적 파렛트</div>
+          </div>
+          <div>
+            <div class="num" id="ibSumFull" style="color:#93c5fd;">0박스</div>
+            <div class="lbl" id="ibSumFullEa">완박스 0EA</div>
+          </div>
+          <div>
+            <div class="num" id="ibSumPartial" style="color:#fdba74;">0박스</div>
+            <div class="lbl" id="ibSumPartialEa">잔량 0EA</div>
+          </div>
+          <div>
+            <div class="num" id="ibSumDiff" style="color:#4ade80;">0 EA</div>
+            <div class="lbl" id="ibSumDiffLbl">총 실입고</div>
+          </div>
+        </div>
+
+        <!-- 3-Segment 내부 탭 스위처 -->
+        <div class="v40-ib-subtabs" id="ibItemSubTabs">
+          <button type="button" class="v40-ib-subtab active" data-ibsub="PALLET" onclick="setIbItemSubTab('PALLET')">
+            <span>수량 · 파렛트</span><span class="v40-sub-cnt ok" id="v40IbSubCntPlt">0</span>
+          </button>
+          <button type="button" class="v40-ib-subtab" data-ibsub="ISSUE" onclick="setIbItemSubTab('ISSUE')">
+            <span>이상 · 사진</span><span class="v40-sub-cnt" id="v40IbSubCntIss">0</span>
+          </button>
+          <button type="button" class="v40-ib-subtab" data-ibsub="PDA" onclick="setIbItemSubTab('PDA')">
+            <span>PDA · A4 · 적치</span><span class="v40-sub-cnt" id="v40IbSubCntPda">0</span>
+          </button>
         </div>
       </div>
 
-      <!-- 품목 기본 정보 -->
-      <div class="ib-section-box" style="padding:9px; background:#0f172a;">
-        <div class="row-flex" style="gap:6px; margin-bottom:6px;">
-          <div style="flex:0.9;">
-            <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">SKU ID</label>
-            <input type="text" id="ibEditSkuId" placeholder="예: GLMX124_V02" style="padding:7px 8px; font-size:13px; font-weight:800; text-transform:uppercase;" oninput="refreshInboundItemCrossCheck()">
+      <!-- 중앙 스크롤 영역 -->
+      <div class="v40-sheet-body" id="ibItemScrollBody">
+
+        <!-- ==================== 서브탭 1: 수량 · 파렛트 ==================== -->
+        <div id="ibSubPane_PALLET" class="v40-ib-pane active">
+          <!-- PDA 감사 경고 1줄 바로가기 배너 (경고 발생 시에만 표시) -->
+          <div id="v40IbPdaNudge" class="v40-pda-nudge" onclick="setIbItemSubTab('PDA')">
+            <span id="v40IbPdaNudgeTxt">⚠️ PDA 자동 감사 경고가 감지되었습니다</span>
+            <span style="white-space:nowrap; font-size:11px;">확인 →</span>
           </div>
-          <div style="flex:1.1;">
-            <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">바코드 (선택)</label>
-            <input type="text" id="ibEditBarcode" placeholder="880..." style="padding:7px 8px; font-size:12.5px;">
-          </div>
-        </div>
-        <div style="margin-bottom:6px;">
-          <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">SKU명 (상품명)</label>
-          <input type="text" id="ibEditSkuName" placeholder="상품명 입력" style="padding:7px 8px; font-size:13px; font-weight:700;">
-        </div>
-        <div class="row-flex" style="gap:6px;">
-          <div style="flex:1;">
-            <label style="display:block; font-size:10.5px; font-weight:800; color:#60a5fa; margin-bottom:2px;">박스 입수 (EA/박스)</label>
-            <input type="number" id="ibEditPack" min="1" value="1" style="padding:7px 8px; font-size:14px; font-weight:900; text-align:center;" oninput="onIbItemSpecChanged()">
-          </div>
-          <div style="flex:1;">
-            <label style="display:block; font-size:10.5px; font-weight:800; color:#5eead4; margin-bottom:2px;">ASN 등록수량 (EA · 0=미등록)</label>
-            <input type="number" id="ibEditAsnQty" min="0" value="0" style="padding:7px 8px; font-size:14px; font-weight:900; text-align:center;" oninput="onIbItemSpecChanged()">
-          </div>
-        </div>
-      </div>
 
-      <!-- 기존 창고 전산재고 교차 확인 (입수 불일치 · 유통기한 역전 FEFO 경고) -->
-      <div id="ibCrossCheckBox" class="ib-cross-box"></div>
-
-      <!-- 📱 PDA 실시간 검수 내역 (WMS 자동 연동 · 차수별 완/잔량 환산 & 식별표) -->
-      <div id="ibPdaLiveBox" class="ib-pda-detail-box" style="display:none;"></div>
-
-      <!-- 🛡️ PDA 수기 EA · 날짜 · LOT · 증빙 6대 자동 감사 결과 -->
-      <div id="ibPdaAuditBox" class="ib-audit-box" style="display:none;"></div>
-
-      <!-- 📄 화주 A4 파렛트 부착표 OCR 판독 ↔ PDA 실시간 대조 -->
-      <div id="ibA4CompareBox" class="a4-cmp-box">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
-          <span style="font-size:12px; font-weight:900; color:#38bdf8;">📄 화주 A4 부착표 ↔ PDA 자동 대조</span>
-          <div style="display:flex; gap:4px; align-items:center;">
-            <label class="btn-xs" style="background:#0284c7; color:#fff; border-color:#0284c7; cursor:pointer;">
-              📸 A4 표 촬영·대조
-              <input type="file" id="ibA4OcrFileInput" accept="image/*" capture="environment" style="display:none;" onchange="handleIbA4SheetPhotoOcr(event)">
-            </label>
-            <label class="btn-xs" style="border-color:#0284c7; color:#38bdf8; background:#111827; cursor:pointer;">
-              🖼️ 앨범
-              <input type="file" id="ibA4OcrGalInput" accept="image/*" style="display:none;" onchange="handleIbA4SheetPhotoOcr(event)">
-            </label>
-          </div>
-        </div>
-        <div id="ibA4CompareResult" style="font-size:11px; color:#94a3b8; margin-top:4px;">
-          이상 의심 파렛트의 <b>A4 부착표</b>를 촬영하면 품목코드·박스수·내입수·총수량·제조일·유통기한·LOT를 자동 추출해 PDA 값과 즉시 비교합니다.
-        </div>
-      </div>
-
-      <!-- 실시간 누적 집계 바 (완박스 vs 잔량박스 구분) -->
-      <div class="ib-live-summary" id="ibItemLiveSummary">
-        <div>
-          <div class="num" id="ibSumPlt" style="color:#5eead4;">0 PLT</div>
-          <div class="lbl">누적 파렛트</div>
-        </div>
-        <div>
-          <div class="num" id="ibSumFull" style="color:#93c5fd;">0박스</div>
-          <div class="lbl" id="ibSumFullEa">완박스 0EA</div>
-        </div>
-        <div>
-          <div class="num" id="ibSumPartial" style="color:#fdba74;">0박스</div>
-          <div class="lbl" id="ibSumPartialEa">잔량 0EA</div>
-        </div>
-        <div>
-          <div class="num" id="ibSumDiff" style="color:#4ade80;">0 EA</div>
-          <div class="lbl" id="ibSumDiffLbl">총 실입고</div>
-        </div>
-      </div>
-
-      <!-- 파렛트 1개 추가/수정 입력 카드 -->
-      <div class="ib-plt-editor" id="ibPalletEditorCard">
-        <div class="ib-sub-title" style="color:#f8fafc; margin-bottom:8px;">
-          <span id="ibPltFormTitle">➕ 1번 파렛트 입력</span>
-          <div style="display:flex; gap:4px;">
-            <button type="button" class="btn-xs" style="border-color:#0d9488; color:#5eead4;" onclick="startIbItemLabelOcr()">🔤 라벨읽기</button>
-            <button type="button" id="btnIbPltCancelEdit" class="btn-xs" style="display:none;" onclick="resetIbPalletForm()">수정 취소</button>
-          </div>
-        </div>
-
-        <!-- 인라인 OCR 슬롯 (품목 상세 모달 내부) -->
-        <div id="inlineIbItemScannerSlot"></div>
-        <div id="ibItemOcrBar" class="ocr-capture-bar" style="display:none;">
-          <button type="button" id="btnIbItemRunOcr" class="btn btn-audit" style="padding:9px 6px; font-size:13px;" onclick="captureIbItemPalletOcr()">📸 라벨 LOT·유통기한 판독</button>
-          <button type="button" class="btn btn-outline" style="flex:0.32; padding:9px 6px;" onclick="stopInboundScanner()">취소</button>
-        </div>
-
-        <!-- ① 완박스 입력 영역 -->
-        <div class="ib-zone-full">
-          <div class="ib-sub-title" style="color:#93c5fd;">
-            <span>📦 완박스 수량 (한 층 × 단수 + 상단 완박스)</span>
-            <span id="ibPltFullCalcLbl" style="font-size:11px;">0 완박스</span>
-          </div>
-          <div class="ib-full-grid">
-            <div>
-              <label style="color:#93c5fd;">한 층</label>
-              <input type="number" id="ibPltLayers" min="0" placeholder="8" oninput="recalcIbPalletFromGrid()">
+          <!-- 접이식 품목 기본 정보 카드 -->
+          <div class="ib-section-box" style="padding:10px;">
+            <div class="v40-spec-head" onclick="toggleIbSpecFields()">
+              <div style="min-width:0;">
+                <div class="v40-spec-title" id="v40IbSpecHeadline">품목 기본 정보</div>
+                <div class="v40-spec-meta" id="v40IbSpecMeta">입수 1EA · ASN 0EA</div>
+              </div>
+              <span class="btn-xs" id="v40IbSpecToggleLbl" style="font-size:11px;">편집 ▾</span>
             </div>
-            <div class="pcalc-op">×</div>
-            <div>
-              <label style="color:#93c5fd;">단수</label>
-              <input type="number" id="ibPltTiers" min="0" placeholder="5" oninput="recalcIbPalletFromGrid()">
-            </div>
-            <div class="pcalc-op">+</div>
-            <div>
-              <label style="color:#93c5fd;">상단완박스</label>
-              <input type="number" id="ibPltTopFull" min="0" value="0" oninput="recalcIbPalletFromGrid()">
-            </div>
-            <div class="pcalc-op">=</div>
-            <div>
-              <label style="color:#60a5fa;">완박스(직접)</label>
-              <input type="number" id="ibPltFullBoxes" min="0" value="0" oninput="updateIbPalletPreview()">
+            <div id="v40IbSpecFields" class="v40-spec-fields">
+              <div class="row-flex" style="gap:6px; margin-bottom:6px;">
+                <div style="flex:0.9;">
+                  <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">SKU ID</label>
+                  <input type="text" id="ibEditSkuId" placeholder="예: GLMX124_V02" style="padding:7px 8px; font-size:13px; font-weight:800; text-transform:uppercase;" oninput="refreshInboundItemCrossCheck(); syncV40IbSpecSummary();">
+                </div>
+                <div style="flex:1.1;">
+                  <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">바코드 (선택)</label>
+                  <input type="text" id="ibEditBarcode" placeholder="880..." style="padding:7px 8px; font-size:12.5px;">
+                </div>
+              </div>
+              <div style="margin-bottom:6px;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">SKU명 (상품명)</label>
+                <input type="text" id="ibEditSkuName" placeholder="상품명 입력" style="padding:7px 8px; font-size:13px; font-weight:700;" oninput="syncV40IbSpecSummary()">
+              </div>
+              <div class="row-flex" style="gap:6px;">
+                <div style="flex:1;">
+                  <label style="display:block; font-size:10.5px; font-weight:800; color:#38bdf8; margin-bottom:2px;">박스 입수 (EA/박스)</label>
+                  <input type="number" id="ibEditPack" min="1" value="1" style="padding:7px 8px; font-size:14px; font-weight:900; text-align:center;" oninput="onIbItemSpecChanged(); syncV40IbSpecSummary();">
+                </div>
+                <div style="flex:1;">
+                  <label style="display:block; font-size:10.5px; font-weight:800; color:#5eead4; margin-bottom:2px;">ASN 등록수량 (EA · 0=미등록)</label>
+                  <input type="number" id="ibEditAsnQty" min="0" value="0" style="padding:7px 8px; font-size:14px; font-weight:900; text-align:center;" oninput="onIbItemSpecChanged(); syncV40IbSpecSummary();">
+                </div>
+              </div>
             </div>
           </div>
-        </div>
 
-        <!-- ② 상단 잔량박스(완박스 아님) 별도 구분 입력 영역 -->
-        <div class="ib-zone-partial">
-          <div class="ib-sub-title" style="color:#fb923c;">
-            <span>🔸 상단 잔량박스 (완박스 아닌 끝수/오픈박스)</span>
-            <button type="button" class="btn-xs" style="border-color:#fdba74; color:#fb923c; background:#111827;" onclick="clearIbPartialInputs()">잔량 없음</button>
-          </div>
-          <div class="ib-partial-grid">
-            <div>
-              <label style="color:#fb923c;">잔량박스 수</label>
-              <input type="number" id="ibPltPartialBoxes" min="0" value="0" oninput="updateIbPalletPreview()">
+          <!-- 파렛트 1개 추가/수정 입력 카드 -->
+          <div class="ib-plt-editor" id="ibPalletEditorCard">
+            <div class="ib-sub-title" style="color:#f8fafc; margin-bottom:8px;">
+              <span id="ibPltFormTitle">➕ 1번 파렛트 입력</span>
+              <div style="display:flex; gap:4px;">
+                <button type="button" class="btn-xs" style="border-color:rgba(45,212,191,0.45); color:#5eead4;" onclick="startIbItemLabelOcr()">라벨 OCR</button>
+                <button type="button" id="btnIbPltCancelEdit" class="btn-xs" style="display:none;" onclick="resetIbPalletForm()">수정 취소</button>
+              </div>
             </div>
-            <div>
-              <label style="color:#fb923c;">잔량 내 EA 합계</label>
-              <input type="number" id="ibPltPartialEa" min="0" value="0" placeholder="예: 19" oninput="onIbPartialEaInput()">
+
+            <!-- 인라인 OCR 슬롯 -->
+            <div id="inlineIbItemScannerSlot"></div>
+            <div id="ibItemOcrBar" class="ocr-capture-bar" style="display:none;">
+              <button type="button" id="btnIbItemRunOcr" class="btn btn-audit" style="padding:9px 6px; font-size:13px;" onclick="captureIbItemPalletOcr()">📸 라벨 LOT·유통기한 판독</button>
+              <button type="button" class="btn btn-outline" style="flex:0.32; padding:9px 6px;" onclick="stopInboundScanner()">취소</button>
             </div>
-            <div>
-              <label style="color:#fdba74;">잔량 메모</label>
-              <input type="text" id="ibPltPartialNote" placeholder="예: 상단19EA" style="font-size:12px !important; font-weight:700;">
+
+            <!-- ① 완박스 입력 영역 -->
+            <div class="ib-zone-full">
+              <div class="ib-sub-title" style="color:#7dd3fc;">
+                <span>완박스 수량 (한 층 × 단수 + 상단)</span>
+                <span id="ibPltFullCalcLbl" style="font-size:11px; font-variant-numeric:tabular-nums;">0 완박스</span>
+              </div>
+              <div class="ib-full-grid">
+                <div>
+                  <label style="color:#93c5fd;">한 층</label>
+                  <input type="number" id="ibPltLayers" min="0" placeholder="8" oninput="recalcIbPalletFromGrid()">
+                </div>
+                <div class="pcalc-op">×</div>
+                <div>
+                  <label style="color:#93c5fd;">단수</label>
+                  <input type="number" id="ibPltTiers" min="0" placeholder="5" oninput="recalcIbPalletFromGrid()">
+                </div>
+                <div class="pcalc-op">+</div>
+                <div>
+                  <label style="color:#93c5fd;">상단완박스</label>
+                  <input type="number" id="ibPltTopFull" min="0" value="0" oninput="recalcIbPalletFromGrid()">
+                </div>
+                <div class="pcalc-op">=</div>
+                <div>
+                  <label style="color:#38bdf8;">완박스</label>
+                  <input type="number" id="ibPltFullBoxes" min="0" value="0" oninput="updateIbPalletPreview()">
+                </div>
+              </div>
+            </div>
+
+            <!-- ② 상단 잔량박스 별도 구분 입력 영역 -->
+            <div class="ib-zone-partial">
+              <div class="ib-sub-title" style="color:#fdba74;">
+                <span>상단 잔량박스 (끝수 · 오픈박스)</span>
+                <button type="button" class="btn-xs" style="border-color:rgba(251,146,60,0.45); color:#fdba74; background:rgba(249,115,22,0.12);" onclick="clearIbPartialInputs()">잔량 없음</button>
+              </div>
+              <div class="ib-partial-grid">
+                <div>
+                  <label style="color:#fdba74;">잔량박스</label>
+                  <input type="number" id="ibPltPartialBoxes" min="0" value="0" oninput="updateIbPalletPreview()">
+                </div>
+                <div>
+                  <label style="color:#fdba74;">잔량 EA 합계</label>
+                  <input type="number" id="ibPltPartialEa" min="0" value="0" placeholder="19" oninput="onIbPartialEaInput()">
+                </div>
+                <div>
+                  <label style="color:#fb923c;">잔량 메모</label>
+                  <input type="text" id="ibPltPartialNote" placeholder="상단19EA" style="font-size:12px !important; font-weight:700;">
+                </div>
+              </div>
+              <div id="ibPartialWarnMsg" style="display:none; font-size:11px; color:#fca5a5; font-weight:800; margin-top:5px;"></div>
+            </div>
+
+            <!-- ③ 제조 LOT & 유통기한 -->
+            <div class="row-flex" style="gap:6px; margin-bottom:8px;">
+              <div style="flex:1;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#38bdf8; margin-bottom:2px;">제조 LOT (파렛트ID)</label>
+                <input type="text" id="ibPltLot" placeholder="예: CGG011" style="padding:7px 8px; font-size:13px; font-weight:800; text-transform:uppercase;">
+              </div>
+              <div style="flex:1;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#38bdf8; margin-bottom:2px;">유통기한 (8자리 자동변환)</label>
+                <input type="text" id="ibPltExp" placeholder="2029-07-09" style="padding:7px 8px; font-size:13px; font-weight:800;" oninput="onIbExpInputFormat(this)">
+              </div>
+            </div>
+
+            <div class="ib-plt-preview" id="ibPltPreviewBar">
+              <span>이번 파렛트: 완 0박스 + 잔량 0박스(0EA)</span>
+              <strong style="color:#38bdf8;">합계 0 EA</strong>
+            </div>
+            <button type="button" id="btnIbAddPallet" class="btn btn-primary" style="width:100%; padding:10px; font-size:13px; background:#0284c7;" onclick="commitIbPalletEntry()">
+              ➕ 이 파렛트 누적 추가
+            </button>
+          </div>
+
+          <!-- 누적 파렛트 목록 -->
+          <div style="margin-bottom:6px;">
+            <div class="v40-m-sec-lbl">
+              <span>누적 파렛트 내역 (<span id="ibPltListCount">0</span> PLT)</span>
+              <span style="font-weight:600; opacity:0.75;">동일 스펙은 [복제]로 1초 누적</span>
+            </div>
+            <div id="ibPalletList"></div>
+          </div>
+        </div>
+
+        <!-- ==================== 서브탭 2: 이상 · 사진 ==================== -->
+        <div id="ibSubPane_ISSUE" class="v40-ib-pane">
+          <!-- 입고 이상 · 파손 · 처리상태 -->
+          <div class="ib-section-box">
+            <div class="card-title" style="margin-bottom:8px;">
+              <span>입고 이상 · 파손 · 처리상태</span>
+              <select id="ibEditProcStatus" style="padding:4px 7px; font-size:11.5px; font-weight:800;">
+                <option value="검수완료">검수완료</option>
+                <option value="전산반영 요청">전산반영 요청</option>
+                <option value="화주보고 대기">화주보고 대기</option>
+                <option value="확인중">확인중</option>
+                <option value="보류">보류</option>
+                <option value="반품/회수 대기">반품/회수 대기</option>
+                <option value="처리완료">처리완료</option>
+              </select>
+            </div>
+
+            <div class="chip-wrap" id="ibIssueChips">
+              <span class="chip" data-iss="정상" onclick="toggleIbIssueChip('정상')">✓ 정상</span>
+              <span class="chip" data-iss="과입고" onclick="toggleIbIssueChip('과입고')">과입고</span>
+              <span class="chip" data-iss="부족" onclick="toggleIbIssueChip('부족')">부족</span>
+              <span class="chip" data-iss="파손(외관이상)" onclick="toggleIbIssueChip('파손(외관이상)')">파손(외관이상)</span>
+              <span class="chip" data-iss="센터파손" onclick="toggleIbIssueChip('센터파손')">센터파손</span>
+              <span class="chip" data-iss="미등록 제품" onclick="toggleIbIssueChip('미등록 제품')">미등록 제품</span>
+              <span class="chip" data-iss="전산문제" onclick="toggleIbIssueChip('전산문제')">전산문제</span>
+              <span class="chip" data-iss="유통기한이상" onclick="toggleIbIssueChip('유통기한이상')">유통기한이상</span>
+            </div>
+
+            <div class="row-flex" style="gap:6px; margin-bottom:8px;">
+              <div style="flex:1;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#fca5a5; margin-bottom:2px;">파손/불량 박스</label>
+                <input type="number" id="ibEditDmgBox" min="0" value="0" style="padding:7px; text-align:center; font-weight:900;" oninput="recalcIbDamageEa()">
+              </div>
+              <div style="flex:1;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#fca5a5; margin-bottom:2px;">파손/불량 낱개(EA)</label>
+                <input type="number" id="ibEditDmgEa" min="0" value="0" style="padding:7px; text-align:center; font-weight:900;">
+              </div>
+            </div>
+
+            <div class="chip-wrap" style="margin-bottom:6px;">
+              <span class="chip" onclick="appendIbMemoChip('상단 잔량박스 확인')">상단 잔량박스 확인</span>
+              <span class="chip" onclick="appendIbMemoChip('정상카톤 여유마진 참고')">정상카톤 여유마진 참고</span>
+              <span class="chip" onclick="appendIbMemoChip('외관 파손')">외관 파손</span>
+              <span class="chip" onclick="appendIbMemoChip('라벨 미부착')">라벨 미부착</span>
+              <span class="chip" onclick="appendIbMemoChip('샘플 회수')">샘플 회수</span>
+            </div>
+            <input type="text" id="ibEditMemo" placeholder="상세 특이사항 메모 입력 (선택)" style="padding:8px 10px; font-size:12.5px;">
+          </div>
+
+          <!-- 현장 사진 첨부 -->
+          <div class="ib-section-box">
+            <div class="card-title" style="margin-bottom:8px;">
+              <span>현장 사진 (<span id="ibPhotoCount">0</span>/4장)</span>
+              <div style="display:flex; gap:5px;">
+                <label class="btn-xs" style="background:#0284c7; color:#fff; border-color:#38bdf8; cursor:pointer; padding:5px 9px;">
+                  📷 촬영
+                  <input type="file" id="ibPhotoCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleIbPhotoSelect(event)">
+                </label>
+                <label class="btn-xs" style="cursor:pointer; padding:5px 9px;">
+                  🖼️ 앨범
+                  <input type="file" id="ibPhotoGalInput" accept="image/*" multiple style="display:none;" onchange="handleIbPhotoSelect(event)">
+                </label>
+              </div>
+            </div>
+            <div class="ib-photo-tools-row">
+              <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
+                <input type="checkbox" id="chkIbPhotoWatermark" checked onchange="saveIbWatermarkPref(this.checked)">
+                <span>일자·SKU·LOT 자동 워터마크</span>
+              </label>
+              <button type="button" id="btnIbComparePhoto" class="btn-xs" style="border-color:rgba(168,85,247,0.45); color:#d8b4fe; background:rgba(168,85,247,0.14);" onclick="openPhotoCompareModal()">2분할 비교</button>
+            </div>
+            <div id="ibPhotoGrid" class="ib-photo-grid"></div>
+          </div>
+        </div>
+
+        <!-- ==================== 서브탭 3: PDA · A4 · 적치 ==================== -->
+        <div id="ibSubPane_PDA" class="v40-ib-pane">
+          <!-- 기존 창고 전산재고 교차 확인 -->
+          <div id="ibCrossCheckBox" class="ib-cross-box"></div>
+
+          <!-- PDA 실시간 검수 내역 -->
+          <div id="ibPdaLiveBox" class="ib-pda-detail-box" style="display:none;"></div>
+
+          <!-- PDA 6대 자동 감사 결과 -->
+          <div id="ibPdaAuditBox" class="ib-audit-box" style="display:none;"></div>
+
+          <!-- 화주 A4 파렛트 부착표 OCR 판독 ↔ PDA 실시간 대조 -->
+          <div id="ibA4CompareBox" class="a4-cmp-box">
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span style="font-size:12px; font-weight:900; color:#38bdf8;">화주 A4 부착표 ↔ PDA 자동 대조</span>
+              <div style="display:flex; gap:4px; align-items:center;">
+                <label class="btn-xs" style="background:#0284c7; color:#fff; border-color:#38bdf8; cursor:pointer;">
+                  📸 A4 촬영·대조
+                  <input type="file" id="ibA4OcrFileInput" accept="image/*" capture="environment" style="display:none;" onchange="handleIbA4SheetPhotoOcr(event)">
+                </label>
+                <label class="btn-xs" style="border-color:rgba(56,189,248,0.45); color:#7dd3fc; background:rgba(56,189,248,0.12); cursor:pointer;">
+                  🖼️ 앨범
+                  <input type="file" id="ibA4OcrGalInput" accept="image/*" style="display:none;" onchange="handleIbA4SheetPhotoOcr(event)">
+                </label>
+              </div>
+            </div>
+            <div id="ibA4CompareResult" style="font-size:11px; color:#94a3b8; margin-top:5px; line-height:1.45;">
+              이상 의심 파렛트의 <b>A4 부착표</b>를 촬영하면 품목코드·박스수·내입수·총수량·제조일·유통기한·LOT를 자동 추출해 PDA 값과 즉시 비교합니다.
             </div>
           </div>
-          <div id="ibPartialWarnMsg" style="display:none; font-size:11px; color:#f87171; font-weight:800; margin-top:5px;"></div>
-        </div>
 
-        <!-- ③ 제조 LOT (파렛트ID) & 유통기한 -->
-        <div class="row-flex" style="gap:6px; margin-bottom:8px;">
-          <div style="flex:1;">
-            <label style="display:block; font-size:10.5px; font-weight:800; color:#38bdf8; margin-bottom:2px;">제조 LOT (파렛트ID)</label>
-            <input type="text" id="ibPltLot" placeholder="예: CGG011" style="padding:7px 8px; font-size:13px; font-weight:800; text-transform:uppercase;">
-          </div>
-          <div style="flex:1;">
-            <label style="display:block; font-size:10.5px; font-weight:800; color:#38bdf8; margin-bottom:2px;">유통기한 (8자리 자동변환)</label>
-            <input type="text" id="ibPltExp" placeholder="2029-07-09" style="padding:7px 8px; font-size:13px; font-weight:800;" oninput="onIbExpInputFormat(this)">
-          </div>
+          <!-- 적치 빈자리 자동 추천 & 지게차 실시간 선점 연동 -->
+          <div class="putaway-rec-box" id="ibPutawaySection" style="margin-bottom:4px;"></div>
         </div>
-
-        <!-- 이번 파렛트 미리보기 + 추가 버튼 -->
-        <div class="ib-plt-preview" id="ibPltPreviewBar">
-          <span>이번 파렛트: 완 0박스 + 잔량 0박스(0EA)</span>
-          <strong style="color:#38bdf8;">합계 0 EA</strong>
-        </div>
-        <button type="button" id="btnIbAddPallet" class="btn btn-primary" style="width:100%; padding:10px; font-size:13.5px;" onclick="commitIbPalletEntry()">
-          ➕ 이 파렛트 누적 추가
-        </button>
       </div>
 
-      <!-- 누적 파렛트 목록 -->
-      <div style="margin-bottom:10px;">
-        <div class="card-title" style="margin-bottom:5px;">
-          <span>📋 누적 파렛트 내역 (<span id="ibPltListCount">0</span> PLT)</span>
-          <span style="font-size:11px; color:#94a3b8;">동일 스펙은 [📋 복제]로 1초 누적</span>
+      <!-- 하단 고정 저장 푸터 -->
+      <div class="v40-sheet-ftr">
+        <div class="v40-ftr-cta">
+          <button type="button" class="btn v40-btn-del-ghost" onclick="deleteCurrentInboundItem()">삭제</button>
+          <button type="button" class="btn btn-outline" style="flex:0.32;" onclick="closeInboundItemModal()">닫기</button>
+          <button type="button" class="btn btn-green" style="flex:0.90; background:#059669;" onclick="saveCurrentInboundItem()">검수 저장 완료</button>
         </div>
-        <div id="ibPalletList"></div>
-      </div>
-
-      <!-- ⚠️ 입고 이상 · 파손 · 처리상태 -->
-      <div class="ib-section-box">
-        <div class="card-title" style="margin-bottom:6px;">
-          <span>⚠️ 입고 이상 · 파손 · 처리상태</span>
-          <select id="ibEditProcStatus" style="padding:4px 6px; border:1px solid #cbd5e1; border-radius:6px; font-size:11.5px; font-weight:800;">
-            <option value="검수완료">검수완료</option>
-            <option value="전산반영 요청">전산반영 요청</option>
-            <option value="화주보고 대기">화주보고 대기</option>
-            <option value="확인중">확인중</option>
-            <option value="보류">보류</option>
-            <option value="반품/회수 대기">반품/회수 대기</option>
-            <option value="처리완료">처리완료</option>
-          </select>
-        </div>
-
-        <div class="chip-wrap" id="ibIssueChips">
-          <span class="chip" data-iss="정상" onclick="toggleIbIssueChip('정상')">✓ 정상</span>
-          <span class="chip" data-iss="과입고" onclick="toggleIbIssueChip('과입고')">과입고</span>
-          <span class="chip" data-iss="부족" onclick="toggleIbIssueChip('부족')">부족</span>
-          <span class="chip" data-iss="파손(외관이상)" onclick="toggleIbIssueChip('파손(외관이상)')">파손(외관이상)</span>
-          <span class="chip" data-iss="센터파손" onclick="toggleIbIssueChip('센터파손')">센터파손</span>
-          <span class="chip" data-iss="미등록 제품" onclick="toggleIbIssueChip('미등록 제품')">미등록 제품</span>
-          <span class="chip" data-iss="전산문제" onclick="toggleIbIssueChip('전산문제')">전산문제</span>
-          <span class="chip" data-iss="유통기한이상" onclick="toggleIbIssueChip('유통기한이상')">유통기한이상</span>
-        </div>
-
-        <div class="row-flex" style="gap:6px; margin-bottom:8px;">
-          <div style="flex:1;">
-            <label style="display:block; font-size:10.5px; font-weight:800; color:#f87171; margin-bottom:2px;">파손/불량 박스</label>
-            <input type="number" id="ibEditDmgBox" min="0" value="0" style="padding:6px; text-align:center; font-weight:800;" oninput="recalcIbDamageEa()">
-          </div>
-          <div style="flex:1;">
-            <label style="display:block; font-size:10.5px; font-weight:800; color:#f87171; margin-bottom:2px;">파손/불량 낱개(EA)</label>
-            <input type="number" id="ibEditDmgEa" min="0" value="0" style="padding:6px; text-align:center; font-weight:800;">
-          </div>
-        </div>
-
-        <div class="chip-wrap" style="margin-bottom:6px;">
-          <span class="chip" onclick="appendIbMemoChip('상단 잔량박스 확인')">상단 잔량박스 확인</span>
-          <span class="chip" onclick="appendIbMemoChip('정상카톤 여유마진 참고')">정상카톤 여유마진 참고</span>
-          <span class="chip" onclick="appendIbMemoChip('외관 파손')">외관 파손</span>
-          <span class="chip" onclick="appendIbMemoChip('라벨 미부착')">라벨 미부착</span>
-          <span class="chip" onclick="appendIbMemoChip('샘플 회수')">샘플 회수</span>
-        </div>
-        <input type="text" id="ibEditMemo" placeholder="상세 특이사항 메모 (선택)" style="padding:8px 10px; font-size:12.5px;">
-      </div>
-
-      <!-- 📸 현장 사진 첨부 (자동 워터마크 · 원터치 번호 마킹 · 2분할 비교) -->
-      <div class="ib-section-box">
-        <div class="card-title" style="margin-bottom:6px;">
-          <span>📸 현장 사진 (<span id="ibPhotoCount">0</span>/4장)</span>
-          <div style="display:flex; gap:4px;">
-            <label class="btn-xs" style="background:#2563eb; color:#fff; border-color:#2563eb; cursor:pointer;">
-              📷 촬영
-              <input type="file" id="ibPhotoCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleIbPhotoSelect(event)">
-            </label>
-            <label class="btn-xs" style="cursor:pointer;">
-              🖼️ 앨범
-              <input type="file" id="ibPhotoGalInput" accept="image/*" multiple style="display:none;" onchange="handleIbPhotoSelect(event)">
-            </label>
-          </div>
-        </div>
-        <div class="ib-photo-tools-row">
-          <label style="display:flex; align-items:center; gap:5px; cursor:pointer;">
-            <input type="checkbox" id="chkIbPhotoWatermark" checked onchange="saveIbWatermarkPref(this.checked)">
-            <span>🏷️ 일자·SKU·LOT 자동 워터마크</span>
-          </label>
-          <button type="button" id="btnIbComparePhoto" class="btn-xs" style="border-color:#7c3aed; color:#c084fc; background:#f5f3ff;" onclick="openPhotoCompareModal()">🖼️ 2분할 비교</button>
-        </div>
-        <div id="ibPhotoGrid" class="ib-photo-grid"></div>
-      </div>
-
-      <!-- 🎯 적치 빈자리 자동 추천 & 지게차 실시간 선점 연동 -->
-      <div class="putaway-rec-box" id="ibPutawaySection" style="margin-bottom:11px;"></div>
-
-      <!-- 하단 저장 버튼 -->
-      <div class="row-flex" style="gap:6px;">
-        <button type="button" class="btn btn-outline" style="flex:0.28; padding:11px 4px; color:#dc2626;" onclick="deleteCurrentInboundItem()">삭제</button>
-        <button type="button" class="btn btn-outline" style="flex:0.32; padding:11px 4px;" onclick="closeInboundItemModal()">닫기</button>
-        <button type="button" class="btn btn-green" style="flex:0.85; padding:11px 6px;" onclick="saveCurrentInboundItem()">⚡ 검수 저장 완료</button>
       </div>
     </div>
   </div>
@@ -7438,7 +7768,7 @@ function onFallbackScanSuccess(decodedText) {
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.0 PDA Dark`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.1 PDA Dark`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -10465,7 +10795,7 @@ function onFallbackScanSuccess(decodedText) {
           body.innerHTML = `<div style="text-align:center; padding:10px; font-size:12px; color:#94a3b8;">${escapeHtml(spanTxt)} 동안 이 로케이션의 이동·속성변경 기록이 없습니다.</div>`;
           return;
         }
-        const sumLine = `<div style="font-size:11px; font-weight:800; color:#f8fafc; margin-bottom:7px; padding:5px 8px; background:#e2e8f0; border-radius:6px;">` +
+        const sumLine = `<div style="font-size:11px; font-weight:800; color:#e2e8f0; margin-bottom:7px; padding:5px 8px; background:#1e293b; border-radius:6px;">` +
           `${escapeHtml(spanTxt)} 요약: 유입 <span style="color:#4ade80;">+${(s.inQty || 0).toLocaleString()}</span> · 유출 <span style="color:#f87171;">-${(s.outQty || 0).toLocaleString()}</span> (총 ${s.totalMatched || items.length}건)` +
           `</div>`;
         body.innerHTML = sumLine + items.map(it => renderHistoryCardHtml(it, currentAuditLoc)).join('');
@@ -12742,7 +13072,7 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
-    const APP_BUILD_ID = '2026-12-13-v40.0-pda-dark-ui';
+    const APP_BUILD_ID = '2026-12-13-v40.1-pda-modals';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
@@ -14875,7 +15205,7 @@ function onFallbackScanSuccess(decodedText) {
       const prefZones = Array.from(new Set((matchedSysRows || []).map(r => normalizeZone(r.zone)).filter(Boolean))).sort(compareZoneCodes);
 
       const assignedHtml = ibEditAssignedLocs.length > 0
-        ? `<div style="background:#dcfce7; border:1px solid #4ade80; border-radius:7px; padding:6px 8px; margin-bottom:7px; font-size:11.5px; color:#166534; font-weight:800;">
+        ? `<div style="background:rgba(34,197,94,0.14); border:1px solid rgba(34,197,94,0.45); border-radius:7px; padding:6px 8px; margin-bottom:7px; font-size:11.5px; color:#166534; font-weight:800;">
             📍 배정·선점 완료 (${ibEditAssignedLocs.length}칸): ${ibEditAssignedLocs.map((c, i) =>
               `<span style="display:inline-block; background:#111827; border:1px solid #86efac; border-radius:5px; padding:1px 6px; margin:2px 3px 0 0;">${escapeHtml(c)} <span style="color:#dc2626; cursor:pointer;" onclick="removeIbAssignedLoc(${i})">✕</span></span>`
             ).join('')}
@@ -17583,7 +17913,7 @@ function onFallbackScanSuccess(decodedText) {
                   </select>
                   ${isRack ? `<button type="button" class="btn-xs" style="background:rgba(20,184,166,0.10); border-color:#5eead4; color:#5eead4;" onclick="closeInboundModal(); openAuditModalForCode('${safeLoc}')">🔍 랙열기</button>` : ''}
                   ${isRack ? `<button type="button" class="btn-xs" style="background:rgba(56,189,248,0.10); border-color:#93c5fd; color:#60a5fa;" onclick="jumpPutawayLocTo2DMap('${safeLoc}')">🗺️ 지도</button>` : ''}
-                  <button type="button" class="btn-xs" style="background:#fefce8; border-color:#facc15; color:#854d0e;" onclick="copySingleAlertDispatch('${safeLoc}', '${safeBadge}', '${safeSku}', '${safeRsn}', '${safeGuide}')">📢 지시복사</button>
+                  <button type="button" class="btn-xs" style="background:rgba(250,204,21,0.12); border-color:rgba(250,204,21,0.45); color:#fde047;" onclick="copySingleAlertDispatch('${safeLoc}', '${safeBadge}', '${safeSku}', '${safeRsn}', '${safeGuide}')">📢 지시복사</button>
                 </div>
               </div>
             `;
@@ -19137,6 +19467,126 @@ function onFallbackScanSuccess(decodedText) {
       syncV40NavBadges();
       syncV40BottomNav();
     });
+
+    // ================= v40.1 Modal Phase-2 Controller (#auditModal & #inboundItemModal) =================
+    let v40IbItemSubTab = 'PALLET'; // 'PALLET' | 'ISSUE' | 'PDA'
+
+    function setIbItemSubTab(tab) {
+      const target = (tab === 'ISSUE' || tab === 'PDA') ? tab : 'PALLET';
+      v40IbItemSubTab = target;
+      document.querySelectorAll('#ibItemSubTabs .v40-ib-subtab').forEach(b => {
+        b.classList.toggle('active', b.dataset.ibsub === target);
+      });
+      ['PALLET', 'ISSUE', 'PDA'].forEach(k => {
+        const pane = document.getElementById('ibSubPane_' + k);
+        if (pane) pane.classList.toggle('active', k === target);
+      });
+      const bodyEl = document.getElementById('ibItemScrollBody');
+      if (bodyEl) bodyEl.scrollTop = 0;
+    }
+
+    function toggleIbSpecFields(forceOpen) {
+      const box = document.getElementById('v40IbSpecFields');
+      const lbl = document.getElementById('v40IbSpecToggleLbl');
+      if (!box) return;
+      const shouldOpen = (typeof forceOpen === 'boolean') ? forceOpen : box.classList.contains('collapsed');
+      box.classList.toggle('collapsed', !shouldOpen);
+      if (lbl) lbl.textContent = shouldOpen ? '접기 ▲' : '편집 ▾';
+    }
+
+    function syncV40IbSpecSummary() {
+      const skuId = String((document.getElementById('ibEditSkuId') || {}).value || '').trim().toUpperCase();
+      const skuNm = String((document.getElementById('ibEditSkuName') || {}).value || '').trim();
+      const pack = Math.max(1, Number((document.getElementById('ibEditPack') || {}).value) || 1);
+      const asn = Math.max(0, Number((document.getElementById('ibEditAsnQty') || {}).value) || 0);
+      const hEl = document.getElementById('v40IbSpecHeadline');
+      const mEl = document.getElementById('v40IbSpecMeta');
+      if (hEl) hEl.textContent = skuId ? `[${skuId}] ${skuNm || '상품명 미입력'}` : (skuNm || '신규 미등록 품목 입력');
+      if (mEl) mEl.textContent = `입수 ${pack.toLocaleString()}EA · ASN ${asn > 0 ? asn.toLocaleString() + 'EA' : '미등록(0)'}`;
+    }
+
+    function syncV40IbSubTabBadges() {
+      const cPlt = document.getElementById('v40IbSubCntPlt');
+      const cIss = document.getElementById('v40IbSubCntIss');
+      const cPda = document.getElementById('v40IbSubCntPda');
+      const nudge = document.getElementById('v40IbPdaNudge');
+      const nudgeTxt = document.getElementById('v40IbPdaNudgeTxt');
+
+      const pltCnt = Array.isArray(ibEditPallets) ? ibEditPallets.length : 0;
+      if (cPlt) {
+        cPlt.textContent = String(pltCnt);
+        cPlt.className = pltCnt > 0 ? 'v40-sub-cnt ok' : 'v40-sub-cnt';
+      }
+
+      const issCnt = (ibEditIssues instanceof Set)
+        ? Array.from(ibEditIssues).filter(x => x && x !== '정상').length
+        : 0;
+      const phoCnt = Array.isArray(ibEditPhotos) ? ibEditPhotos.length : 0;
+      if (cIss) {
+        cIss.textContent = issCnt > 0 ? `!${issCnt}` : String(phoCnt);
+        cIss.className = issCnt > 0 ? 'v40-sub-cnt alert' : (phoCnt > 0 ? 'v40-sub-cnt ok' : 'v40-sub-cnt');
+      }
+
+      const auditBox = document.getElementById('ibPdaAuditBox');
+      let pdaWarnCnt = 0;
+      let isHighSev = false;
+      if (auditBox && auditBox.style.display !== 'none') {
+        pdaWarnCnt = auditBox.querySelectorAll('.ib-audit-row').length;
+        isHighSev = auditBox.classList.contains('sev-high');
+      }
+      if (cPda) {
+        cPda.textContent = String(pdaWarnCnt);
+        cPda.className = isHighSev ? 'v40-sub-cnt alert' : (pdaWarnCnt > 0 ? 'v40-sub-cnt ok' : 'v40-sub-cnt');
+      }
+      if (nudge && nudgeTxt) {
+        if (pdaWarnCnt > 0) {
+          nudge.classList.add('show');
+          nudgeTxt.textContent = isHighSev
+            ? `🚨 PDA 자동 감사 주의 ${pdaWarnCnt}건 (수량·날짜·LOT 확인)`
+            : `⚠️ PDA 자동 감사 참고 ${pdaWarnCnt}건`;
+        } else {
+          nudge.classList.remove('show');
+        }
+      }
+    }
+
+    const _v401OrigOpenInboundItemModal = openInboundItemModal;
+    openInboundItemModal = function(itemId, prefillLot, prefillExp) {
+      _v401OrigOpenInboundItemModal(itemId, prefillLot, prefillExp);
+      setIbItemSubTab('PALLET');
+      syncV40IbSpecSummary();
+      const skuNow = String((document.getElementById('ibEditSkuId') || {}).value || '').trim();
+      toggleIbSpecFields(!skuNow); // 기존 품목은 기본 정보 접어서 파렛트 입력창 즉시 노출, 신규 미등록은 펼침
+      syncV40IbSubTabBadges();
+      const bodyEl = document.getElementById('ibItemScrollBody');
+      if (bodyEl) bodyEl.scrollTop = 0;
+    };
+
+    const _v401OrigRefreshInboundItemLiveUI = refreshInboundItemLiveUI;
+    refreshInboundItemLiveUI = function() {
+      _v401OrigRefreshInboundItemLiveUI();
+      syncV40IbSpecSummary();
+      syncV40IbSubTabBadges();
+    };
+
+    const _v401OrigSyncIbIssueChipsUI = syncIbIssueChipsUI;
+    syncIbIssueChipsUI = function() {
+      _v401OrigSyncIbIssueChipsUI();
+      syncV40IbSubTabBadges();
+    };
+
+    const _v401OrigRenderIbPhotosGrid = renderIbPhotosGrid;
+    renderIbPhotosGrid = function() {
+      _v401OrigRenderIbPhotosGrid();
+      syncV40IbSubTabBadges();
+    };
+
+    const _v401OrigOpenAuditModalForCode = openAuditModalForCode;
+    openAuditModalForCode = function(rawCode) {
+      _v401OrigOpenAuditModalForCode(rawCode);
+      const bodyEl = document.getElementById('auditModalScrollBody');
+      if (bodyEl) bodyEl.scrollTop = 0;
+    };
   </script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
 </body>
