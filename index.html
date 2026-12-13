@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-13-v40.4-pc-autodeploy -->
+  <!-- Build: 2026-12-13-v40.4.1-txt-compat -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -3948,7 +3948,7 @@
           <label class="gh-dropzone">
             <span id="ghDropzoneMainTxt" style="font-size:14px; font-weight:900; color:#38bdf8;">📦 배포할 ZIP / HTML / JS 파일 고르기</span>
             <span id="ghDropzoneSubTxt" style="font-size:11px; color:#94a3b8;">예: loc_scanner_v40.x_pwa.zip 선택 시 자동 압축해제 · 이름 자동정리</span>
-            <input type="file" id="ghDeployFileInput" accept=".zip,.html,.htm,.js,.json,.png" multiple style="display:none;" onchange="handleGhDeployFilePick(event)">
+            <input type="file" id="ghDeployFileInput" multiple style="display:none;" onchange="handleGhDeployFilePick(event)">
           </label>
 
           <div id="ghStagedFilesList"></div>
@@ -8043,7 +8043,7 @@ function onFallbackScanSuccess(decodedText) {
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.4 PDA Dark`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.4.1 PDA Dark`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -13347,7 +13347,7 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
-    const APP_BUILD_ID = '2026-12-13-v40.4-pc-autodeploy';
+    const APP_BUILD_ID = '2026-12-13-v40.4.1-txt-compat';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
@@ -20081,9 +20081,9 @@ function onFallbackScanSuccess(decodedText) {
       if (repoLbl) repoLbl.textContent = isPc ? '비공개 저장소 (예: zeanus/wms-pc-sync)' : '저장소 (아이디/저장소명)';
       if (fTitle) fTitle.textContent = isPc ? '2. 회사 PC용 2_sheet.ps1 (또는 PC ZIP) 선택' : '2. 배포 파일 선택 (ZIP 1개 또는 HTML·JS 직접 선택)';
       if (dMain) dMain.textContent = isPc ? '🖥️ 2_sheet_v2.xx.ps1 또는 PC 배포 ZIP 고르기' : '📦 배포할 ZIP / HTML / JS 파일 고르기';
-      if (dSub) dSub.textContent = isPc ? '2_sheet*.ps1 선택 시 파일명을 2_sheet.ps1로 자동 정리 · 암호 포함 파일 차단' : '예: loc_scanner_v40.x_pwa.zip 선택 시 자동 압축해제 · 이름 자동정리';
+      if (dSub) dSub.textContent = isPc ? 'ZIP · .ps1 · .txt(안드로이드 자동변환) 모두 선택 가능 → 2_sheet.ps1 자동인식' : 'ZIP · HTML · JS · .txt(안드로이드 자동변환) 모두 자동인식 · 이름정리';
       if (fInp) {
-        fInp.accept = isPc ? '.ps1,.zip' : '.zip,.html,.htm,.js,.json,.png';
+        fInp.removeAttribute('accept');
         fInp.value = '';
       }
 
@@ -20284,15 +20284,32 @@ function onFallbackScanSuccess(decodedText) {
       return rawEntries;
     }
 
-    function normalizeDirectUploadName(fname) {
-      const base = String(fname || '').split(/[\\/]/).pop();
+    function isZipMagicBytes(u8) {
+      return !!(u8 && u8.length >= 4 && u8[0] === 0x50 && u8[1] === 0x4B && u8[2] === 0x03 && u8[3] === 0x04);
+    }
+
+    function normalizeDirectUploadName(fname, bytes) {
+      const rawBase = String(fname || '').split(/[\\/]/).pop();
+      // Strip Android auto-appended .txt suffix (e.g. 2_sheet_v2.18.ps1.txt -> 2_sheet_v2.18.ps1)
+      const base = rawBase.replace(/(\.(?:ps1|html?|js|json|zip))\.txt$/i, '$1');
+      const headTxt = bytes ? new TextDecoder('utf-8').decode(bytes.subarray(0, Math.min(bytes.length, 16000))) : '';
+
       if (ghDeployTarget === 'PC') {
-        if (/^2_sheet.*\.ps1$/i.test(base)) return '2_sheet.ps1';
+        if (/^2_sheet.*\.(?:ps1|txt)$/i.test(base)) return '2_sheet.ps1';
+        if (/\.txt$/i.test(base) && (headTxt.includes('Connect-Wms') || headTxt.includes('Invoke-WmsXmlPost') || headTxt.includes('Build-InboundAsnReqBody'))) {
+          return '2_sheet.ps1';
+        }
         return base;
       }
       if (/^index.*\.html?$/i.test(base)) return 'index.html';
       if (/^sw.*\.js$/i.test(base)) return 'sw.js';
       if (/^manifest.*\.json$/i.test(base)) return 'manifest.json';
+      // Content-based fallback when Android renames downloaded file to *.txt
+      if (/\.txt$/i.test(base)) {
+        if (/^\s*<!DOCTYPE\s+html/i.test(headTxt) || headTxt.includes('GAS_API_URL')) return 'index.html';
+        if (headTxt.includes('SW_VERSION') && headTxt.includes('self.addEventListener')) return 'sw.js';
+        if (headTxt.includes('"short_name"') && headTxt.includes('"icons"')) return 'manifest.json';
+      }
       return base;
     }
 
@@ -20362,12 +20379,12 @@ function onFallbackScanSuccess(decodedText) {
         const collected = new Map();
         for (const f of files) {
           const ab = await f.arrayBuffer();
-          if (/\.zip$/i.test(f.name)) {
+          const u8 = new Uint8Array(ab);
+          if (/\.zip(?:\.txt)?$/i.test(f.name) || isZipMagicBytes(u8)) {
             const entries = await extractZipEntriesBrowser(ab);
             entries.forEach(en => {
               let norm = en.path.replace(/^\/+/, '');
               if (ghDeployTarget === 'PC') {
-                // In PC mode, extract only 2_sheet*.ps1 and normalize to 2_sheet.ps1
                 const base = norm.split('/').pop();
                 if (/^2_sheet.*\.ps1$/i.test(base)) {
                   collected.set('2_sheet.ps1', en.bytes);
@@ -20377,8 +20394,8 @@ function onFallbackScanSuccess(decodedText) {
               }
             });
           } else {
-            const norm = normalizeDirectUploadName(f.name);
-            collected.set(norm, new Uint8Array(ab));
+            const norm = normalizeDirectUploadName(f.name, u8);
+            collected.set(norm, u8);
           }
         }
 
