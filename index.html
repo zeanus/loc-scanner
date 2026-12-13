@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-13-v40.4.1-txt-compat -->
+  <!-- Build: 2026-12-13-v40.4.2-nocache-ff -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -8043,7 +8043,7 @@ function onFallbackScanSuccess(decodedText) {
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.4.1 PDA Dark`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.4.2 PDA Dark`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -13347,7 +13347,7 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
-    const APP_BUILD_ID = '2026-12-13-v40.4.1-txt-compat';
+    const APP_BUILD_ID = '2026-12-13-v40.4.2-nocache-ff';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
@@ -20487,8 +20487,10 @@ function onFallbackScanSuccess(decodedText) {
     }
 
     async function ghApiRequest(path, token, method, bodyObj) {
+      const verb = String(method || 'GET').toUpperCase();
       const opts = {
-        method: method || 'GET',
+        method: verb,
+        cache: 'no-store',
         headers: {
           'Authorization': `Bearer ${token}`,
           'Accept': 'application/vnd.github+json',
@@ -20499,7 +20501,11 @@ function onFallbackScanSuccess(decodedText) {
         opts.headers['Content-Type'] = 'application/json';
         opts.body = JSON.stringify(bodyObj);
       }
-      const res = await fetch(`https://api.github.com${path}`, opts);
+      let url = `https://api.github.com${path}`;
+      if (verb === 'GET') {
+        url += (url.includes('?') ? '&' : '?') + `_ts=${Date.now()}`;
+      }
+      const res = await fetch(url, opts);
       let data = null;
       try { data = await res.json(); } catch (e) {}
       if (!res.ok) {
@@ -20631,21 +20637,38 @@ function onFallbackScanSuccess(decodedText) {
         }
 
         appendGhLog(`4/5 단일 원자 커밋 생성 중 (${treeItems.length}개 변경 / ${skippedCnt}개 동일)...`, 'gh-log-info');
-        const newTree = await ghApiRequest(`/repos/${cfg.repo}/git/trees`, tok, 'POST', {
-          base_tree: baseTreeSha,
-          tree: treeItems
-        });
-        const newCommit = await ghApiRequest(`/repos/${cfg.repo}/git/commits`, tok, 'POST', {
-          message: commitMsg,
-          tree: newTree.sha,
-          parents: [baseCommitSha]
-        });
+        const createAndPushCommit = async (pCommitSha, pTreeSha) => {
+          const nt = await ghApiRequest(`/repos/${cfg.repo}/git/trees`, tok, 'POST', {
+            base_tree: pTreeSha,
+            tree: treeItems
+          });
+          const nc = await ghApiRequest(`/repos/${cfg.repo}/git/commits`, tok, 'POST', {
+            message: commitMsg,
+            tree: nt.sha,
+            parents: [pCommitSha]
+          });
+          await ghApiRequest(`/repos/${cfg.repo}/git/refs/heads/${encodeURIComponent(cfg.branch)}`, tok, 'PATCH', {
+            sha: nc.sha,
+            force: false
+          });
+          return nc;
+        };
 
         appendGhLog('5/5 브랜치 반영 중...', 'gh-log-info');
-        await ghApiRequest(`/repos/${cfg.repo}/git/refs/heads/${encodeURIComponent(cfg.branch)}`, tok, 'PATCH', {
-          sha: newCommit.sha,
-          force: false
-        });
+        let newCommit = null;
+        try {
+          newCommit = await createAndPushCommit(baseCommitSha, baseTreeSha);
+        } catch (ffErr) {
+          if (/fast\s*forward/i.test(String(ffErr && ffErr.message || ''))) {
+            appendGhLog('🔄 최신 커밋 변경 감지 → 최신 HEAD 기준으로 자동 재적용 중...', 'gh-log-info');
+            const freshRef = await ghApiRequest(`/repos/${cfg.repo}/git/ref/heads/${encodeURIComponent(cfg.branch)}`, tok, 'GET');
+            const freshBaseSha = freshRef.object.sha;
+            const freshBaseCommit = await ghApiRequest(`/repos/${cfg.repo}/git/commits/${freshBaseSha}`, tok, 'GET');
+            newCommit = await createAndPushCommit(freshBaseSha, freshBaseCommit.tree.sha);
+          } else {
+            throw ffErr;
+          }
+        }
 
         appendGhLog(`🎉 배포 커밋 완료! (#${String(newCommit.sha).slice(0, 7)})`, 'gh-log-ok');
 
