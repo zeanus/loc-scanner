@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-13-v40.2-plain-forensic -->
+  <!-- Build: 2026-12-13-v40.3.1-forensic-tab -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -3371,6 +3371,64 @@
       font-size: 11.5px; color: #cbd5e1; line-height: 1.45;
     }
     .gt-guide-banner b { color: #7dd3fc; }
+
+    /* === v40.3 ONE-CLICK GITHUB ZIP DEPLOY === */
+    .v40-deploy-banner-btn {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-top: 10px; padding: 11px 12px; border-radius: 11px;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      background: linear-gradient(135deg, rgba(2, 132, 199, 0.22) 0%, rgba(13, 148, 136, 0.22) 100%);
+      color: #f8fafc; cursor: pointer; text-align: left;
+    }
+    .v40-deploy-banner-btn:active { transform: scale(0.985); }
+    .v40-deploy-banner-left { display: flex; align-items: center; gap: 9px; }
+    .v40-deploy-banner-left svg { width: 20px; height: 20px; stroke: #38bdf8; fill: none; stroke-width: 2; flex-shrink: 0; }
+    .v40-deploy-banner-title { font-size: 13px; font-weight: 900; color: #f8fafc; }
+    .v40-deploy-banner-sub { font-size: 10.5px; font-weight: 600; color: #94a3b8; margin-top: 1px; }
+
+    #ghDeployModal { z-index: 78; padding: 0; align-items: flex-end; }
+    #ghDeployModal .modal-sheet.v40-flex-sheet {
+      display: flex; flex-direction: column;
+      width: 100%; max-width: 580px;
+      height: 90vh; max-height: 90vh;
+      padding: 0; overflow: hidden;
+      border-radius: 18px 18px 0 0;
+      border: 1px solid var(--pda-border-hi); border-bottom: none;
+      background: var(--pda-bg);
+    }
+    .gh-dropzone {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px;
+      padding: 16px 12px; border-radius: 12px;
+      border: 1.5px dashed rgba(56, 189, 248, 0.55);
+      background: rgba(56, 189, 248, 0.08);
+      color: #e0f2fe; cursor: pointer; text-align: center;
+      margin-bottom: 10px; transition: 0.12s;
+    }
+    .gh-dropzone:active { background: rgba(56, 189, 248, 0.16); }
+    .gh-file-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 9px; border-radius: 8px;
+      background: var(--pda-surface-3); border: 1px solid var(--pda-border-hi);
+      margin-bottom: 5px; font-size: 12px;
+    }
+    .gh-file-row label {
+      display: flex; align-items: center; gap: 7px; flex: 1; min-width: 0; cursor: pointer;
+    }
+    .gh-file-name {
+      font-weight: 800; color: #f8fafc;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .gh-file-size { font-size: 11px; color: #94a3b8; font-variant-numeric: tabular-nums; flex-shrink: 0; }
+    .gh-log-box {
+      background: #070b14; border: 1px solid var(--pda-border-hi);
+      border-radius: 9px; padding: 8px 10px;
+      font-size: 11.5px; color: #cbd5e1; line-height: 1.5;
+      max-height: 170px; overflow-y: auto; font-variant-numeric: tabular-nums;
+      white-space: pre-wrap; word-break: break-word;
+    }
+    .gh-log-ok { color: #86efac; font-weight: 800; }
+    .gh-log-err { color: #fca5a5; font-weight: 800; }
+    .gh-log-info { color: #7dd3fc; }
   </style>
 </head>
 <body>
@@ -3636,7 +3694,7 @@
       </button>
       <button type="button" class="v40-nav-btn" data-v40tab="FORENSIC" onclick="switchV40Tab('FORENSIC')">
         <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><line x1="12" y1="3" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="21"/><line x1="3" y1="12" x2="6" y2="12"/><line x1="18" y1="12" x2="21" y2="12"/></svg>
-        <span>유령추적</span>
+        <span>포렌식</span>
         <span id="v40NavForensicBadge" class="v40-nav-badge">0</span>
       </button>
     </div>
@@ -3763,8 +3821,130 @@
         </button>
       </div>
 
-      <button type="button" class="btn btn-dark" style="width:100%; margin-top:10px; border:1px solid #334155;" onclick="closeMoreToolsSheet(); loadList()">↻ 전체 데이터 강제 새로고침</button>
+      <button type="button" class="v40-deploy-banner-btn" onclick="closeMoreToolsSheet(); openGhDeployModal()">
+        <div class="v40-deploy-banner-left">
+          <svg viewBox="0 0 24 24"><path d="M12 16V4"/><polyline points="7 9 12 4 17 9"/><path d="M20 16.58A5 5 0 0 0 18 7h-1.26A8 8 0 1 0 4 15.25"/><line x1="8" y1="20" x2="16" y2="20"/></svg>
+          <div>
+            <div class="v40-deploy-banner-title">⚡ 앱 원클릭 GitHub 배포</div>
+            <div class="v40-deploy-banner-sub">ZIP · HTML 파일 선택 → GitHub 자동 커밋 (PC 원격 불필요)</div>
+          </div>
+        </div>
+        <span style="font-size:12px; font-weight:900; color:#38bdf8; white-space:nowrap;">열기 →</span>
+      </button>
+
+      <button type="button" class="btn btn-dark" style="width:100%; margin-top:8px; border:1px solid #334155;" onclick="closeMoreToolsSheet(); loadList()">↻ 전체 데이터 강제 새로고침</button>
       <span id="stInboundBadge" style="display:none;"></span>
+    </div>
+  </div>
+
+
+  <!-- ================= v40.3 모달: 원클릭 GitHub ZIP 자동 배포 ================= -->
+  <div id="ghDeployModal" class="modal-backdrop" onclick="if(event.target===this) closeGhDeployModal()">
+    <div class="modal-sheet v40-flex-sheet">
+      <div class="v40-sheet-hdr">
+        <div class="v40-sheet-grabber"></div>
+        <div class="modal-header" style="margin-bottom:0;">
+          <span class="modal-badge">⚡ 원클릭 GitHub 자동 배포</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <span id="ghDeployConnBadge" class="badge badge-stock" style="margin-left:0;">미설정</span>
+            <button type="button" class="v40-icon-btn" style="height:29px; min-width:29px; padding:0;" onclick="closeGhDeployModal()">✕</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="v40-sheet-body" id="ghDeployScrollBody">
+        <!-- 1. 저장소 & 토큰 설정 (최초 1회만 입력, 폰 내부에만 저장) -->
+        <div class="v40-m-card">
+          <div class="v40-m-sec-lbl" style="cursor:pointer;" onclick="toggleGhCfgSection()">
+            <span>1. GitHub 연결 설정 (이 기기에만 저장)</span>
+            <span id="ghCfgToggleLbl" style="color:#38bdf8;">접기 ▲</span>
+          </div>
+          <div id="ghCfgFields">
+            <div class="row-flex" style="gap:6px; margin-bottom:7px;">
+              <div style="flex:1.4;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">저장소 (아이디/저장소명)</label>
+                <input type="text" id="ghCfgRepo" placeholder="예: myid/wms-scanner" style="padding:8px 9px; font-size:12.5px; font-weight:700;" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="saveGhDeployConfig()">
+              </div>
+              <div style="flex:0.6;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">브랜치</label>
+                <input type="text" id="ghCfgBranch" value="main" placeholder="main" style="padding:8px 8px; font-size:12.5px; font-weight:700; text-align:center;" autocomplete="off" autocapitalize="off" onchange="saveGhDeployConfig()">
+              </div>
+            </div>
+
+            <div style="margin-bottom:7px;">
+              <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">GitHub 개인 토큰 (PAT · Contents 쓰기 권한)</label>
+              <div class="row-flex" style="gap:5px;">
+                <input type="password" id="ghCfgToken" placeholder="github_pat_... 또는 ghp_..." style="padding:8px 9px; font-size:12.5px;" autocomplete="off" autocapitalize="off" spellcheck="false" onchange="saveGhDeployConfig()">
+                <button type="button" id="btnGhTokenEye" class="btn-xs" style="height:36px; padding:0 10px;" onclick="toggleGhTokenVisibility()">보기</button>
+              </div>
+            </div>
+
+            <div class="row-flex" style="gap:6px; margin-bottom:7px;">
+              <div style="flex:1;">
+                <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:2px;">하위 폴더 경로 (루트 배포면 비워둠)</label>
+                <input type="text" id="ghCfgBasePath" placeholder="비워두면 저장소 최상위(/)" style="padding:7px 9px; font-size:12px;" autocomplete="off" autocapitalize="off" onchange="saveGhDeployConfig()">
+              </div>
+              <div style="display:flex; gap:5px; align-self:flex-end;">
+                <button type="button" class="btn-xs" style="height:34px; border-color:rgba(56,189,248,0.5); color:#7dd3fc; background:rgba(56,189,248,0.12);" onclick="testGhDeployConnection()">연결 테스트</button>
+                <button type="button" class="btn-xs" style="height:34px; border-color:rgba(239,68,68,0.45); color:#fca5a5;" onclick="clearGhDeployToken()">토큰삭제</button>
+              </div>
+            </div>
+
+            <details class="gt-math-details" style="margin-top:4px;">
+              <summary style="color:#7dd3fc;">🔑 GitHub 토큰(PAT) 1분 발급 방법 보기 ▾</summary>
+              <div class="gt-math-box" style="color:#cbd5e1; line-height:1.6;">
+                1) GitHub 로그인 → 우측 상단 프로필 → <b>Settings</b> → 맨 아래 <b>Developer settings</b><br>
+                2) <b>Personal access tokens</b> → <b>Fine-grained tokens</b> → <b>Generate new token</b><br>
+                3) Repository access: <b>Only select repositories</b> → 앱 저장소 1개만 선택<br>
+                4) Permissions → Repository permissions → <b>Contents: Read and write</b> 선택 후 생성<br>
+                5) 생성된 <b>github_pat_...</b> 문자열을 복사해 위 칸에 붙여넣으면 끝! (이 폰 브라우저에만 보관됩니다)
+              </div>
+            </details>
+          </div>
+        </div>
+
+        <!-- 2. 배포할 ZIP 또는 HTML/JS 파일 선택 -->
+        <div class="v40-m-card">
+          <div class="v40-m-sec-lbl">
+            <span>2. 배포 파일 선택 (ZIP 1개 또는 HTML·JS 직접 선택)</span>
+            <span id="ghStageCountLbl" style="color:#5eead4;">선택 0건</span>
+          </div>
+
+          <label class="gh-dropzone">
+            <span style="font-size:14px; font-weight:900; color:#38bdf8;">📦 배포할 ZIP / HTML / JS 파일 고르기</span>
+            <span style="font-size:11px; color:#94a3b8;">예: loc_scanner_v40.x_pwa.zip 선택 시 자동 압축해제 · 이름 자동정리</span>
+            <input type="file" id="ghDeployFileInput" accept=".zip,.html,.htm,.js,.json,.png" multiple style="display:none;" onchange="handleGhDeployFilePick(event)">
+          </label>
+
+          <div id="ghStagedFilesList"></div>
+
+          <div id="ghCommitMsgWrap" style="display:none; margin-top:8px;">
+            <label style="display:block; font-size:10.5px; font-weight:800; color:#94a3b8; margin-bottom:3px;">커밋 메시지 (자동 생성)</label>
+            <input type="text" id="ghCommitMsgInput" placeholder="Deploy PWA update" style="padding:8px 9px; font-size:12.5px; font-weight:700;">
+          </div>
+        </div>
+
+        <!-- 3. 실시간 배포 로그 & 업데이트 반영 확인 -->
+        <div id="ghDeployLogCard" class="v40-m-card" style="display:none; margin-bottom:4px;">
+          <div class="v40-m-sec-lbl">
+            <span>3. 배포 진행 상태</span>
+            <a id="ghActionsLink" href="#" target="_blank" rel="noopener" style="display:none; color:#38bdf8; font-size:11px; text-decoration:none;">GitHub Actions 보기 ↗</a>
+          </div>
+          <div id="ghDeployLogBox" class="gh-log-box"></div>
+          <button type="button" id="btnGhCheckUpdateAfter" class="btn btn-audit" style="display:none; width:100%; margin-top:8px; padding:10px; font-size:12.5px;" onclick="triggerPwaCheckAfterDeploy()">
+            🔄 새 버전 반영 확인 (배포 1분 후 터치)
+          </button>
+        </div>
+      </div>
+
+      <div class="v40-sheet-ftr">
+        <div class="v40-ftr-cta">
+          <button type="button" class="btn btn-outline" style="flex:0.35;" onclick="closeGhDeployModal()">닫기</button>
+          <button type="button" id="btnGhDeployRun" class="btn btn-primary" style="flex:0.95; background:#0284c7;" onclick="executeGhOneClickDeploy()" disabled>
+            🚀 GitHub에 바로 커밋·배포
+          </button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -7828,7 +8008,7 @@ function onFallbackScanSuccess(decodedText) {
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.2 PDA Dark`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.3.1 PDA Dark`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -11231,7 +11411,7 @@ function onFallbackScanSuccess(decodedText) {
 
     // ================= v25 2단계: 합적 추천 · 적치 빈자리 추천 · 연속 실사 · 카톡 보고 =================
     function hasAnyOpenModal() {
-      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal', 'inboundUnresolvedModal', 'photoAnnotateModal', 'photoCompareModal', 'labelPrintModal', 'ghostTraceModal'];
+      const ids = ['confirmModal', 'auditModal', 'historyModal', 'skuLocsModal', 'consolidationModal', 'inboundModal', 'inboundItemModal', 'inboundReportModal', 'inboundUnresolvedModal', 'photoAnnotateModal', 'photoCompareModal', 'labelPrintModal', 'ghostTraceModal', 'ghDeployModal', 'moreToolsSheetModal', 'filterSheetModal'];
       return ids.some(id => {
         const el = document.getElementById(id);
         return !!(el && el.classList.contains('open'));
@@ -13132,7 +13312,7 @@ function onFallbackScanSuccess(decodedText) {
       }
     }
 
-    const APP_BUILD_ID = '2026-12-13-v40.2-plain-forensic';
+    const APP_BUILD_ID = '2026-12-13-v40.3.1-forensic-tab';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
@@ -19749,6 +19929,541 @@ function onFallbackScanSuccess(decodedText) {
       const bodyEl = document.getElementById('auditModalScrollBody');
       if (bodyEl) bodyEl.scrollTop = 0;
     };
+
+    // ================= v40.3 One-Click ZIP-to-GitHub Atomic Deploy =================
+    const GH_DEPLOY_CFG_KEY = 'wms_gh_deploy_cfg_v1';
+    let ghStagedFiles = []; // [{ path, bytes: Uint8Array, checked: true, versionHint: '' }]
+    let ghIsDeploying = false;
+    let ghPostDeployTimer = null;
+
+    function detectDefaultGhRepo() {
+      try {
+        const host = String(window.location.hostname || '').toLowerCase();
+        if (host.endsWith('.github.io')) {
+          const owner = host.replace(/\.github\.io$/, '');
+          const segs = String(window.location.pathname || '').split('/').filter(Boolean);
+          const repo = (segs.length > 0 && !segs[0].includes('.')) ? segs[0] : `${owner}.github.io`;
+          return `${owner}/${repo}`;
+        }
+      } catch (e) {}
+      return '';
+    }
+
+    function loadGhDeployConfig() {
+      let cfg = { repo: '', branch: 'main', basePath: '', token: '' };
+      try {
+        const raw = localStorage.getItem(GH_DEPLOY_CFG_KEY);
+        if (raw) cfg = Object.assign(cfg, JSON.parse(raw));
+      } catch (e) {}
+      if (!cfg.repo) cfg.repo = detectDefaultGhRepo();
+      if (!cfg.branch) cfg.branch = 'main';
+      return cfg;
+    }
+
+    function saveGhDeployConfig() {
+      const repo = String((document.getElementById('ghCfgRepo') || {}).value || '').trim().replace(/^https?:\/\/github\.com\//i, '').replace(/\.git$/i, '').replace(/^\/+|\/+$/g, '');
+      const branch = String((document.getElementById('ghCfgBranch') || {}).value || 'main').trim() || 'main';
+      const basePath = String((document.getElementById('ghCfgBasePath') || {}).value || '').trim().replace(/^\/+|\/+$/g, '');
+      const token = String((document.getElementById('ghCfgToken') || {}).value || '').trim();
+      const repoEl = document.getElementById('ghCfgRepo');
+      if (repoEl && repoEl.value !== repo) repoEl.value = repo;
+      const cfg = { repo, branch, basePath, token };
+      try { localStorage.setItem(GH_DEPLOY_CFG_KEY, JSON.stringify(cfg)); } catch (e) {}
+      syncGhDeployBadges();
+      return cfg;
+    }
+
+    function syncGhDeployBadges() {
+      const cfg = loadGhDeployConfig();
+      const badge = document.getElementById('ghDeployConnBadge');
+      const ready = !!(cfg.repo && cfg.repo.includes('/') && cfg.token);
+      if (badge) {
+        badge.textContent = ready ? `${cfg.repo} (${cfg.branch})` : '설정 필요';
+        badge.className = ready ? 'badge badge-ok' : 'badge badge-res';
+        badge.style.marginLeft = '0';
+      }
+      const btn = document.getElementById('btnGhDeployRun');
+      const selCnt = ghStagedFiles.filter(f => f.checked).length;
+      if (btn && !ghIsDeploying) {
+        btn.disabled = !(ready && selCnt > 0);
+        btn.textContent = selCnt > 0
+          ? `🚀 선택 ${selCnt}개 파일 GitHub에 바로 커밋·배포`
+          : '🚀 배포할 ZIP·HTML 파일을 먼저 선택하세요';
+      }
+    }
+
+    function toggleGhCfgSection(forceOpen) {
+      const box = document.getElementById('ghCfgFields');
+      const lbl = document.getElementById('ghCfgToggleLbl');
+      if (!box) return;
+      const isHidden = (box.style.display === 'none');
+      const openNow = (typeof forceOpen === 'boolean') ? forceOpen : isHidden;
+      box.style.display = openNow ? 'block' : 'none';
+      if (lbl) lbl.textContent = openNow ? '접기 ▲' : '설정 편집 ▾';
+    }
+
+    function toggleGhTokenVisibility() {
+      const inp = document.getElementById('ghCfgToken');
+      const btn = document.getElementById('btnGhTokenEye');
+      if (!inp) return;
+      const isPw = (inp.type === 'password');
+      inp.type = isPw ? 'text' : 'password';
+      if (btn) btn.textContent = isPw ? '숨김' : '보기';
+    }
+
+    function clearGhDeployToken() {
+      if (!confirm('이 기기에 저장된 GitHub 토큰을 삭제할까요?')) return;
+      const inp = document.getElementById('ghCfgToken');
+      if (inp) inp.value = '';
+      saveGhDeployConfig();
+      showToast('GitHub 토큰이 이 기기에서 삭제되었습니다.');
+    }
+
+    function openGhDeployModal() {
+      isModalOpen = true;
+      const cfg = loadGhDeployConfig();
+      const rEl = document.getElementById('ghCfgRepo');
+      const bEl = document.getElementById('ghCfgBranch');
+      const pEl = document.getElementById('ghCfgBasePath');
+      const tEl = document.getElementById('ghCfgToken');
+      if (rEl) rEl.value = cfg.repo;
+      if (bEl) bEl.value = cfg.branch;
+      if (pEl) pEl.value = cfg.basePath;
+      if (tEl) { tEl.value = cfg.token; tEl.type = 'password'; }
+      const eye = document.getElementById('btnGhTokenEye');
+      if (eye) eye.textContent = '보기';
+
+      // 이미 설정 완료된 경우 설정 영역은 접고 파일 선택이 바로 보이게
+      const isConfigured = !!(cfg.repo && cfg.repo.includes('/') && cfg.token);
+      toggleGhCfgSection(!isConfigured);
+
+      ghStagedFiles = [];
+      const fInp = document.getElementById('ghDeployFileInput');
+      if (fInp) fInp.value = '';
+      renderGhStagedFiles();
+      const logCard = document.getElementById('ghDeployLogCard');
+      if (logCard) logCard.style.display = 'none';
+      syncGhDeployBadges();
+
+      const m = document.getElementById('ghDeployModal');
+      if (m) m.classList.add('open');
+      const sb = document.getElementById('ghDeployScrollBody');
+      if (sb) sb.scrollTop = 0;
+    }
+
+    function closeGhDeployModal() {
+      const m = document.getElementById('ghDeployModal');
+      if (m) m.classList.remove('open');
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => { if (!hasAnyOpenModal()) isModalOpen = false; }, 200);
+      }
+    }
+
+    function appendGhLog(msg, cls) {
+      const card = document.getElementById('ghDeployLogCard');
+      const box = document.getElementById('ghDeployLogBox');
+      if (card) card.style.display = 'block';
+      if (!box) return;
+      const div = document.createElement('div');
+      if (cls) div.className = cls;
+      div.textContent = msg;
+      box.appendChild(div);
+      box.scrollTop = box.scrollHeight;
+    }
+
+    function clearGhLog() {
+      const box = document.getElementById('ghDeployLogBox');
+      if (box) box.innerHTML = '';
+      const act = document.getElementById('ghActionsLink');
+      if (act) act.style.display = 'none';
+      const chkBtn = document.getElementById('btnGhCheckUpdateAfter');
+      if (chkBtn) chkBtn.style.display = 'none';
+    }
+
+    // Pure-JS ZIP parser (STORE + DEFLATE via built-in DecompressionStream, zero CDN dependency)
+    async function inflateRawBytes(u8) {
+      if (typeof DecompressionStream === 'undefined') {
+        throw new Error('이 브라우저는 내장 ZIP 해제를 지원하지 않습니다. 크롬을 최신으로 업데이트하거나 .html/.js 파일을 직접 선택해 주세요.');
+      }
+      const ds = new DecompressionStream('deflate-raw');
+      const writer = ds.writable.getWriter();
+      writer.write(u8);
+      writer.close();
+      const ab = await new Response(ds.readable).arrayBuffer();
+      return new Uint8Array(ab);
+    }
+
+    async function extractZipEntriesBrowser(arrayBuffer) {
+      const u8 = new Uint8Array(arrayBuffer);
+      const dv = new DataView(arrayBuffer);
+      const len = u8.length;
+      if (len < 22) throw new Error('올바른 ZIP 파일이 아닙니다.');
+
+      // End of Central Directory (0x06054b50) backward search
+      const minPos = Math.max(0, len - 65557);
+      let eocdPos = -1;
+      for (let i = len - 22; i >= minPos; i--) {
+        if (dv.getUint32(i, true) === 0x06054b50) {
+          eocdPos = i;
+          break;
+        }
+      }
+      if (eocdPos < 0) throw new Error('ZIP 중앙 디렉터리를 찾지 못했습니다.');
+
+      const totalEntries = dv.getUint16(eocdPos + 10, true);
+      const cdOffset = dv.getUint32(eocdPos + 16, true);
+      const decoder = new TextDecoder('utf-8');
+      let ptr = cdOffset;
+      const rawEntries = [];
+
+      for (let idx = 0; idx < totalEntries; idx++) {
+        if (ptr + 46 > len || dv.getUint32(ptr, true) !== 0x02014b50) break;
+        const method = dv.getUint16(ptr + 10, true);
+        const compSize = dv.getUint32(ptr + 20, true);
+        const nameLen = dv.getUint16(ptr + 28, true);
+        const extraLen = dv.getUint16(ptr + 30, true);
+        const commentLen = dv.getUint16(ptr + 32, true);
+        const localOff = dv.getUint32(ptr + 42, true);
+        const name = decoder.decode(u8.subarray(ptr + 46, ptr + 46 + nameLen)).replace(/\\/g, '/');
+        ptr += 46 + nameLen + extraLen + commentLen;
+
+        if (!name || name.endsWith('/') || name.startsWith('__MACOSX/') || name.endsWith('/.DS_Store') || name === '.DS_Store') continue;
+        if (localOff + 30 > len || dv.getUint32(localOff, true) !== 0x04034b50) continue;
+
+        const lNameLen = dv.getUint16(localOff + 26, true);
+        const lExtraLen = dv.getUint16(localOff + 28, true);
+        const dataStart = localOff + 30 + lNameLen + lExtraLen;
+        const compBytes = u8.subarray(dataStart, dataStart + compSize);
+
+        let fileBytes;
+        if (method === 0) {
+          fileBytes = new Uint8Array(compBytes);
+        } else if (method === 8) {
+          fileBytes = await inflateRawBytes(compBytes);
+        } else {
+          throw new Error(`지원하지 않는 ZIP 압축방식(${method}): ${name}`);
+        }
+        rawEntries.push({ path: name, bytes: fileBytes });
+      }
+
+      // If all entries live inside a single top-level folder, strip that folder prefix
+      if (rawEntries.length > 0 && rawEntries.every(e => e.path.includes('/'))) {
+        const firstPrefix = rawEntries[0].path.split('/')[0] + '/';
+        if (rawEntries.every(e => e.path.startsWith(firstPrefix))) {
+          rawEntries.forEach(e => { e.path = e.path.slice(firstPrefix.length); });
+        }
+      }
+      return rawEntries;
+    }
+
+    function normalizeDirectUploadName(fname) {
+      const base = String(fname || '').split(/[\\/]/).pop();
+      if (/^index.*\.html?$/i.test(base)) return 'index.html';
+      if (/^sw.*\.js$/i.test(base)) return 'sw.js';
+      if (/^manifest.*\.json$/i.test(base)) return 'manifest.json';
+      return base;
+    }
+
+    function detectVersionFromStaged(entries) {
+      const dec = new TextDecoder('utf-8');
+      for (const e of entries) {
+        if (/sw\.js$/i.test(e.path)) {
+          const txt = dec.decode(e.bytes.subarray(0, 400));
+          const m = txt.match(/SW_VERSION\s*=\s*['"]([^'"]+)['"]/);
+          if (m) return m[1];
+        }
+      }
+      for (const e of entries) {
+        if (/index\.html$/i.test(e.path)) {
+          const txt = dec.decode(e.bytes.subarray(0, 1200));
+          const m = txt.match(/Build:\s*([^\s>]+)/i);
+          if (m) return m[1];
+        }
+      }
+      return '';
+    }
+
+    function isForbiddenSensitiveFile(path, bytes) {
+      if (/\.(ps1|env|pem|key)$/i.test(path)) return '보안상 스크립트/비밀키 파일(.ps1/.env)은 공개 웹 저장소에 업로드할 수 없습니다.';
+      if (/\.(html?|js|json|txt)$/i.test(path)) {
+        const sample = new TextDecoder('utf-8').decode(bytes.subarray(0, Math.min(bytes.length, 250000)));
+        if (sample.includes('USER_PW_CRYPTO') || /\b(?:ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/.test(sample)) {
+          return '파일 내부에 로그인 암호 또는 GitHub 토큰 패턴이 감지되어 업로드를 차단했습니다.';
+        }
+      }
+      return '';
+    }
+
+    async function handleGhDeployFilePick(event) {
+      const files = Array.from((event && event.target && event.target.files) || []);
+      if (files.length === 0) return;
+
+      ghStagedFiles = [];
+      clearGhLog();
+      try {
+        const collected = new Map();
+        for (const f of files) {
+          const ab = await f.arrayBuffer();
+          if (/\.zip$/i.test(f.name)) {
+            const entries = await extractZipEntriesBrowser(ab);
+            entries.forEach(en => {
+              const norm = en.path.replace(/^\/+/, '');
+              if (norm) collected.set(norm, en.bytes);
+            });
+          } else {
+            const norm = normalizeDirectUploadName(f.name);
+            collected.set(norm, new Uint8Array(ab));
+          }
+        }
+
+        const blocked = [];
+        collected.forEach((bytes, p) => {
+          const err = isForbiddenSensitiveFile(p, bytes);
+          if (err) blocked.push(`${p}: ${err}`);
+          else ghStagedFiles.push({ path: p, bytes, checked: true });
+        });
+
+        // Sort index.html & sw.js first
+        const prio = { 'index.html': 1, 'sw.js': 2, 'manifest.json': 3 };
+        ghStagedFiles.sort((a, b) => (prio[a.path] || 99) - (prio[b.path] || 99) || a.path.localeCompare(b.path));
+
+        if (blocked.length > 0) {
+          showToast('⚠️ 보안 차단 파일이 제외되었습니다.');
+          appendGhLog('🛡️ 보안 차단: ' + blocked.join(' / '), 'gh-log-err');
+        }
+
+        const ver = detectVersionFromStaged(ghStagedFiles);
+        const msgEl = document.getElementById('ghCommitMsgInput');
+        if (msgEl) {
+          msgEl.value = ver ? `Deploy ${ver} (One-Click PWA)` : `Update PWA (${new Date().toISOString().slice(0, 10)})`;
+        }
+        renderGhStagedFiles();
+        syncGhDeployBadges();
+      } catch (err) {
+        showToast('파일 읽기 실패: ' + (err.message || err));
+        appendGhLog('❌ 파일 분석 오류: ' + (err.message || err), 'gh-log-err');
+      }
+    }
+
+    function fmtByteSize(n) {
+      if (n >= 1024 * 1024) return (n / (1024 * 1024)).toFixed(2) + ' MB';
+      if (n >= 1024) return (n / 1024).toFixed(1) + ' KB';
+      return n + ' B';
+    }
+
+    function toggleGhStagedFile(idx, checked) {
+      if (ghStagedFiles[idx]) ghStagedFiles[idx].checked = !!checked;
+      syncGhDeployBadges();
+    }
+
+    function renderGhStagedFiles() {
+      const box = document.getElementById('ghStagedFilesList');
+      const cntLbl = document.getElementById('ghStageCountLbl');
+      const msgWrap = document.getElementById('ghCommitMsgWrap');
+      if (!box) return;
+      if (cntLbl) cntLbl.textContent = `추출 ${ghStagedFiles.length}건`;
+      if (msgWrap) msgWrap.style.display = ghStagedFiles.length > 0 ? 'block' : 'none';
+      if (ghStagedFiles.length === 0) {
+        box.innerHTML = '';
+        return;
+      }
+      box.innerHTML = ghStagedFiles.map((f, idx) => `
+        <div class="gh-file-row">
+          <label>
+            <input type="checkbox" ${f.checked ? 'checked' : ''} onchange="toggleGhStagedFile(${idx}, this.checked)">
+            <span class="gh-file-name">${escapeHtml(f.path)}</span>
+          </label>
+          <span class="gh-file-size">${fmtByteSize(f.bytes.length)}</span>
+        </div>
+      `).join('');
+    }
+
+    function uint8ToBase64Chunked(u8) {
+      let binary = '';
+      const chunk = 0x8000;
+      for (let i = 0; i < u8.length; i += chunk) {
+        const sub = u8.subarray(i, Math.min(i + chunk, u8.length));
+        binary += String.fromCharCode.apply(null, sub);
+      }
+      return btoa(binary);
+    }
+
+    async function computeGitBlobSha1(bytes) {
+      const header = new TextEncoder().encode(`blob ${bytes.length}\0`);
+      const combined = new Uint8Array(header.length + bytes.length);
+      combined.set(header, 0);
+      combined.set(bytes, header.length);
+      const hashBuf = await crypto.subtle.digest('SHA-1', combined);
+      return Array.from(new Uint8Array(hashBuf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function ghApiRequest(path, token, method, bodyObj) {
+      const opts = {
+        method: method || 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Accept': 'application/vnd.github+json',
+          'X-GitHub-Api-Version': '2022-11-28'
+        }
+      };
+      if (bodyObj !== undefined) {
+        opts.headers['Content-Type'] = 'application/json';
+        opts.body = JSON.stringify(bodyObj);
+      }
+      const res = await fetch(`https://api.github.com${path}`, opts);
+      let data = null;
+      try { data = await res.json(); } catch (e) {}
+      if (!res.ok) {
+        let hint = (data && data.message) ? data.message : `HTTP ${res.status}`;
+        if (res.status === 401) hint = '토큰 인증 실패(401): 토큰 오타 또는 만료 여부를 확인하세요.';
+        else if (res.status === 403) hint = '권한 부족(403): 토큰에 Contents(Read and write) 권한이 필요합니다.';
+        else if (res.status === 404) hint = '저장소/브랜치 없음(404): 아이디/저장소명과 브랜치명을 확인하세요.';
+        throw new Error(hint);
+      }
+      return data;
+    }
+
+    async function testGhDeployConnection() {
+      const cfg = saveGhDeployConfig();
+      if (!cfg.repo || !cfg.repo.includes('/')) { showToast('저장소를 아이디/저장소명 형식으로 입력하세요.'); return; }
+      if (!cfg.token) { showToast('GitHub 개인 토큰(PAT)을 먼저 입력하세요.'); return; }
+      clearGhLog();
+      appendGhLog(`⏳ ${cfg.repo} 연결 확인 중...`, 'gh-log-info');
+      try {
+        const info = await ghApiRequest(`/repos/${cfg.repo}`, cfg.token, 'GET');
+        const canPush = !!(info && info.permissions && info.permissions.push);
+        if (info && info.default_branch) {
+          const bEl = document.getElementById('ghCfgBranch');
+          if (bEl && !bEl.value.trim()) bEl.value = info.default_branch;
+        }
+        saveGhDeployConfig();
+        appendGhLog(`✅ 저장소 확인 성공: ${info.full_name} (기본 브랜치: ${info.default_branch})`, 'gh-log-ok');
+        appendGhLog(canPush ? '✅ 쓰기(Push) 권한 확인됨 — 배포 준비 완료!' : '⚠️ 주의: 이 토큰에 쓰기 권한이 없을 수 있습니다(Contents: Read and write 확인).', canPush ? 'gh-log-ok' : 'gh-log-err');
+        if (canPush) toggleGhCfgSection(false);
+      } catch (err) {
+        appendGhLog('❌ ' + (err.message || err), 'gh-log-err');
+      }
+    }
+
+    async function executeGhOneClickDeploy() {
+      if (ghIsDeploying) return;
+      const cfg = saveGhDeployConfig();
+      if (!cfg.repo || !cfg.repo.includes('/')) { showToast('저장소(아이디/저장소명)를 입력하세요.'); return; }
+      if (!cfg.token) { showToast('GitHub 토큰을 입력하세요.'); return; }
+      const targets = ghStagedFiles.filter(f => f.checked);
+      if (targets.length === 0) { showToast('배포할 파일을 1개 이상 선택하세요.'); return; }
+
+      ghIsDeploying = true;
+      const btn = document.getElementById('btnGhDeployRun');
+      if (btn) { btn.disabled = true; btn.textContent = '⏳ GitHub 커밋 중...'; }
+      clearGhLog();
+
+      try {
+        const basePrefix = cfg.basePath ? (cfg.basePath + '/') : '';
+        const commitMsg = String((document.getElementById('ghCommitMsgInput') || {}).value || '').trim() || 'Deploy PWA update';
+
+        appendGhLog(`1/5 브랜치(${cfg.branch}) 최신 커밋 조회 중...`, 'gh-log-info');
+        const refData = await ghApiRequest(`/repos/${cfg.repo}/git/ref/heads/${encodeURIComponent(cfg.branch)}`, cfg.token, 'GET');
+        const baseCommitSha = refData.object.sha;
+
+        const commitData = await ghApiRequest(`/repos/${cfg.repo}/git/commits/${baseCommitSha}`, cfg.token, 'GET');
+        const baseTreeSha = commitData.tree.sha;
+
+        appendGhLog('2/5 기존 파일과 변경 여부(SHA-1) 비교 중...', 'gh-log-info');
+        const existingTree = await ghApiRequest(`/repos/${cfg.repo}/git/trees/${baseTreeSha}?recursive=1`, cfg.token, 'GET');
+        const existingShaMap = new Map();
+        (existingTree.tree || []).forEach(node => {
+          if (node.type === 'blob') existingShaMap.set(node.path, node.sha);
+        });
+
+        const treeItems = [];
+        let skippedCnt = 0;
+        for (const item of targets) {
+          const fullPath = basePrefix + item.path.replace(/^\/+/, '');
+          const localSha = await computeGitBlobSha1(item.bytes);
+          if (existingShaMap.get(fullPath) === localSha) {
+            skippedCnt++;
+            appendGhLog(`   • ${fullPath} — 변경 없음 (건너뜀)`);
+            continue;
+          }
+          appendGhLog(`3/5 업로드 중: ${fullPath} (${fmtByteSize(item.bytes.length)})...`, 'gh-log-info');
+          const blob = await ghApiRequest(`/repos/${cfg.repo}/git/blobs`, cfg.token, 'POST', {
+            content: uint8ToBase64Chunked(item.bytes),
+            encoding: 'base64'
+          });
+          treeItems.push({ path: fullPath, mode: '100644', type: 'blob', sha: blob.sha });
+        }
+
+        if (treeItems.length === 0) {
+          appendGhLog(`✅ 선택한 ${skippedCnt}개 파일 모두 이미 GitHub 최신 상태와 동일합니다!`, 'gh-log-ok');
+          showToast('이미 최신 상태입니다.');
+          return;
+        }
+
+        appendGhLog(`4/5 단일 원자 커밋 생성 중 (${treeItems.length}개 변경 / ${skippedCnt}개 동일)...`, 'gh-log-info');
+        const newTree = await ghApiRequest(`/repos/${cfg.repo}/git/trees`, cfg.token, 'POST', {
+          base_tree: baseTreeSha,
+          tree: treeItems
+        });
+        const newCommit = await ghApiRequest(`/repos/${cfg.repo}/git/commits`, cfg.token, 'POST', {
+          message: commitMsg,
+          tree: newTree.sha,
+          parents: [baseCommitSha]
+        });
+
+        appendGhLog('5/5 브랜치 반영 중...', 'gh-log-info');
+        await ghApiRequest(`/repos/${cfg.repo}/git/refs/heads/${encodeURIComponent(cfg.branch)}`, cfg.token, 'PATCH', {
+          sha: newCommit.sha,
+          force: false
+        });
+
+        appendGhLog(`🎉 배포 커밋 완료! (#${String(newCommit.sha).slice(0, 7)})`, 'gh-log-ok');
+        appendGhLog('⏳ GitHub Pages 빌드 반영까지 보통 40~70초 걸립니다. 잠시 후 상단 업데이트 배너가 자동으로 뜹니다.', 'gh-log-info');
+
+        const actLink = document.getElementById('ghActionsLink');
+        if (actLink) {
+          actLink.href = `https://github.com/${cfg.repo}/actions`;
+          actLink.style.display = 'inline';
+        }
+        const chkBtn = document.getElementById('btnGhCheckUpdateAfter');
+        if (chkBtn) chkBtn.style.display = 'block';
+
+        playBeep(1560, 0.08);
+        showToast(`🚀 GitHub 커밋 완료 (${treeItems.length}파일)! 약 1분 뒤 업데이트 배너가 뜹니다.`);
+
+        // 배포 45초, 75초, 105초 뒤에 자동으로 새 버전 감지 체크
+        if (ghPostDeployTimer) clearTimeout(ghPostDeployTimer);
+        let tries = 0;
+        const pollUpdate = () => {
+          tries++;
+          if (typeof checkRemoteAppUpdate === 'function') checkRemoteAppUpdate(true);
+          if (tries < 4) ghPostDeployTimer = setTimeout(pollUpdate, 30000);
+        };
+        ghPostDeployTimer = setTimeout(pollUpdate, 45000);
+      } catch (err) {
+        appendGhLog('❌ 배포 실패: ' + (err.message || err), 'gh-log-err');
+        showToast('GitHub 배포 실패 — 아래 로그를 확인하세요.');
+      } finally {
+        ghIsDeploying = false;
+        syncGhDeployBadges();
+      }
+    }
+
+    async function triggerPwaCheckAfterDeploy() {
+      showToast('🔄 최신 버전 반영 여부 확인 중...');
+      if (typeof checkRemoteAppUpdate === 'function') {
+        await checkRemoteAppUpdate(true);
+      }
+      setTimeout(() => {
+        const bar = document.getElementById('pwaUpdateBar');
+        if (bar && bar.classList.contains('show')) {
+          closeGhDeployModal();
+          showToast('🆕 새 버전 감지 완료! 상단 [⚡ 지금 업데이트]를 누르세요.');
+        } else {
+          showToast('아직 GitHub Pages 빌드 중입니다. 20초 뒤 다시 눌러주세요.');
+        }
+      }, 900);
+    }
   </script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
 </body>
