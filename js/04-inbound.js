@@ -1,4 +1,4 @@
-// Module 04: Inbound Inspection, ASN/PDA, Photos, Reports (Kakao/PNG/TSV/XLSX) & Team Board (v40.9-20261214)
+// Module 04: Inbound Inspection, ASN/PDA, Photos, Reports (Kakao/PNG/TSV/XLSX) & Team Board (v41.0-20261214)
     // ================= v28: 입고검수 풀 패키지 (ASN 대조 · 완박스/잔량박스 구분 · 사진 보고서 · 2D 적치선점) =================
     const InboundDB = {
       _dbPromise: null,
@@ -234,9 +234,22 @@
         ibLastCloudSyncTs = Date.now();
         const changed = mergeInboundSessionsFromServer(json.sessions || []);
         if (Array.isArray(json.teamNotes)) {
+          const prevActiveIds = (typeof getActiveSuspectDispatchIdSet === 'function') ? getActiveSuspectDispatchIdSet() : new Set();
+          const hadPriorSync = Boolean(window._sdInitialSyncDone);
           teamNotesList = json.teamNotes;
           try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
           renderTeamBoard();
+          if (typeof getActiveSuspectDispatchIdSet === 'function') {
+            const nextActiveIds = getActiveSuspectDispatchIdSet();
+            if (hadPriorSync) {
+              let newlyAdded = 0;
+              nextActiveIds.forEach(id => { if (!prevActiveIds.has(id)) newlyAdded++; });
+              if (newlyAdded > 0) {
+                showToast(`🚨 새 의심랙 확인 지시 ${newlyAdded}건이 도착했습니다!`);
+              }
+            }
+            window._sdInitialSyncDone = true;
+          }
         }
         const hhmm = formatShortHHMM('', ibLastCloudSyncTs);
         const totalSrvItems = (json.sessions || []).reduce((acc, s) => acc + ((s.items || []).length), 0);
@@ -3020,9 +3033,13 @@
       const badgeEl = document.getElementById('teamBoardCountBadge');
       if (!listEl) return;
 
-      const activeNotes = teamNotesList.filter(n => !n.done);
-      const doneNotes = teamNotesList.filter(n => n.done).slice(0, 3);
+      const regularNotes = (typeof isSuspectChannelNote === 'function')
+        ? teamNotesList.filter(n => !isSuspectChannelNote(n))
+        : teamNotesList;
+      const activeNotes = regularNotes.filter(n => !n.done);
+      const doneNotes = regularNotes.filter(n => n.done).slice(0, 3);
       const shown = activeNotes.concat(doneNotes);
+      if (typeof renderSuspectDispatchBoard === 'function') renderSuspectDispatchBoard();
 
       if (badgeEl) {
         badgeEl.textContent = activeNotes.length > 0 ? `${activeNotes.length}건` : '0건';
@@ -3114,6 +3131,505 @@
       try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
       renderTeamBoard();
       apiPost({ action: 'deleteInboundTeamNote', id: noteId }).catch(() => {});
+    }
+
+
+    // ================= v41.0: 의심랙 팀원 확인 지시 · 실시간 공유 · 결과 보고 프로세스 =================
+    let suspectBoardCollapsed = false;
+    let suspectBoardFilter = 'PENDING'; // 'PENDING' | 'MINE' | 'DONE'
+    let sdSelectedReason = '실물 유무 확인';
+    let sdCompletingDispatchId = '';
+    let sdSelectedResult = '실물 정상';
+
+    function isSuspectDispatchNote(n) {
+      if (!n) return false;
+      const tag = String(n.tag || '').trim();
+      const txt = String(n.text || '').trim();
+      return tag === '의심랙' || tag === '긴급의심' || txt.startsWith('🚨[') || txt.startsWith('[의심랙]');
+    }
+
+    function isSuspectResultNote(n) {
+      if (!n) return false;
+      const tag = String(n.tag || '').trim();
+      const txt = String(n.text || '').trim();
+      return tag === '확인결과' || txt.startsWith('[CHKRES:');
+    }
+
+    function isSuspectChannelNote(n) {
+      return isSuspectDispatchNote(n) || isSuspectResultNote(n);
+    }
+
+    function parseSuspectResultNote(n) {
+      const txt = String((n && n.text) || '').trim();
+      const m = txt.match(/^\[CHKRES:([^\]]+)\]\s*(.*)$/);
+      if (!m) return null;
+      const refId = String(m[1] || '').trim();
+      const rest = String(m[2] || '').trim();
+      let result = '';
+      let memo = '';
+      rest.split('|').forEach(seg => {
+        const s = seg.trim();
+        if (s.startsWith('결과:')) result = s.slice(3).trim();
+        else if (s.startsWith('메모:')) memo = s.slice(3).trim();
+      });
+      return {
+        noteId: n.id,
+        refId,
+        result: result || '확인완료',
+        memo,
+        worker: n.worker || '',
+        createdAt: n.createdAt || ''
+      };
+    }
+
+    function parseSuspectDispatchNote(n, resultByRefMap) {
+      if (!isSuspectDispatchNote(n)) return null;
+      const txt = String(n.text || '').trim();
+      const urgent = (String(n.tag || '').trim() === '긴급의심');
+      let loc = '';
+      let rest = txt;
+      const m = txt.match(/^(?:🚨|\[의심랙\])?\[([^\]]+)\]\s*(.*)$/);
+      if (m) {
+        loc = String(m[1] || '').trim().toUpperCase();
+        rest = String(m[2] || '').trim();
+      }
+      let assignee = '전체';
+      let reason = '';
+      let memo = '';
+      rest.split('|').forEach(seg => {
+        const s = seg.trim();
+        if (s.startsWith('담당:')) assignee = s.slice(3).trim() || '전체';
+        else if (s.startsWith('사유:')) reason = s.slice(3).trim();
+        else if (s.startsWith('메모:')) memo = s.slice(3).trim();
+        else if (s && !reason) reason = s;
+      });
+      const resObj = (resultByRefMap && resultByRefMap.get(String(n.id))) || null;
+      return {
+        id: String(n.id || ''),
+        loc: loc || '-',
+        assignee,
+        reason: reason || '현장 실물 확인',
+        memo,
+        urgent,
+        issuer: n.worker || '관리자',
+        createdAt: n.createdAt || '',
+        done: Boolean(n.done),
+        doneBy: n.doneBy || (resObj && resObj.worker) || '',
+        resultInfo: resObj
+      };
+    }
+
+    function getParsedSuspectDispatches() {
+      const resultByRef = new Map();
+      (teamNotesList || []).forEach(n => {
+        if (!isSuspectResultNote(n)) return;
+        const p = parseSuspectResultNote(n);
+        if (p && p.refId && !resultByRef.has(p.refId)) {
+          resultByRef.set(p.refId, p);
+        }
+      });
+      const list = [];
+      (teamNotesList || []).forEach(n => {
+        if (!isSuspectDispatchNote(n)) return;
+        const d = parseSuspectDispatchNote(n, resultByRef);
+        if (d) list.push(d);
+      });
+      return list;
+    }
+
+    function getActiveSuspectDispatchIdSet() {
+      const set = new Set();
+      getParsedSuspectDispatches().forEach(d => {
+        if (!d.done && d.id) set.add(d.id);
+      });
+      return set;
+    }
+
+    function getActiveSuspectDispatchByLoc(locCode) {
+      const target = String(locCode || '').trim().toUpperCase();
+      if (!target) return null;
+      return getParsedSuspectDispatches().find(d => !d.done && d.loc === target) || null;
+    }
+
+    function isDispatchForCurrentWorker(d) {
+      const myName = String((document.getElementById('workerName') || {}).value || '').trim();
+      if (!d || d.done) return false;
+      if (!d.assignee || d.assignee === '전체') return true;
+      if (!myName) return false;
+      return d.assignee.includes(myName) || myName.includes(d.assignee);
+    }
+
+    function toggleSuspectBoardCollapse() {
+      suspectBoardCollapsed = !suspectBoardCollapsed;
+      const body = document.getElementById('suspectBoardBody');
+      const btn = document.getElementById('btnSuspectBoardToggle');
+      if (body) body.style.display = suspectBoardCollapsed ? 'none' : 'block';
+      if (btn) btn.textContent = suspectBoardCollapsed ? '펼치기 ▼' : '접기 ▲';
+    }
+
+    function setSuspectBoardFilter(f) {
+      suspectBoardFilter = f;
+      document.querySelectorAll('#sdFilterBar .sd-f-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.sdf === f);
+      });
+      renderSuspectDispatchBoard();
+    }
+
+    function renderSuspectDispatchBoard() {
+      const card = document.getElementById('suspectDispatchCard');
+      const listEl = document.getElementById('suspectDispatchList');
+      if (!card || !listEl) return;
+
+      const all = getParsedSuspectDispatches();
+      const pending = all.filter(d => !d.done);
+      const mine = pending.filter(isDispatchForCurrentWorker);
+      const done = all.filter(d => d.done);
+
+      const badge = document.getElementById('suspectBoardCountBadge');
+      if (badge) {
+        badge.textContent = pending.length > 0 ? `미확인 ${pending.length}건` : '0건';
+        badge.className = pending.length > 0 ? 'badge badge-diff' : 'badge badge-ok';
+      }
+      const stTools = document.getElementById('stSuspectCount');
+      if (stTools) stTools.textContent = pending.length > 0 ? `(${pending.length})` : '';
+
+      const setC = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
+      setC('sdCntPending', pending.length);
+      setC('sdCntMine', mine.length);
+      setC('sdCntDone', done.length);
+
+      const shouldShow = (pending.length > 0) || (done.length > 0 && suspectBoardFilter === 'DONE');
+      card.classList.toggle('v40-empty-hidden', !shouldShow);
+
+      const shown = suspectBoardFilter === 'MINE'
+        ? mine
+        : (suspectBoardFilter === 'DONE' ? done.slice(0, 15) : pending);
+
+      if (shown.length === 0) {
+        const emptyMsg = suspectBoardFilter === 'MINE'
+          ? '내게 배정된 미확인 의심랙이 없습니다.'
+          : (suspectBoardFilter === 'DONE' ? '아직 완료 보고된 의심랙이 없습니다.' : '현재 미확인 의심랙 지시가 없습니다.');
+        listEl.innerHTML = `<div style="font-size:11.5px; color:#94a3b8; text-align:center; padding:10px 4px;">${emptyMsg}</div>`;
+      } else {
+        const myName = String((document.getElementById('workerName') || {}).value || '').trim();
+        listEl.innerHTML = shown.map(d => {
+          const safeId = d.id.replace(/'/g, "\\'");
+          const safeLoc = d.loc.replace(/'/g, "\\'");
+          const isMe = Boolean(myName && d.assignee && d.assignee !== '전체' && (d.assignee.includes(myName) || myName.includes(d.assignee)));
+          const prioBadge = d.urgent
+            ? '<span class="badge badge-diff" style="margin-left:0; margin-right:4px;">🚨 긴급</span>'
+            : '<span class="badge badge-alloc" style="margin-left:0; margin-right:4px;">📌 확인</span>';
+          const resHtml = d.done
+            ? (() => {
+                const ri = d.resultInfo;
+                const resLbl = ri ? ri.result : '현장 확인 완료';
+                const isAlertRes = /비어|오적치|불일치|조치/.test(resLbl);
+                const memoTxt = ri && ri.memo ? ` · ${ri.memo}` : '';
+                return `<div class="sd-result-box ${isAlertRes ? 'is-alert' : ''}">✓ 결과: ${escapeHtml(resLbl)}${escapeHtml(memoTxt)} (확인: ${escapeHtml(d.doneBy || '-')})</div>`;
+              })()
+            : '';
+
+          return `
+            <div class="sd-card ${d.done ? 'is-done' : (d.urgent ? 'is-urgent' : '')}">
+              <div class="sd-card-top">
+                <div style="display:flex; align-items:center; flex-wrap:wrap; gap:3px;">
+                  ${prioBadge}
+                  <span class="sd-loc-code">${escapeHtml(d.loc)}</span>
+                </div>
+                <span class="sd-assignee-pill ${isMe ? 'is-me' : ''}">👤 ${escapeHtml(d.assignee)}</span>
+              </div>
+              <div class="sd-reason-line">사유: ${escapeHtml(d.reason)}</div>
+              ${d.memo ? `<div class="sd-memo-line">💬 ${escapeHtml(d.memo)}</div>` : ''}
+              <div class="sd-meta-line">지시: ${escapeHtml(d.issuer)} · ${escapeHtml(d.createdAt)}</div>
+              ${resHtml}
+              <div class="sd-actions">
+                <button type="button" class="btn-xs" style="background:rgba(16,185,129,0.14); border-color:rgba(16,185,129,0.45); color:#6ee7b7;" onclick="jumpToRecommendedRackOnMap('${safeLoc}')">🗺️ 지도</button>
+                <button type="button" class="btn-xs" style="background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="openAuditModalForCode('${safeLoc}')">🔎 실사열기</button>
+                ${!d.done
+                  ? `<button type="button" class="btn-xs" style="background:rgba(34,197,94,0.22); border-color:rgba(74,222,128,0.55); color:#bbf7d0; font-weight:900;" onclick="openSuspectCompleteModal('${safeId}')">✅ 확인완료</button>`
+                  : `<button type="button" class="btn-xs" style="color:#fde68a; border-color:rgba(245,158,11,0.45);" onclick="toggleTeamNoteDone('${safeId}')">↩ 재오픈</button>`}
+                <button type="button" class="btn-xs" style="flex:0.35; min-width:34px; color:#f87171; border-color:rgba(248,113,113,0.38);" onclick="deleteSuspectDispatch('${safeId}')">✕</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      if (typeof viewMode !== 'undefined' && viewMode === 'map' && typeof renderMapView === 'function') {
+        try { renderMapView(); } catch (e) {}
+      }
+      if (typeof currentAuditLoc !== 'undefined' && currentAuditLoc && document.getElementById('auditModal') && document.getElementById('auditModal').classList.contains('open')) {
+        renderAuditDispatchBanner(currentAuditLoc);
+      }
+    }
+
+    function renderAuditDispatchBanner(locCode) {
+      const box = document.getElementById('auditDispatchBanner');
+      if (!box) return;
+      const d = getActiveSuspectDispatchByLoc(locCode);
+      if (!d) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+      const safeId = d.id.replace(/'/g, "\\'");
+      box.style.display = 'block';
+      box.innerHTML = `
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; margin-bottom:4px; flex-wrap:wrap;">
+          <strong style="font-size:12.5px; color:#fca5a5;">🚨 팀원 확인 지시 랙 (${escapeHtml(d.assignee)})</strong>
+          <button type="button" class="btn-xs" style="background:#16a34a; color:#fff; border-color:#4ade80; padding:4px 9px; font-weight:900;" onclick="openSuspectCompleteModal('${safeId}')">✅ 확인완료 보고</button>
+        </div>
+        <div style="font-size:12px; font-weight:800; color:#f8fafc;">사유: ${escapeHtml(d.reason)}</div>
+        ${d.memo ? `<div style="font-size:11.5px; color:#fde68a; margin-top:2px;">💬 ${escapeHtml(d.memo)}</div>` : ''}
+        <div style="font-size:10.5px; color:#cbd5e1; margin-top:3px;">지시: ${escapeHtml(d.issuer)} · ${escapeHtml(d.createdAt)}</div>
+      `;
+    }
+
+    function renderSdAssigneeQuickChips() {
+      const wrap = document.getElementById('sdAssigneeChips');
+      if (!wrap) return;
+      const names = new Set(['전체']);
+      try {
+        const saved = JSON.parse(localStorage.getItem('wms_recent_assignees_v1') || '[]');
+        if (Array.isArray(saved)) saved.forEach(n => { if (n) names.add(n); });
+      } catch (e) {}
+      (teamNotesList || []).forEach(n => {
+        if (n && n.worker && n.worker !== '현장작업자') names.add(String(n.worker).trim());
+        if (n && n.doneBy && n.doneBy !== '현장작업자') names.add(String(n.doneBy).trim());
+      });
+      const list = Array.from(names).slice(0, 8);
+      wrap.innerHTML = list.map(nm => {
+        const safeNm = nm.replace(/'/g, "\\'");
+        return `<span class="chip" onclick="document.getElementById('sdAssigneeInput').value='${safeNm}'">👤 ${escapeHtml(nm)}</span>`;
+      }).join('');
+    }
+
+    function pickSdReasonChip(el, reasonTxt) {
+      sdSelectedReason = reasonTxt;
+      document.querySelectorAll('#sdReasonChips .chip').forEach(c => c.classList.remove('active'));
+      if (el) el.classList.add('active');
+    }
+
+    function openSuspectDispatchModal(prefillLocs, prefillReason, prefillMemo) {
+      isModalOpen = true;
+      const locEl = document.getElementById('sdLocInput');
+      const assEl = document.getElementById('sdAssigneeInput');
+      const memoEl = document.getElementById('sdMemoInput');
+      const prioEl = document.getElementById('sdPrioritySel');
+
+      const locStr = Array.isArray(prefillLocs)
+        ? prefillLocs.join(', ')
+        : String(prefillLocs || '').trim().toUpperCase();
+      if (locEl) locEl.value = locStr;
+      if (assEl) assEl.value = '전체';
+      if (memoEl) memoEl.value = String(prefillMemo || '');
+      if (prioEl) prioEl.value = 'URGENT';
+
+      sdSelectedReason = String(prefillReason || '실물 유무 확인');
+      let matchedChip = false;
+      document.querySelectorAll('#sdReasonChips .chip').forEach(c => {
+        const hit = c.textContent.trim() === sdSelectedReason || sdSelectedReason.includes(c.textContent.trim());
+        c.classList.toggle('active', hit);
+        if (hit) matchedChip = true;
+      });
+      if (!matchedChip) {
+        const first = document.querySelector('#sdReasonChips .chip');
+        if (first) first.classList.add('active');
+      }
+
+      renderSdAssigneeQuickChips();
+      document.getElementById('suspectDispatchModal').classList.add('open');
+      setTimeout(() => {
+        if (locEl && !locStr) locEl.focus();
+        else if (memoEl) memoEl.focus();
+      }, 60);
+    }
+
+    function closeSuspectDispatchModal() {
+      document.getElementById('suspectDispatchModal').classList.remove('open');
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => { if (!hasAnyOpenModal()) isModalOpen = false; }, 250);
+      }
+    }
+
+    function dispatchSelectedRacks() {
+      const codes = getCheckedCodes();
+      if (!codes || codes.length === 0) {
+        showToast('확인 지시할 로케이션을 먼저 선택해 주세요.');
+        return;
+      }
+      openSuspectDispatchModal(codes, '실물 유무 확인', '');
+    }
+
+    async function submitSuspectDispatch() {
+      const rawLocs = String((document.getElementById('sdLocInput') || {}).value || '').trim().toUpperCase();
+      const tokens = rawLocs.split(/[\s,;\/]+/).map(s => s.trim()).filter(Boolean);
+      if (tokens.length === 0) {
+        showToast('대상 로케이션 코드를 1개 이상 입력해 주세요.');
+        return;
+      }
+      const uniqueLocs = Array.from(new Set(tokens.map(t => {
+        const att = (typeof attachFloorIfMissing === 'function') ? attachFloorIfMissing(t, selectedFloor) : { code: t };
+        return att.code;
+      })));
+      if (uniqueLocs.length > 20) {
+        showToast('한 번에 최대 20칸까지 일괄 지시할 수 있습니다.');
+        return;
+      }
+
+      const assignee = String((document.getElementById('sdAssigneeInput') || {}).value || '').trim() || '전체';
+      const prio = String((document.getElementById('sdPrioritySel') || {}).value || 'URGENT');
+      const memo = String((document.getElementById('sdMemoInput') || {}).value || '').trim().replace(/\|/g, '/');
+      const reason = String(sdSelectedReason || '실물 유무 확인').replace(/\|/g, '/');
+      const issuer = String((document.getElementById('workerName') || {}).value || '').trim() || '관리자';
+      const tag = (prio === 'URGENT') ? '긴급의심' : '의심랙';
+
+      if (assignee && assignee !== '전체') {
+        try {
+          const prev = JSON.parse(localStorage.getItem('wms_recent_assignees_v1') || '[]');
+          const next = [assignee].concat((Array.isArray(prev) ? prev : []).filter(x => x !== assignee)).slice(0, 6);
+          localStorage.setItem('wms_recent_assignees_v1', JSON.stringify(next));
+        } catch (e) {}
+      }
+
+      const now = new Date();
+      const nowStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const baseTs = Date.now();
+      const createdPayloads = [];
+
+      uniqueLocs.forEach((loc, idx) => {
+        const newId = `sd_${baseTs}_${idx}`;
+        const text = `🚨[${loc}] 담당:${assignee} | 사유:${reason}${memo ? ` | 메모:${memo}` : ''}`;
+        teamNotesList.unshift({ id: newId, createdAt: nowStr, tag, text, worker: issuer, done: false });
+        createdPayloads.push({ action: 'saveInboundTeamNote', id: newId, tag, text, worker: issuer });
+      });
+
+      try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+      suspectBoardCollapsed = false;
+      const bodyEl = document.getElementById('suspectBoardBody');
+      if (bodyEl) bodyEl.style.display = 'block';
+      suspectBoardFilter = 'PENDING';
+      document.querySelectorAll('#sdFilterBar .sd-f-btn').forEach(b => b.classList.toggle('active', b.dataset.sdf === 'PENDING'));
+
+      closeSuspectDispatchModal();
+      if (typeof clearAllSelection === 'function' && getCheckedCodes().length > 0) clearAllSelection();
+      renderTeamBoard();
+      showToast(`🚨 의심랙 ${uniqueLocs.length}건 확인 지시 등록 완료! (팀 공유중)`);
+
+      for (let i = 0; i < createdPayloads.length; i++) {
+        try {
+          const res = await apiPost(createdPayloads[i]);
+          if (res && res.success && Array.isArray(res.teamNotes)) {
+            teamNotesList = res.teamNotes;
+          }
+        } catch (e) {}
+      }
+      try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+      renderTeamBoard();
+    }
+
+    function pickSdResultOption(el, val) {
+      sdSelectedResult = val;
+      document.querySelectorAll('#sdResultChips .sd-res-btn').forEach(b => b.classList.remove('active'));
+      if (el) el.classList.add('active');
+    }
+
+    function openSuspectCompleteModal(dispatchId) {
+      const target = getParsedSuspectDispatches().find(d => d.id === dispatchId);
+      if (!target) return;
+      isModalOpen = true;
+      sdCompletingDispatchId = dispatchId;
+      sdSelectedResult = '실물 정상';
+
+      const infoEl = document.getElementById('sdCompleteTargetInfo');
+      if (infoEl) {
+        infoEl.innerHTML = `
+          <div style="font-size:14px; font-weight:900; color:#f8fafc; margin-bottom:2px;">📍 ${escapeHtml(target.loc)} <span style="font-size:11px; color:#7dd3fc;">(담당: ${escapeHtml(target.assignee)})</span></div>
+          <div style="font-size:11.5px; color:#fde68a;">지시 사유: ${escapeHtml(target.reason)}${target.memo ? ` · ${escapeHtml(target.memo)}` : ''}</div>
+        `;
+      }
+      const memoEl = document.getElementById('sdCompleteMemoInput');
+      if (memoEl) memoEl.value = '';
+      document.querySelectorAll('#sdResultChips .sd-res-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.res === '실물 정상');
+      });
+      document.getElementById('suspectCompleteModal').classList.add('open');
+    }
+
+    function closeSuspectCompleteModal() {
+      document.getElementById('suspectCompleteModal').classList.remove('open');
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => { if (!hasAnyOpenModal()) isModalOpen = false; }, 250);
+      }
+    }
+
+    async function confirmSuspectDispatchComplete() {
+      const dispatchId = sdCompletingDispatchId;
+      if (!dispatchId) return;
+      const worker = String((document.getElementById('workerName') || {}).value || '').trim() || '현장작업자';
+      const resCode = String(sdSelectedResult || '실물 정상').replace(/\|/g, '/');
+      const memo = String((document.getElementById('sdCompleteMemoInput') || {}).value || '').trim().replace(/\|/g, '/');
+
+      const orig = teamNotesList.find(n => String(n.id) === String(dispatchId));
+      if (orig) {
+        orig.done = true;
+        orig.doneBy = worker;
+      }
+
+      const now = new Date();
+      const nowStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+      const resId = 'sr_' + Date.now();
+      const resText = `[CHKRES:${dispatchId}] 결과:${resCode}${memo ? ` | 메모:${memo}` : ''}`;
+      teamNotesList.unshift({ id: resId, createdAt: nowStr, tag: '확인결과', text: resText, worker, done: true, doneBy: worker });
+
+      try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+      closeSuspectCompleteModal();
+      renderTeamBoard();
+      showToast(`✅ 확인 완료 보고됨 (${resCode})`);
+
+      try {
+        await apiPost({ action: 'toggleInboundTeamNote', id: dispatchId, worker });
+        const res = await apiPost({ action: 'saveInboundTeamNote', id: resId, tag: '확인결과', text: resText, worker });
+        if (res && res.success && Array.isArray(res.teamNotes)) {
+          teamNotesList = res.teamNotes;
+          try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+          renderTeamBoard();
+        }
+      } catch (e) {}
+    }
+
+    async function deleteSuspectDispatch(dispatchId) {
+      if (!confirm('이 의심랙 확인 지시를 삭제할까요?')) return;
+      const linkedResIds = (teamNotesList || [])
+        .filter(n => isSuspectResultNote(n) && String(n.text || '').startsWith(`[CHKRES:${dispatchId}]`))
+        .map(n => n.id);
+      const delSet = new Set([dispatchId].concat(linkedResIds));
+      teamNotesList = teamNotesList.filter(n => !delSet.has(n.id));
+      try { localStorage.setItem('wms_team_notes_cache_v1', JSON.stringify(teamNotesList)); } catch (e) {}
+      renderTeamBoard();
+      delSet.forEach(id => {
+        apiPost({ action: 'deleteInboundTeamNote', id }).catch(() => {});
+      });
+    }
+
+    function copySuspectDispatchesKakao() {
+      const pending = getParsedSuspectDispatches().filter(d => !d.done);
+      if (pending.length === 0) {
+        showToast('공유할 미확인 의심랙 지시가 없습니다.');
+        return;
+      }
+      const lines = [
+        `🚨 [의심랙 현장 확인 요청] 총 ${pending.length}건`,
+        `──────────────────`
+      ];
+      pending.forEach((d, i) => {
+        const mark = d.urgent ? '[긴급]' : '[확인]';
+        lines.push(`${i + 1}. ${mark} ${d.loc} (담당: ${d.assignee})`);
+        lines.push(`   • 사유: ${d.reason}${d.memo ? ` / ${d.memo}` : ''}`);
+      });
+      lines.push(`──────────────────`);
+      lines.push(`※ 확인 후 앱 [의심랙 확인 지시]에서 '✅ 확인완료' 눌러주세요!`);
+      copyToClipboard(lines.join('\n'), `💬 의심랙 확인 지시 ${pending.length}건 카톡 문구 복사 완료!`);
     }
 
     // ================= v32: 미처리 입고오류 추적함 + 수동 마감 백업 =================

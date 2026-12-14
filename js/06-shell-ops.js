@@ -1,4 +1,4 @@
-// Module 06: PDA Shell Controller, Triple-Target GitHub Deploy & PC Remote Ops (v40.9-20261214)
+// Module 06: PDA Shell Controller, Triple-Target GitHub Deploy & PC Remote Ops (v41.0-20261214)
     // ================= v40.0 Style B Industrial PDA Shell Controller =================
     let v40ActiveTab = 'INV'; // 'INV' | 'MAP' | 'INBOUND' | 'FORENSIC'
 
@@ -287,7 +287,7 @@
       _v40OrigRenderTeamBoard();
       const card = document.getElementById('teamBoardCard');
       if (card) {
-        const activeCnt = (teamNotesList || []).filter(n => !n.done).length;
+        const activeCnt = (teamNotesList || []).filter(n => !n.done && (typeof isSuspectChannelNote !== 'function' || !isSuspectChannelNote(n))).length;
         const addOpen = document.getElementById('teamNoteAddBox') && document.getElementById('teamNoteAddBox').style.display !== 'none';
         card.classList.toggle('v40-empty-hidden', activeCnt === 0 && !addOpen);
       }
@@ -296,7 +296,7 @@
     const _v40OrigHasAnyOpenModal = hasAnyOpenModal;
     hasAnyOpenModal = function() {
       if (_v40OrigHasAnyOpenModal()) return true;
-      return ['filterSheetModal', 'moreToolsSheetModal'].some(id => {
+      return ['filterSheetModal', 'moreToolsSheetModal', 'suspectDispatchModal', 'suspectCompleteModal'].some(id => {
         const el = document.getElementById(id);
         return !!(el && el.classList.contains('open'));
       });

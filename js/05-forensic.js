@@ -1,4 +1,4 @@
-// Module 05: Audit Auto-Diagnosis, Code128B Label Printer, Dock Control & Forensic Ghost Trace (v40.9-20261214)
+// Module 05: Audit Auto-Diagnosis, Code128B Label Printer, Dock Control & Forensic Ghost Trace (v41.0-20261214)
     // ================= v33: 장기 누적 이력 기반 실사 오차 원인 자동 진단 =================
     let diagServerCache = new Map(); // loc -> response json
     let diagFetchInFlightLoc = '';
@@ -1732,6 +1732,7 @@
                 ${!h.isDock ? `<button type="button" class="btn-xs" style="background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeLoc}')">🔎 실사확인</button>` : ''}
                 <button type="button" class="btn-xs" style="background:rgba(168,85,247,0.18); border-color:rgba(192,132,252,0.5); color:#e9d5ff;" onclick="openFinderTargetMerge('${safeSku}', '${safePal}')">🧩 합적·위치</button>
                 <button type="button" class="btn-xs" style="background:rgba(148,163,184,0.14); border-color:rgba(148,163,184,0.4); color:#e2e8f0;" onclick="openHistoryModal('${safePal || safeLoc}')">📜 30일이력</button>
+                ${!h.isDock ? `<button type="button" class="btn-xs" style="background:rgba(239,68,68,0.16); border-color:rgba(248,113,113,0.52); color:#fca5a5;" onclick="openSuspectDispatchModal('${safeLoc}', '바닥파렛트 원위치', '[${safeSku}] ${String(h.palletId || h.lot || '').replace(/'/g, "\\'")} 역추적 확인')">📣 지시</button>` : ''}
               </div>
             </div>
           `;
@@ -2055,6 +2056,7 @@
               <div style="display:flex; gap:6px; margin-top:8px;">
                 <button type="button" class="btn-xs" style="flex:1; padding:8px 6px; background:rgba(56,189,248,0.12); border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="jumpGhostLocTo2DMap('${safeL}')">🗺️ 2D지도 위치보기</button>
                 <button type="button" class="btn-xs" style="flex:1; padding:8px 6px; background:rgba(20,184,166,0.14); border-color:rgba(45,212,191,0.45); color:#5eead4;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">🔍 확인 · 실사등록</button>
+                <button type="button" class="btn-xs" style="padding:8px 9px; background:rgba(239,68,68,0.16); border-color:rgba(248,113,113,0.52); color:#fca5a5;" onclick="openSuspectDispatchModal('${safeL}', '실물 유무 확인', '포렌식 의심빈칸 현장확인')">📣 지시</button>
               </div>
             </div>
           `;
@@ -2216,7 +2218,8 @@
               <div style="font-size:11px; color:#94a3b8; margin-top:3px;">최근 일시: ${escapeHtml(c.lastDt)} · 현재 전산재고: <b style="color:#7dd3fc;">${(Number(c.curLocQty) || 0).toLocaleString()} EA</b>${c.rmk ? ` · ${escapeHtml(c.rmk)}` : ''}</div>
               <div style="display:flex; gap:5px; margin-top:7px;">
                 <button type="button" class="btn-xs" style="flex:1; padding:7px; background:rgba(20,184,166,0.14); border-color:rgba(45,212,191,0.45); color:#5eead4;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeL}')">🔍 이 랙 즉시확인</button>
-                <button type="button" class="btn-xs" style="padding:7px 12px; background:rgba(56,189,248,0.12); border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="jumpGhostLocTo2DMap('${safeL}')">🗺️ 지도</button>
+                <button type="button" class="btn-xs" style="padding:7px 10px; background:rgba(56,189,248,0.12); border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="jumpGhostLocTo2DMap('${safeL}')">🗺️ 지도</button>
+                <button type="button" class="btn-xs" style="padding:7px 10px; background:rgba(239,68,68,0.16); border-color:rgba(248,113,113,0.52); color:#fca5a5;" onclick="openSuspectDispatchModal('${safeL}', '오적치·자리바뀜 의심', '출고취소 미출고 랙 확인')">📣 지시</button>
               </div>
               ${renderSwapButtons(c.swaps)}
             </div>

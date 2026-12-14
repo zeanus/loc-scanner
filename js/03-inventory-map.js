@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v40.9-20261214)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.0-20261214)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -69,7 +69,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.9 Reverse-Trace`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.0 Suspect Dispatch`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -765,6 +765,10 @@
         if (getCheckedCodes().length > 0) return;
         if (viewMode === 'map' && (Date.now() - lastMapInteractTs) < 5000) return;
         loadListLight();
+        if (typeof syncInboundFromCloud === 'function' && (Date.now() - (window._lastDispatchPollTs || 0)) >= 45000) {
+          window._lastDispatchPollTs = Date.now();
+          syncInboundFromCloud(true);
+        }
       }, 30000);
     }
 
@@ -775,6 +779,10 @@
       if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       if ((Date.now() - lastListPollTs) >= 20000) {
         loadListLight();
+        if (typeof syncInboundFromCloud === 'function' && (Date.now() - (window._lastDispatchPollTs || 0)) >= 30000) {
+          window._lastDispatchPollTs = Date.now();
+          syncInboundFromCloud(true);
+        }
       }
     });
 
@@ -1235,6 +1243,7 @@
       currentAuditLoc = loc;
 
       document.getElementById('auditModalLocDisplay').textContent = loc;
+      if (typeof renderAuditDispatchBanner === 'function') renderAuditDispatchBanner(loc);
       document.getElementById('auditModalMemo').value = '';
       document.querySelectorAll('#auditMemoChips .chip').forEach(c => c.classList.remove('active'));
       document.getElementById('foundSearchInput').value = '';
@@ -5663,13 +5672,16 @@
               extraCls += ' rm-dim';
             }
             if (isRun) extraCls += ' rm-run';
+            const hasSuspectTask = (typeof getActiveSuspectDispatchByLoc === 'function') && !!getActiveSuspectDispatchByLoc(item.code);
+            if (hasSuspectTask) extraCls += ' rm-suspect-task';
 
             const safeCode = String(item.code || '').replace(/'/g, "\\'");
             const checkMark = isSel
               ? '<span class="rm-check-dot" style="color:#60a5fa;">✓</span>'
               : (info.isAuditMatch ? '<span class="rm-check-dot">✓</span>' : '');
+            const suspectDot = hasSuspectTask ? '<span class="rm-suspect-dot" title="의심랙 확인 지시">!</span>' : '';
             return `<td><div class="rm-cell ${info.cls}${extraCls}" data-loc="${escapeHtml(item.code)}" onclick="onMapCellClick('${safeCode}')">
-              ${checkMark}
+              ${suspectDot}${checkMark}
               <span class="rm-c-top">${escapeHtml(info.topTxt)}</span>
               ${info.subTxt ? `<span class="rm-c-sub">${escapeHtml(info.subTxt)}</span>` : ''}
             </div></td>`;
@@ -6001,7 +6013,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-14-v40.9-pallet-reverse-trace';
+    const APP_BUILD_ID = '2026-12-14-v41.0-suspect-dispatch';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';

@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-14-v40.9-pallet-reverse-trace -->
+  <!-- Build: 2026-12-14-v41.0-suspect-dispatch -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <!-- 바코드 없는 박스라벨(GLMX081 등) 글자 자동 판독용 OCR -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=v40.9-20261214">
+  <link rel="stylesheet" href="./css/app.css?v=v41.0-20261214">
 </head>
 <body>
 
@@ -163,6 +163,30 @@
       </div>
     </div>
 
+    <!-- v41.0 의심랙 팀원 확인 지시 보드 (미확인 지시 1건 이상이면 자동 표시 · 구글 시트 실시간 공유) -->
+    <div id="suspectDispatchCard" class="suspect-board-card v40-empty-hidden">
+      <div class="suspect-board-head">
+        <div class="suspect-board-title" onclick="toggleSuspectBoardCollapse()">
+          <span>🚨 의심랙 확인 지시</span>
+          <span id="suspectBoardCountBadge" class="badge badge-diff" style="margin-left:0;">0건</span>
+        </div>
+        <div style="display:flex; gap:4px; align-items:center;">
+          <button type="button" class="btn-xs" style="border-color:rgba(248,113,113,0.55); background:rgba(239,68,68,0.16); color:#fca5a5;" onclick="openSuspectDispatchModal()">+ 지시</button>
+          <button type="button" class="btn-xs" style="border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="copySuspectDispatchesKakao()">💬 카톡</button>
+          <button type="button" class="btn-xs" title="팀원 지시 즉시 새로고침" onclick="syncInboundFromCloud(false)">🔄</button>
+          <button type="button" id="btnSuspectBoardToggle" class="btn-xs" onclick="toggleSuspectBoardCollapse()">접기 ▲</button>
+        </div>
+      </div>
+      <div id="suspectBoardBody">
+        <div class="sd-filter-bar" id="sdFilterBar">
+          <button type="button" class="sd-f-btn active" data-sdf="PENDING" onclick="setSuspectBoardFilter('PENDING')">미확인 <span id="sdCntPending">0</span></button>
+          <button type="button" class="sd-f-btn" data-sdf="MINE" onclick="setSuspectBoardFilter('MINE')">내 담당 <span id="sdCntMine">0</span></button>
+          <button type="button" class="sd-f-btn" data-sdf="DONE" onclick="setSuspectBoardFilter('DONE')">확인완료 <span id="sdCntDone">0</span></button>
+        </div>
+        <div id="suspectDispatchList" class="sd-list"></div>
+      </div>
+    </div>
+
     <!-- 조건부 1줄 팀 공지 배너 (공지 0건이면 자동 숨김 · 더보기에서 추가 가능) -->
     <div id="teamBoardCard" class="team-board-card v40-empty-hidden">
       <div class="team-board-head">
@@ -262,6 +286,7 @@
       <div id="bottomToolbarSelected" class="bottom-toolbar has-sel">
         <button type="button" id="btnCopySel" class="btn btn-primary" onclick="copySelected()">선택 복사</button>
         <button type="button" id="btnReserveSel" class="btn btn-amber" onclick="batchUpdate('선점중')">선점</button>
+        <button type="button" id="btnDispatchSel" class="btn btn-red" style="background:#dc2626; color:#fff;" onclick="dispatchSelectedRacks()">🚨 확인지시</button>
         <button type="button" id="btnDoneSel" class="btn btn-green" onclick="batchUpdate('입고완료')">입고완료</button>
         <button type="button" class="btn btn-dark" style="flex:0.32;" onclick="loadList()">↻</button>
       </div>
@@ -382,6 +407,10 @@
       </div>
 
       <div class="v40-tools-grid">
+        <button type="button" class="v40-tool-tile" style="border-color:rgba(248,113,113,0.58); background:rgba(239,68,68,0.14);" onclick="closeMoreToolsSheet(); openSuspectDispatchModal()">
+          <svg viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+          <span style="color:#fca5a5;">의심랙 확인지시 <span id="stSuspectCount" style="color:#fde047;"></span><span class="v40-tool-sub">팀원 현장확인 배정·추적</span></span>
+        </button>
         <button type="button" class="v40-tool-tile" style="border-color:rgba(56,189,248,0.55); background:rgba(14,165,233,0.12);" onclick="closeMoreToolsSheet(); openGhostTraceModal('FINDER')">
           <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
           <span style="color:#7dd3fc;">파렛트 역추적<span class="v40-tool-sub">LOT·유통·수량으로 원래랙 찾기</span></span>
@@ -750,12 +779,18 @@
             <div class="v40-loc-banner-code" id="auditModalLocDisplay">3F-G05-19-03</div>
             <div class="v40-loc-banner-sub" id="auditModalSubHint">파렛트 · 라벨 겸용 실사</div>
           </div>
-          <button type="button" class="btn-xs" style="border-color:rgba(56,189,248,0.4); color:#38bdf8; background:rgba(56,189,248,0.10);" onclick="openHistoryModal(currentAuditLoc)">전체 이력</button>
+          <div style="display:flex; gap:4px; flex-shrink:0;">
+            <button type="button" class="btn-xs" style="border-color:rgba(248,113,113,0.55); color:#fca5a5; background:rgba(239,68,68,0.14);" onclick="openSuspectDispatchModal(currentAuditLoc)">🚨 지시</button>
+            <button type="button" class="btn-xs" style="border-color:rgba(56,189,248,0.4); color:#38bdf8; background:rgba(56,189,248,0.10);" onclick="openHistoryModal(currentAuditLoc)">전체 이력</button>
+          </div>
         </div>
       </div>
 
       <!-- 중앙 스크롤 영역 -->
       <div class="v40-sheet-body" id="auditModalScrollBody">
+        <!-- v41.0 의심랙 팀원 확인 지시 배너 -->
+        <div id="auditDispatchBanner" class="sd-audit-banner" style="display:none;"></div>
+
         <!-- 오차 건 2차 재검수 배너 -->
         <div id="auditRecheckBanner" class="recheck-banner"></div>
 
@@ -1703,12 +1738,98 @@
     </div>
   </div>
 
-  <script src="./js/01-core.js?v=v40.9-20261214"></script>
-  <script src="./js/02-scanner.js?v=v40.9-20261214"></script>
-  <script src="./js/03-inventory-map.js?v=v40.9-20261214"></script>
-  <script src="./js/04-inbound.js?v=v40.9-20261214"></script>
-  <script src="./js/05-forensic.js?v=v40.9-20261214"></script>
-  <script src="./js/06-shell-ops.js?v=v40.9-20261214"></script>
+
+  <!-- ================= v41.0 모달: 의심랙 팀원 확인 지시 등록 ================= -->
+  <div id="suspectDispatchModal" class="modal-backdrop" onclick="if(event.target===this) closeSuspectDispatchModal()">
+    <div class="modal-sheet" style="max-width:480px; padding:14px;">
+      <div class="modal-header">
+        <span class="modal-badge" style="background:rgba(239,68,68,0.18); color:#fca5a5;">🚨 의심랙 팀원 확인 지시</span>
+        <button type="button" class="btn-xs" onclick="closeSuspectDispatchModal()">닫기 ✕</button>
+      </div>
+      <div style="font-size:11.5px; color:#94a3b8; margin-bottom:9px; line-height:1.4;">
+        지정된 의심랙은 구글 시트로 실시간 공유되어 <b>모든 팀원 앱 상단과 2D 랙 지도</b>에 즉시 표시됩니다.
+      </div>
+
+      <div class="rt-field" style="margin-bottom:8px;">
+        <label for="sdLocInput">대상 로케이션 (여러 칸은 쉼표·줄바꿈으로 일괄 지시)</label>
+        <textarea id="sdLocInput" rows="2" placeholder="예: 3F-G09-04-02 또는 G09-04-02, G10-02-01" style="width:100%; box-sizing:border-box; background:#020617; color:#f8fafc; border:1px solid #334155; border-radius:8px; padding:8px; font-size:13px; font-weight:900; text-transform:uppercase;"></textarea>
+      </div>
+
+      <div class="rt-grid-2" style="margin-bottom:8px;">
+        <div class="rt-field">
+          <label for="sdAssigneeInput">담당 팀원 (비우면 전체 팀원)</label>
+          <input type="text" id="sdAssigneeInput" placeholder="전체" value="전체">
+        </div>
+        <div class="rt-field">
+          <label for="sdPrioritySel">긴급도</label>
+          <select id="sdPrioritySel" style="width:100%; padding:7px 8px; font-size:12.5px; font-weight:800; background:#020617; color:#f8fafc; border:1px solid #334155; border-radius:7px;">
+            <option value="URGENT">🚨 긴급 확인</option>
+            <option value="NORMAL">📌 일반 확인</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="sdAssigneeChips" class="sd-chip-wrap" style="margin-bottom:8px;"></div>
+
+      <div style="font-size:10.5px; font-weight:800; color:#7dd3fc; margin-bottom:4px;">확인 사유 (원터치 선택)</div>
+      <div id="sdReasonChips" class="sd-chip-wrap" style="margin-bottom:8px;">
+        <span class="chip active" onclick="pickSdReasonChip(this, '실물 유무 확인')">실물 유무 확인</span>
+        <span class="chip" onclick="pickSdReasonChip(this, '품목·LOT 대조')">품목·LOT 대조</span>
+        <span class="chip" onclick="pickSdReasonChip(this, '수량 재검수')">수량 재검수</span>
+        <span class="chip" onclick="pickSdReasonChip(this, '바닥파렛트 원위치')">바닥파렛트 원위치</span>
+        <span class="chip" onclick="pickSdReasonChip(this, '오적치·자리바뀜 의심')">오적치·자리바뀜</span>
+        <span class="chip" onclick="pickSdReasonChip(this, '유통기한·FEFO 확인')">유통기한 확인</span>
+      </div>
+
+      <div class="rt-field" style="margin-bottom:10px;">
+        <label for="sdMemoInput">상세 지시 메모 (품목명 · LOT · 수량 등 선택 입력)</label>
+        <input type="text" id="sdMemoInput" placeholder="예: 2F245H 6078EA 바닥 파렛트와 대조 부탁">
+      </div>
+
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="btn btn-dark" style="flex:0.42;" onclick="closeSuspectDispatchModal()">취소</button>
+        <button type="button" class="btn" style="flex:1; background:linear-gradient(135deg, #dc2626, #ea580c); color:#fff; font-weight:900;" onclick="submitSuspectDispatch()">📣 팀원에게 확인 지시 등록</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================= v41.0 모달: 팀원 현장 확인 결과 보고 ================= -->
+  <div id="suspectCompleteModal" class="modal-backdrop" onclick="if(event.target===this) closeSuspectCompleteModal()">
+    <div class="modal-sheet" style="max-width:440px; padding:14px;">
+      <div class="modal-header">
+        <span class="modal-badge" style="background:rgba(16,185,129,0.18); color:#6ee7b7;">✅ 의심랙 현장 확인 결과 보고</span>
+        <button type="button" class="btn-xs" onclick="closeSuspectCompleteModal()">닫기 ✕</button>
+      </div>
+      <div id="sdCompleteTargetInfo" style="background:#0f172a; border:1px solid rgba(56,189,248,0.35); border-radius:8px; padding:8px 10px; margin-bottom:9px; font-size:12px; color:#e2e8f0;"></div>
+
+      <div style="font-size:11px; font-weight:800; color:#6ee7b7; margin-bottom:5px;">현장 확인 결과를 선택해 주세요</div>
+      <div id="sdResultChips" class="sd-result-grid" style="margin-bottom:9px;">
+        <button type="button" class="sd-res-btn active" data-res="실물 정상" onclick="pickSdResultOption(this, '실물 정상')">✅ 실물 정상<br><span style="font-size:10px; font-weight:600; opacity:0.8;">전산과 일치</span></button>
+        <button type="button" class="sd-res-btn" data-res="실제 비어있음" onclick="pickSdResultOption(this, '실제 비어있음')">🕳️ 실제 비어있음<br><span style="font-size:10px; font-weight:600; opacity:0.8;">유령재고/빈랙</span></button>
+        <button type="button" class="sd-res-btn" data-res="오적치·이종품목" onclick="pickSdResultOption(this, '오적치·이종품목')">⚠️ 오적치·이종<br><span style="font-size:10px; font-weight:600; opacity:0.8;">다른 품목/LOT</span></button>
+        <button type="button" class="sd-res-btn" data-res="수량 불일치" onclick="pickSdResultOption(this, '수량 불일치')">🔢 수량 불일치<br><span style="font-size:10px; font-weight:600; opacity:0.8;">과부족 발견</span></button>
+        <button type="button" class="sd-res-btn" data-res="이동·정리 완료" onclick="pickSdResultOption(this, '이동·정리 완료')">📦 이동·정리 완료<br><span style="font-size:10px; font-weight:600; opacity:0.8;">원위치/합적 끝</span></button>
+        <button type="button" class="sd-res-btn" data-res="추가 조치 필요" onclick="pickSdResultOption(this, '추가 조치 필요')">🚨 추가 조치 필요<br><span style="font-size:10px; font-weight:600; opacity:0.8;">관리자 재확인</span></button>
+      </div>
+
+      <div class="rt-field" style="margin-bottom:10px;">
+        <label for="sdCompleteMemoInput">확인 결과 메모 (선택)</label>
+        <input type="text" id="sdCompleteMemoInput" placeholder="예: 옆칸 G09-05-02에서 실물 발견 / 14EA 합적 완료">
+      </div>
+
+      <div style="display:flex; gap:6px;">
+        <button type="button" class="btn btn-dark" style="flex:0.42;" onclick="closeSuspectCompleteModal()">취소</button>
+        <button type="button" class="btn btn-green" style="flex:1; font-weight:900;" onclick="confirmSuspectDispatchComplete()">✅ 확인 완료 보고 (팀 공유)</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="./js/01-core.js?v=v41.0-20261214"></script>
+  <script src="./js/02-scanner.js?v=v41.0-20261214"></script>
+  <script src="./js/03-inventory-map.js?v=v41.0-20261214"></script>
+  <script src="./js/04-inbound.js?v=v41.0-20261214"></script>
+  <script src="./js/05-forensic.js?v=v41.0-20261214"></script>
+  <script src="./js/06-shell-ops.js?v=v41.0-20261214"></script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
 </body>
 </html>
