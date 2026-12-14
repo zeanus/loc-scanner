@@ -1,4 +1,4 @@
-// Module 05: Audit Auto-Diagnosis, Code128B Label Printer, Dock Control & Forensic Ghost Trace (v40.8.1-20261214)
+// Module 05: Audit Auto-Diagnosis, Code128B Label Printer, Dock Control & Forensic Ghost Trace (v40.9-20261214)
     // ================= v33: 장기 누적 이력 기반 실사 오차 원인 자동 진단 =================
     let diagServerCache = new Map(); // loc -> response json
     let diagFetchInFlightLoc = '';
@@ -1141,9 +1141,761 @@
       return list;
     }
 
+
+    // ================= v40.9: 미확인 파렛트 역추적 엔진 (LOT · 유통기한 · 수량 · 키워드 · 주변구역 · OCR · 30일 서버이력) =================
+    const gtFinderState = {
+      lot: '',
+      exp: '',
+      qty: '',
+      keyword: '',
+      nearZone: '',
+      ocrMsg: '',
+      deepLoading: false,
+      deepQuery: '',
+      deepError: '',
+      deepItems: [],
+      deepSpanText: ''
+    };
+
+    function parseFlexibleExpClue(raw) {
+      const s = String(raw || '').trim();
+      if (!s) return { full: '', ym: '', raw: '' };
+      const clean = s.replace(/[년월]/g, '-').replace(/[일]/g, '').replace(/[./\s]+/g, '-').replace(/^-+|-+$/g, '');
+      // 1) YYYY-MM-DD or YY-M-D
+      let m = clean.match(/^(\d{2,4})-(\d{1,2})-(\d{1,2})$/);
+      if (m) {
+        let yy = parseInt(m[1], 10);
+        if (m[1].length === 2) yy += 2000;
+        const mm = String(parseInt(m[2], 10)).padStart(2, '0');
+        const dd = String(parseInt(m[3], 10)).padStart(2, '0');
+        if (parseInt(mm, 10) >= 1 && parseInt(mm, 10) <= 12 && parseInt(dd, 10) >= 1 && parseInt(dd, 10) <= 31) {
+          return { full: `${yy}-${mm}-${dd}`, ym: `${yy}-${mm}`, raw: s };
+        }
+      }
+      // 2) YYYY-MM or YY-M
+      m = clean.match(/^(\d{2,4})-(\d{1,2})$/);
+      if (m) {
+        let yy = parseInt(m[1], 10);
+        if (m[1].length === 2) yy += 2000;
+        const mm = String(parseInt(m[2], 10)).padStart(2, '0');
+        if (parseInt(mm, 10) >= 1 && parseInt(mm, 10) <= 12) {
+          return { full: '', ym: `${yy}-${mm}`, raw: s };
+        }
+      }
+      // 3) Pure digits: 8 digits (YYYYMMDD), 6 digits (YYMMDD), 4 digits (YYMM)
+      const digs = s.replace(/\D/g, '');
+      if (digs.length === 8) {
+        const yy = digs.slice(0, 4), mm = digs.slice(4, 6), dd = digs.slice(6, 8);
+        return { full: `${yy}-${mm}-${dd}`, ym: `${yy}-${mm}`, raw: s };
+      }
+      if (digs.length === 6) {
+        const yy = '20' + digs.slice(0, 2), mm = digs.slice(2, 4), dd = digs.slice(4, 6);
+        if (parseInt(mm, 10) >= 1 && parseInt(mm, 10) <= 12 && parseInt(dd, 10) >= 1 && parseInt(dd, 10) <= 31) {
+          return { full: `${yy}-${mm}-${dd}`, ym: `${yy}-${mm}`, raw: s };
+        }
+      }
+      if (digs.length === 4) {
+        const yy = '20' + digs.slice(0, 2), mm = digs.slice(2, 4);
+        if (parseInt(mm, 10) >= 1 && parseInt(mm, 10) <= 12) {
+          return { full: '', ym: `${yy}-${mm}`, raw: s };
+        }
+      }
+      return { full: '', ym: '', raw: s };
+    }
+
+    function parseFlexibleQtyClue(raw) {
+      const s = String(raw || '').trim().toUpperCase().replace(/,/g, '');
+      if (!s) return { ea: 0, boxes: 0, isBox: false, raw: '' };
+      const boxM = s.match(/^(\d+(?:\.\d+)?)\s*(?:B|BOX|BX|박스)$/);
+      if (boxM) {
+        const b = parseFloat(boxM[1]);
+        return { ea: 0, boxes: isNaN(b) ? 0 : b, isBox: true, raw: s };
+      }
+      // Handle handwritten dot-as-comma like "6.078" -> 6078
+      let numStr = s.replace(/\s*(?:EA|개|PCS)$/i, '');
+      if (/^\d{1,2}\.\d{3}$/.test(numStr)) numStr = numStr.replace('.', '');
+      const n = parseInt(numStr.replace(/[^\d]/g, ''), 10);
+      return { ea: isNaN(n) ? 0 : n, boxes: 0, isBox: false, raw: s };
+    }
+
+    function parseNearZoneClue(raw) {
+      const s = String(raw || '').trim().toUpperCase();
+      if (!s) return new Set();
+      const out = new Set();
+      // Range like G09~G13 or G9-G13 or 09~13
+      const rng = s.match(/([A-Z]?)(\d{1,2})\s*[~\-]\s*([A-Z]?)(\d{1,2})/);
+      if (rng) {
+        const pfx = rng[1] || rng[3] || 'G';
+        const a = parseInt(rng[2], 10);
+        const b = parseInt(rng[4], 10);
+        if (!isNaN(a) && !isNaN(b)) {
+          const lo = Math.min(a, b), hi = Math.max(a, b);
+          for (let k = lo; k <= Math.min(hi, lo + 20); k++) {
+            out.add(pfx + String(k).padStart(2, '0'));
+          }
+          return out;
+        }
+      }
+      const tokens = s.split(/[\s,/]+/).filter(Boolean);
+      tokens.forEach(tok => {
+        const m = tok.match(/^([A-Z]?)(\d{1,2})$/);
+        if (m) out.add((m[1] || 'G') + String(parseInt(m[2], 10)).padStart(2, '0'));
+        else out.add(normalizeZone(tok));
+      });
+      return out;
+    }
+
+    function hasAnyFinderClue() {
+      return Boolean(
+        String(gtFinderState.lot || '').trim() ||
+        String(gtFinderState.exp || '').trim() ||
+        String(gtFinderState.qty || '').trim() ||
+        String(gtFinderState.keyword || '').trim()
+      );
+    }
+
+    function onGtFinderFieldInput(field, val) {
+      gtFinderState[field] = String(val || '');
+      // Reset previous deep server results when primary clues change
+      if (field === 'lot' || field === 'keyword') {
+        gtFinderState.deepItems = [];
+        gtFinderState.deepQuery = '';
+        gtFinderState.deepError = '';
+      }
+      renderGtFinderResultsOnly();
+    }
+
+    function clearGtFinderClues() {
+      gtFinderState.lot = '';
+      gtFinderState.exp = '';
+      gtFinderState.qty = '';
+      gtFinderState.keyword = '';
+      gtFinderState.nearZone = '';
+      gtFinderState.ocrMsg = '';
+      gtFinderState.deepItems = [];
+      gtFinderState.deepQuery = '';
+      gtFinderState.deepError = '';
+      renderGhostTraceBody();
+    }
+
+    function scoreNearZoneBonus(zoneCode, nearZones) {
+      if (!nearZones || nearZones.size === 0 || !zoneCode) return { pts: 0, tag: '' };
+      const z = normalizeZone(zoneCode);
+      if (nearZones.has(z)) return { pts: 18, tag: `📍 주변구역(${z})` };
+      const facing = (typeof FACING_AISLE_3F !== 'undefined' && FACING_AISLE_3F[z]) ? FACING_AISLE_3F[z] : '';
+      if (facing && nearZones.has(facing)) return { pts: 12, tag: `📍 맞은편(${z})` };
+      if (typeof get3FZoneTopology === 'function') {
+        const tz = get3FZoneTopology(z);
+        for (const nz of nearZones) {
+          const ntz = get3FZoneTopology(nz);
+          if (tz.blockIdx >= 0 && tz.blockIdx === ntz.blockIdx && Math.abs(tz.unitIdx - ntz.unitIdx) <= 1) {
+            return { pts: 7, tag: `📍 인접구획(${z})` };
+          }
+        }
+      }
+      return { pts: 0, tag: '' };
+    }
+
+    function computeReverseTraceMatches() {
+      const lotQ = String(gtFinderState.lot || '').trim().toUpperCase().replace(/\s+/g, '');
+      const expQ = parseFlexibleExpClue(gtFinderState.exp);
+      const qtyQ = parseFlexibleQtyClue(gtFinderState.qty);
+      const kwRaw = String(gtFinderState.keyword || '').trim().toUpperCase();
+      const kwTokens = kwRaw ? kwRaw.split(/\s+/).filter(Boolean) : [];
+      const nearZones = parseNearZoneClue(gtFinderState.nearZone);
+
+      const clueCount = (lotQ ? 1 : 0) + ((expQ.full || expQ.ym) ? 1 : 0) + ((qtyQ.ea > 0 || qtyQ.boxes > 0) ? 1 : 0) + (kwTokens.length > 0 ? 1 : 0);
+      if (clueCount === 0) {
+        return { clueCount: 0, stockHits: [], cancelHits: [], putawayHits: [], expQ, qtyQ, nearZones };
+      }
+
+      // 1) 현재 전산재고 전체 (랙 + 3F-RECV 도크) 집계 후 다중 단서 스코어링
+      const grouped = new Map();
+      (auditSysRows || []).forEach(r => {
+        if (!r || (Number(r.sysQty) || 0) <= 0) return;
+        const loc = String(r.loc || '').trim().toUpperCase();
+        const sku = String(r.skuId || '').trim().toUpperCase();
+        const pal = isValidLotToken(r.palletId) ? String(r.palletId).trim().toUpperCase() : '';
+        const sLot = isValidLotToken(r.lot) ? String(r.lot).trim().toUpperCase() : '';
+        const exp = String(r.expDate || '').trim();
+        const key = `${loc}|${sku}|${pal || sLot}|${exp}`;
+        if (!grouped.has(key)) {
+          const parts = parseCodeParts(loc, selectedFloor);
+          grouped.set(key, {
+            loc,
+            zone: normalizeZone(r.zone || parts.zone),
+            skuId: sku,
+            skuName: r.skuName || '',
+            barcode: String(r.barcode || '').trim().toUpperCase(),
+            palletId: pal,
+            lot: sLot,
+            expDate: exp,
+            packQty: Number(r.packQty) > 1 ? Number(r.packQty) : 1,
+            sysQty: 0,
+            isDock: isDockRecvLoc(loc),
+            isHold: Boolean(r.isHoldStatus || (Number(r.holdQty) || 0) > 0)
+          });
+        }
+        const g = grouped.get(key);
+        g.sysQty += (Number(r.sysQty) || 0);
+        if (Number(r.packQty) > 1 && g.packQty <= 1) g.packQty = Number(r.packQty);
+      });
+
+      const stockHits = [];
+      grouped.forEach(g => {
+        let score = 0;
+        let matchedTypes = 0;
+        const badges = [];
+
+        // A. LOT / 파렛트ID
+        if (lotQ) {
+          const pUp = g.palletId;
+          const lUp = g.lot;
+          if (pUp === lotQ || lUp === lotQ) {
+            score += 70; matchedTypes++;
+            badges.push({ txt: `✅ LOT 정확일치`, cls: '' });
+          } else if ((pUp && (pUp.includes(lotQ) || (lotQ.length >= 4 && lotQ.includes(pUp)))) ||
+                     (lUp && (lUp.includes(lotQ) || (lotQ.length >= 4 && lotQ.includes(lUp))))) {
+            score += 46; matchedTypes++;
+            badges.push({ txt: `✅ LOT 부분일치`, cls: '' });
+          }
+        }
+
+        // B. 유통기한
+        if (expQ.full || expQ.ym) {
+          if (expQ.full && g.expDate === expQ.full) {
+            score += 58; matchedTypes++;
+            badges.push({ txt: `✅ 유통일 일치(${expQ.full})`, cls: '' });
+          } else if (expQ.ym && g.expDate && g.expDate.startsWith(expQ.ym)) {
+            score += 36; matchedTypes++;
+            badges.push({ txt: `✅ 유통월 일치(${expQ.ym})`, cls: 'tag-info' });
+          }
+        }
+
+        // C. 수량 (EA 또는 박스 환산 / 잔량 낱개)
+        if (qtyQ.ea > 0 || qtyQ.boxes > 0) {
+          const pk = g.packQty > 1 ? g.packQty : 1;
+          const targetEa = qtyQ.isBox ? Math.round(qtyQ.boxes * pk) : qtyQ.ea;
+          if (qtyQ.isBox && pk > 1) {
+            const gBoxes = g.sysQty / pk;
+            if (Math.abs(gBoxes - qtyQ.boxes) < 0.05) {
+              score += 50; matchedTypes++;
+              badges.push({ txt: `✅ 박스수 일치(${qtyQ.boxes}B)`, cls: '' });
+            } else if (g.sysQty >= targetEa && targetEa > 0 && Math.abs(gBoxes - qtyQ.boxes) <= 2) {
+              score += 24; matchedTypes++;
+              badges.push({ txt: `📦 박스 근접`, cls: 'tag-info' });
+            }
+          } else if (qtyQ.ea > 0) {
+            if (g.sysQty === qtyQ.ea) {
+              score += 56; matchedTypes++;
+              badges.push({ txt: `✅ 수량 정확일치(${qtyQ.ea.toLocaleString()}EA)`, cls: '' });
+            } else if (pk > 1 && qtyQ.ea <= 60 && Math.abs((g.sysQty / pk) - qtyQ.ea) < 0.05) {
+              score += 40; matchedTypes++;
+              badges.push({ txt: `✅ 박스환산 일치(${qtyQ.ea}B=${g.sysQty}EA)`, cls: '' });
+            } else if (pk > 1 && qtyQ.ea < pk && (g.sysQty % pk) === qtyQ.ea) {
+              score += 32; matchedTypes++;
+              badges.push({ txt: `✅ 잔량낱개 일치(+${qtyQ.ea}EA)`, cls: 'tag-info' });
+            } else if (g.sysQty > 0 && Math.abs(g.sysQty - qtyQ.ea) / Math.max(g.sysQty, qtyQ.ea) <= 0.12) {
+              score += 26; matchedTypes++;
+              badges.push({ txt: `≈ 수량 근접(${g.sysQty.toLocaleString()}EA)`, cls: 'tag-info' });
+            }
+          }
+        }
+
+        // D. 품목명 / SKU / 바코드 키워드
+        if (kwTokens.length > 0) {
+          const hay = `${g.skuId} ${g.skuName} ${g.barcode} ${g.palletId} ${g.lot}`.toUpperCase();
+          const allHit = kwTokens.every(t => hay.includes(t));
+          const anyHit = !allHit && kwTokens.some(t => hay.includes(t));
+          if (g.skuId === kwRaw || (g.barcode && g.barcode === kwRaw)) {
+            score += 55; matchedTypes++;
+            badges.push({ txt: `✅ SKU/바코드 일치`, cls: '' });
+          } else if (allHit) {
+            score += 38; matchedTypes++;
+            badges.push({ txt: `✅ 품명/키워드 일치`, cls: '' });
+          } else if (anyHit) {
+            score += 18; matchedTypes++;
+            badges.push({ txt: `🔎 키워드 일부일치`, cls: 'tag-info' });
+          }
+        }
+
+        if (matchedTypes === 0) return;
+
+        // Multi-clue synergy bonus (2개 이상 조건 동시 일치 시 압도적 상단 노출)
+        if (matchedTypes >= 2) score += matchedTypes * 22;
+
+        // 현장 상태 보너스: 3F-RECV 미적치, 의심 빈칸, 실사 비어있음/오차, 주변 구역
+        if (g.isDock) {
+          score += 16;
+          badges.push({ txt: '🚚 3F-RECV 미적치', cls: 'tag-warn' });
+        }
+        if (wmsIslandEmptiesMap && wmsIslandEmptiesMap[g.loc]) {
+          score += 14;
+          badges.push({ txt: '🕳️ 의심빈칸', cls: 'tag-err' });
+        }
+        const audSt = auditStateByLocMap && auditStateByLocMap.get(g.loc);
+        if (audSt && audSt.state === 'DIFF') {
+          score += 14;
+          badges.push({ txt: '⚠️ 실사오차랙', cls: 'tag-err' });
+        }
+        if (typeof isLocConfirmedEmptyByField === 'function' && isLocConfirmedEmptyByField(g.loc)) {
+          score += 18;
+          badges.push({ txt: '🚨 현장비어있음 확인랙', cls: 'tag-err' });
+        }
+        const prox = scoreNearZoneBonus(g.zone, nearZones);
+        if (prox.pts > 0) {
+          score += prox.pts;
+          badges.push({ txt: prox.tag, cls: 'tag-info' });
+        }
+
+        stockHits.push(Object.assign({}, g, { score, matchedTypes, badges }));
+      });
+
+      stockHits.sort((a, b) => b.score - a.score || b.matchedTypes - a.matchedTypes || a.loc.localeCompare(b.loc));
+
+      // 2) 포렌식 출고 취소·미출고 이력 대조
+      const cancelHits = [];
+      const cancelList = (ghostTraceData && Array.isArray(ghostTraceData.cancelledAllocList)) ? ghostTraceData.cancelledAllocList : [];
+      cancelList.forEach(c => {
+        let score = 0;
+        const badges = [];
+        const hay = `${c.loc || ''} ${c.skuId || ''} ${c.skuName || ''} ${c.rmk || ''}`.toUpperCase();
+        if (lotQ && hay.includes(lotQ)) { score += 50; badges.push({ txt: '✅ 비고/LOT일치', cls: '' }); }
+        if (kwTokens.length > 0 && kwTokens.every(t => hay.includes(t))) { score += 40; badges.push({ txt: '✅ 품목 일치', cls: '' }); }
+        if (qtyQ.ea > 0 && Number(c.totalUnpicked) > 0) {
+          const uq = Number(c.totalUnpicked);
+          if (uq === qtyQ.ea) { score += 55; badges.push({ txt: `✅ 미출고수량 일치(${uq}EA)`, cls: '' }); }
+          else if (Math.abs(uq - qtyQ.ea) / Math.max(uq, qtyQ.ea) <= 0.15) { score += 25; badges.push({ txt: `≈ 미출고 근접(${uq}EA)`, cls: 'tag-info' }); }
+        }
+        if (score <= 0) return;
+        const parts = parseCodeParts(c.loc, selectedFloor);
+        const prox = scoreNearZoneBonus(parts.zone, nearZones);
+        if (prox.pts > 0) { score += prox.pts; badges.push({ txt: prox.tag, cls: 'tag-info' }); }
+        cancelHits.push(Object.assign({}, c, { score, badges }));
+      });
+      cancelHits.sort((a, b) => b.score - a.score);
+
+      // 3) 최근 30일 적치/이동 캐시(putawayTrackRows) 대조
+      const putawayHits = [];
+      (putawayTrackRows || []).forEach(p => {
+        let score = 0;
+        const badges = [];
+        const origBB = String(p.origBB || '').toUpperCase();
+        const pLot = String(p.palletLot || '').toUpperCase();
+        const hay = `${p.skuId || ''} ${p.skuName || ''} ${origBB} ${pLot} ${p.toLoc || ''} ${p.finalLoc || ''}`.toUpperCase();
+        if (lotQ && ((origBB && origBB.includes(lotQ)) || (pLot && pLot.includes(lotQ)))) {
+          score += 60; badges.push({ txt: '✅ LOT/BB 일치', cls: '' });
+        }
+        if (kwTokens.length > 0 && kwTokens.every(t => hay.includes(t))) {
+          score += 38; badges.push({ txt: '✅ 품목 일치', cls: '' });
+        }
+        if (qtyQ.ea > 0 && Number(p.qty) === qtyQ.ea) {
+          score += 48; badges.push({ txt: `✅ 이동수량 일치(${p.qty}EA)`, cls: '' });
+        }
+        if (score <= 0) return;
+        const targetLoc = p.finalLoc || p.toLoc || '';
+        const parts = parseCodeParts(targetLoc, selectedFloor);
+        const prox = scoreNearZoneBonus(parts.zone, nearZones);
+        if (prox.pts > 0) { score += prox.pts; badges.push({ txt: prox.tag, cls: 'tag-info' }); }
+        putawayHits.push(Object.assign({}, p, { score, badges, targetLoc }));
+      });
+      putawayHits.sort((a, b) => b.score - a.score);
+
+      return {
+        clueCount,
+        stockHits: stockHits.slice(0, 25),
+        cancelHits: cancelHits.slice(0, 10),
+        putawayHits: putawayHits.slice(0, 12),
+        expQ,
+        qtyQ,
+        nearZones
+      };
+    }
+
+    async function runDeepHistoryReverseTrace() {
+      if (!GAS_API_URL) return;
+      const lotQ = String(gtFinderState.lot || '').trim().toUpperCase();
+      const kwQ = String(gtFinderState.keyword || '').trim().toUpperCase();
+      const localMatch = computeReverseTraceMatches();
+      // 가장 강력한 서버 검색어 결정: LOT > 키워드 > 로컬 최상위 매칭 SKU
+      let q = lotQ || kwQ;
+      if (!q && localMatch.stockHits.length > 0) {
+        q = localMatch.stockHits[0].skuId;
+      }
+      if (!q) {
+        showToast('30일 서버 이력 조회를 위해 LOT, 품목명/SKU 중 하나를 입력해 주세요.');
+        return;
+      }
+
+      gtFinderState.deepLoading = true;
+      gtFinderState.deepError = '';
+      gtFinderState.deepQuery = q;
+      renderGtFinderResultsOnly();
+
+      try {
+        const res = await fetch(`${GAS_API_URL}?action=history&q=${encodeURIComponent(q)}&limit=180&t=${Date.now()}`);
+        const json = await res.json();
+        if (!json || !json.success) throw new Error((json && json.message) || '이력 조회 실패');
+        const qtyQ = parseFlexibleQtyClue(gtFinderState.qty);
+        const rawItems = Array.isArray(json.items) ? json.items : [];
+        // 수량 단서가 있으면 일치 건을 상단으로 정렬
+        const scored = rawItems.map(it => {
+          let sc = 0;
+          const tp = String(it.type || '');
+          if (tp.includes('피킹') || tp.includes('출고')) sc += 20;
+          else if (tp.includes('이동') || tp.includes('적치')) sc += 12;
+          const iq = Math.abs(Number(it.qty) || 0);
+          if (qtyQ.ea > 0 && iq === qtyQ.ea) sc += 50;
+          else if (qtyQ.ea > 0 && iq > 0 && Math.abs(iq - qtyQ.ea) / Math.max(iq, qtyQ.ea) <= 0.15) sc += 20;
+          return Object.assign({}, it, { _rtScore: sc });
+        });
+        scored.sort((a, b) => b._rtScore - a._rtScore);
+        gtFinderState.deepItems = scored.slice(0, 25);
+        const ar = json.archiveRange || {};
+        gtFinderState.deepSpanText = (ar.oldestDate && ar.newestDate)
+          ? `${ar.oldestDate} ~ ${ar.newestDate} (${rawItems.length}건)`
+          : `${rawItems.length}건`;
+      } catch (err) {
+        gtFinderState.deepError = err && err.message ? err.message : '서버 이력 조회 실패';
+        gtFinderState.deepItems = [];
+      } finally {
+        gtFinderState.deepLoading = false;
+        renderGtFinderResultsOnly();
+      }
+    }
+
+    async function handleGtFinderPhotoOcr(evt) {
+      const file = evt && evt.target && evt.target.files && evt.target.files[0];
+      if (evt && evt.target) evt.target.value = '';
+      if (!file) return;
+
+      gtFinderState.ocrMsg = '⏳ 사진에서 LOT · 유통기한 · 수량 글자 판독 중... (2~4초)';
+      renderGtFinderResultsOnly();
+      const ocrStatusEl = document.getElementById('gtFinderOcrStatus');
+      if (ocrStatusEl) ocrStatusEl.textContent = gtFinderState.ocrMsg;
+
+      try {
+        if (typeof Tesseract === 'undefined') {
+          throw new Error('글자 인식 엔진(Tesseract) 로딩 중입니다. 잠시 후 다시 시도하세요.');
+        }
+        const dataUrl = await new Promise((resolve, reject) => {
+          const fr = new FileReader();
+          fr.onload = () => resolve(fr.result);
+          fr.onerror = reject;
+          fr.readAsDataURL(file);
+        });
+        const img = await new Promise((resolve, reject) => {
+          const im = new Image();
+          im.onload = () => resolve(im);
+          im.onerror = reject;
+          im.src = dataUrl;
+        });
+
+        const canvas = document.createElement('canvas');
+        const maxW = 1500;
+        const scale = img.width > maxW ? (maxW / img.width) : 1;
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+        const idata = ctx.getImageData(0, 0, canvas.width, canvas.height);
+        const d = idata.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+          const c = Math.max(0, Math.min(255, (g - 128) * 1.45 + 128));
+          d[i] = c; d[i + 1] = c; d[i + 2] = c;
+        }
+        ctx.putImageData(idata, 0, 0);
+
+        if (!ocrWorkerInstance) ocrWorkerInstance = await Tesseract.createWorker('eng');
+        const ret = await ocrWorkerInstance.recognize(canvas);
+        const rawText = String((ret && ret.data && ret.data.text) || '').toUpperCase();
+
+        // 1) 유통기한 추출 (2029-08-30, 29.8.30, 20290830 등)
+        let foundExp = '';
+        const expM = rawText.match(/\b(20[2-3]\d[.\-\/]\d{1,2}[.\-\/]\d{1,2})\b/)
+          || rawText.match(/\b([2-3]\d[.\-\/]\d{1,2}[.\-\/]\d{1,2})\b/)
+          || rawText.match(/\b(20[2-3]\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))\b/);
+        if (expM) {
+          const parsedE = parseFlexibleExpClue(expM[1]);
+          foundExp = parsedE.full || expM[1];
+        }
+
+        // 2) 파렛트/LOT 패턴 추출 (BB..., 또는 영숫자 혼합 5~12자리)
+        let foundLot = '';
+        const bbM = rawText.match(/\b(BB\d{8,14})\b/);
+        if (bbM) {
+          foundLot = bbM[1];
+        } else {
+          const lotTokens = rawText.match(/\b(?=[A-Z0-9]{5,12}\b)(?=.*[A-Z])(?=.*\d)[A-Z0-9]{5,12}\b/g) || [];
+          const filtered = lotTokens.filter(t => !/^20[2-3]\d/.test(t) && !/^(BOX|PCS|LOT|EXP|QTY|DATE|MADE|KOREA|WMS|3F|2F|1F)$/.test(t));
+          if (filtered.length > 0) foundLot = filtered[0];
+        }
+
+        // 3) 880 바코드 또는 EA 수량 추출
+        let foundKw = '';
+        const bcM = rawText.match(/\b(880\d{10})\b/);
+        if (bcM) foundKw = bcM[1];
+
+        let foundQty = '';
+        const qtyM = rawText.match(/\b(\d{1,2}[,.]\d{3})\b/) || rawText.match(/\b(\d{1,5})\s*(?:EA|PCS)\b/);
+        if (qtyM) foundQty = qtyM[1].replace(/[,.]/g, '');
+
+        const picked = [];
+        if (foundLot) { gtFinderState.lot = foundLot; picked.push(`LOT:${foundLot}`); }
+        if (foundExp) { gtFinderState.exp = foundExp; picked.push(`유통:${foundExp}`); }
+        if (foundQty) { gtFinderState.qty = foundQty; picked.push(`수량:${foundQty}`); }
+        if (foundKw)  { gtFinderState.keyword = foundKw; picked.push(`바코드:${foundKw}`); }
+
+        gtFinderState.ocrMsg = picked.length > 0
+          ? `✅ 자동 추출 완료 (${picked.join(' · ')}) — 틀린 글자만 수정해 주세요.`
+          : `⚠️ 명확한 LOT/날짜를 못 찾았습니다. 인식 텍스트: ${rawText.replace(/\s+/g, ' ').slice(0, 60)}`;
+
+        // Sync DOM inputs & refresh results
+        const setVal = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
+        setVal('gtFinderLot', gtFinderState.lot);
+        setVal('gtFinderExp', gtFinderState.exp);
+        setVal('gtFinderQty', gtFinderState.qty);
+        setVal('gtFinderKw', gtFinderState.keyword);
+        if (ocrStatusEl) ocrStatusEl.textContent = gtFinderState.ocrMsg;
+        renderGtFinderResultsOnly();
+      } catch (err) {
+        gtFinderState.ocrMsg = '❌ 사진 판독 오류: ' + (err && err.message ? err.message : '알 수 없는 오류');
+        if (ocrStatusEl) ocrStatusEl.textContent = gtFinderState.ocrMsg;
+      }
+    }
+
+    function openFinderTargetMerge(skuId, palletId) {
+      if (typeof setSmartPutawayMode === 'function') {
+        smartPutawayMode = 'MERGE';
+        try { localStorage.setItem(SMART_PUTAWAY_MODE_KEY, 'MERGE'); } catch (e) {}
+      }
+      openSkuLocationsModal(skuId, palletId || '');
+    }
+
+    function renderGtFinderResultsOnly() {
+      const box = document.getElementById('gtFinderResultsBox');
+      if (!box) return;
+      const res = computeReverseTraceMatches();
+      const cntEl = document.getElementById('gtCntFinder');
+      const totalHits = res.stockHits.length + res.cancelHits.length + res.putawayHits.length;
+      if (cntEl) cntEl.textContent = res.clueCount > 0 ? String(totalHits) : 'NEW';
+
+      if (res.clueCount === 0) {
+        box.innerHTML = `
+          <div class="card" style="padding:14px; text-align:center; color:#94a3b8; font-size:12px; line-height:1.55;">
+            <div style="font-size:13px; font-weight:900; color:#e2e8f0; margin-bottom:4px;">박스에 보이는 단서 1개 이상 입력하거나 사진을 찍어보세요</div>
+            예) 손글씨 LOT <b style="color:#7dd3fc;">2F245H</b> · 유통기한 <b style="color:#7dd3fc;">29.8.30</b> · 수량 <b style="color:#7dd3fc;">6078</b> 또는 <b style="color:#7dd3fc;">2B</b> · 품명 <b style="color:#7dd3fc;">코스메카</b><br>
+            주변 구역(<b style="color:#7dd3fc;">G09~G13</b>)을 함께 적으면 가까운 랙에 가산점이 붙습니다.
+          </div>
+        `;
+        return;
+      }
+
+      let html = '';
+
+      // A. 현재 전산재고(랙 + 3F-RECV) 매칭 결과
+      html += `
+        <div class="rt-sec-hd">
+          <span>📦 현재 창고 전산재고 · 도크 매칭 (${res.stockHits.length}건)</span>
+          <span style="font-size:10px; color:#94a3b8;">확률 높은 순</span>
+        </div>
+      `;
+      if (res.stockHits.length === 0) {
+        html += `<div class="card" style="padding:10px; color:#fde68a; font-size:11.5px; margin-bottom:6px; border:1px solid rgba(245,158,11,0.38);">현재 랙/도크 전산재고에서 일치 건이 없습니다. 이미 피킹·출고되어 빠진 물량일 수 있으니 아래 <b>30일 서버 이력 심층 역추적</b>을 눌러보세요.</div>`;
+      } else {
+        html += res.stockHits.map((h, idx) => {
+          const isHigh = (h.score >= 85 || h.matchedTypes >= 2);
+          const safeLoc = h.loc.replace(/'/g, "\\'");
+          const safeSku = h.skuId.replace(/'/g, "\\'");
+          const safePal = String(h.palletId || '').replace(/'/g, "\\'");
+          const qtyBox = typeof formatQtyBoxSummary === 'function' ? formatQtyBoxSummary(h.sysQty, h.packQty) : `${h.sysQty}EA`;
+          const badgeHtml = h.badges.map(b => `<span class="rt-clue-tag ${b.cls}">${escapeHtml(b.txt)}</span>`).join('');
+          return `
+            <div class="rt-hit-card ${isHigh ? 'is-high' : ''}">
+              <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:6px; margin-bottom:4px;">
+                <div>
+                  <strong style="font-size:14.5px; color:#f8fafc;">${idx === 0 && isHigh ? '🎯 ' : ''}${escapeHtml(h.loc)}</strong>
+                  ${h.palletId ? `<span style="font-size:11.5px; color:#7dd3fc; font-weight:800; margin-left:5px;">${escapeHtml(h.palletId)}</span>` : ''}
+                </div>
+                <span class="rt-score-pill ${isHigh ? 'is-high' : ''}">${isHigh ? '유력 후보' : '후보'} · ${h.score}점</span>
+              </div>
+              <div class="rt-clue-badges">${badgeHtml}</div>
+              <div style="font-size:12px; font-weight:800; color:#e2e8f0;">[${escapeHtml(h.skuId)}] ${escapeHtml(h.skuName || '')}</div>
+              <div style="font-size:11px; color:#94a3b8; margin-top:2px;">
+                수량: <b style="color:#f8fafc;">${h.sysQty.toLocaleString()}EA</b> (${escapeHtml(qtyBox)}${h.packQty > 1 ? `, 입수 ${h.packQty}` : ''}) ·
+                유통: <b style="color:#fde68a;">${escapeHtml(h.expDate || '-')}</b>${h.lot ? ` · 입고LOT ${escapeHtml(h.lot)}` : ''}
+              </div>
+              <div class="rt-actions">
+                ${!h.isDock ? `<button type="button" class="btn-xs" style="background:rgba(16,185,129,0.16); border-color:rgba(16,185,129,0.5); color:#6ee7b7;" onclick="jumpToRecommendedRackOnMap('${safeLoc}')">🗺️ 지도</button>` : ''}
+                ${!h.isDock ? `<button type="button" class="btn-xs" style="background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="closeGhostTraceModal(); openAuditModalForCode('${safeLoc}')">🔎 실사확인</button>` : ''}
+                <button type="button" class="btn-xs" style="background:rgba(168,85,247,0.18); border-color:rgba(192,132,252,0.5); color:#e9d5ff;" onclick="openFinderTargetMerge('${safeSku}', '${safePal}')">🧩 합적·위치</button>
+                <button type="button" class="btn-xs" style="background:rgba(148,163,184,0.14); border-color:rgba(148,163,184,0.4); color:#e2e8f0;" onclick="openHistoryModal('${safePal || safeLoc}')">📜 30일이력</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // B. 출고 취소·미출고 랙 매칭 (피킹 후 바닥 방치/회수 의심)
+      if (res.cancelHits.length > 0) {
+        html += `<div class="rt-sec-hd"><span>🚨 출고 취소 · 미출고 랙 일치 (${res.cancelHits.length}건)</span><span style="font-size:10px; color:#fca5a5;">피킹 후 복귀 누락 의심</span></div>`;
+        html += res.cancelHits.map(c => {
+          const safeLoc = String(c.loc || '').replace(/'/g, "\\'");
+          const safeSku = String(c.skuId || '').replace(/'/g, "\\'");
+          const badgeHtml = c.badges.map(b => `<span class="rt-clue-tag ${b.cls}">${escapeHtml(b.txt)}</span>`).join('');
+          return `
+            <div class="rt-hit-card is-cancel">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; margin-bottom:4px;">
+                <strong style="font-size:14px; color:#f8fafc;">⚠️ 원 피킹랙: ${escapeHtml(c.loc)}</strong>
+                <strong style="font-size:12px; color:#fca5a5;">미출고 ${(Number(c.totalUnpicked) || 0).toLocaleString()}EA</strong>
+              </div>
+              <div class="rt-clue-badges">${badgeHtml}</div>
+              <div style="font-size:12px; font-weight:800; color:#e2e8f0;">[${escapeHtml(c.skuId)}] ${escapeHtml(c.skuName || '')}</div>
+              <div style="font-size:11px; color:#94a3b8; margin-top:2px;">취소일시: ${escapeHtml(c.lastDt || '-')} · 현재랙재고: ${(Number(c.curLocQty) || 0).toLocaleString()}EA</div>
+              <div class="rt-actions">
+                <button type="button" class="btn-xs" style="background:rgba(16,185,129,0.16); border-color:rgba(16,185,129,0.5); color:#6ee7b7;" onclick="jumpToRecommendedRackOnMap('${safeLoc}')">🗺️ 지도</button>
+                <button type="button" class="btn-xs" style="background:rgba(168,85,247,0.18); border-color:rgba(192,132,252,0.5); color:#e9d5ff;" onclick="openFinderTargetMerge('${safeSku}', '')">🧩 합적·위치</button>
+                <button type="button" class="btn-xs" style="background:rgba(148,163,184,0.14); border-color:rgba(148,163,184,0.4); color:#e2e8f0;" onclick="openHistoryModal('${safeLoc}')">📜 30일이력</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // C. 최근 30일 적치/이동 캐시 매칭
+      if (res.putawayHits.length > 0) {
+        html += `<div class="rt-sec-hd"><span>🚚 최근 적치 · 이동 기록 일치 (${res.putawayHits.length}건)</span></div>`;
+        html += res.putawayHits.map(p => {
+          const safeLoc = String(p.targetLoc || '').replace(/'/g, "\\'");
+          const safeSku = String(p.skuId || '').replace(/'/g, "\\'");
+          const badgeHtml = p.badges.map(b => `<span class="rt-clue-tag ${b.cls}">${escapeHtml(b.txt)}</span>`).join('');
+          return `
+            <div class="rt-hit-card is-hist">
+              <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; margin-bottom:3px;">
+                <strong style="font-size:13px; color:#e9d5ff;">${escapeHtml(p.fromLoc || 'RECV')} → ${escapeHtml(p.targetLoc || '-')}</strong>
+                <strong style="font-size:12px; color:#f8fafc;">${(Number(p.qty) || 0).toLocaleString()}EA</strong>
+              </div>
+              <div class="rt-clue-badges">${badgeHtml}</div>
+              <div style="font-size:11.5px; font-weight:800; color:#e2e8f0;">[${escapeHtml(p.skuId)}] ${escapeHtml(p.skuName || '')}</div>
+              <div style="font-size:10.5px; color:#94a3b8; margin-top:2px;">일시: ${escapeHtml(p.ymd || '')} ${escapeHtml(p.hhmm || '')} · LOT: ${escapeHtml(p.palletLot || p.origBB || '-')} · 👤 ${escapeHtml(p.worker || '-')}</div>
+              <div class="rt-actions">
+                ${p.targetLoc ? `<button type="button" class="btn-xs" style="background:rgba(16,185,129,0.16); border-color:rgba(16,185,129,0.5); color:#6ee7b7;" onclick="jumpToRecommendedRackOnMap('${safeLoc}')">🗺️ 지도</button>` : ''}
+                <button type="button" class="btn-xs" style="background:rgba(168,85,247,0.18); border-color:rgba(192,132,252,0.5); color:#e9d5ff;" onclick="openFinderTargetMerge('${safeSku}', '${String(p.palletLot || '').replace(/'/g, "\\'")}')">🧩 합적·위치</button>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // D. 30일 서버 이동·피킹 전체 이력 심층 조회 영역
+      const deepBtnLabel = gtFinderState.deepLoading
+        ? '⏳ 30일 서버 이력(피킹·이동·입고) 조회 중...'
+        : '📜 30일 서버 이력까지 심층 역추적 (이미 출고·이동된 파렛트 원위치 찾기)';
+      html += `
+        <div style="margin-top:9px;">
+          <button type="button" class="btn btn-audit" style="width:100%; padding:9px; font-size:12px; background:linear-gradient(135deg, #1d4ed8, #0369a1);" onclick="runDeepHistoryReverseTrace()" ${gtFinderState.deepLoading ? 'disabled' : ''}>
+            ${deepBtnLabel}
+          </button>
+        </div>
+      `;
+
+      if (gtFinderState.deepError) {
+        html += `<div class="card" style="margin-top:6px; padding:8px; color:#fca5a5; font-size:11.5px;">❌ ${escapeHtml(gtFinderState.deepError)}</div>`;
+      } else if (gtFinderState.deepQuery && !gtFinderState.deepLoading) {
+        html += `<div class="rt-sec-hd"><span>📜 서버 30일 이력 역추적 [${escapeHtml(gtFinderState.deepQuery)}]</span><span style="font-size:10px; color:#94a3b8;">${escapeHtml(gtFinderState.deepSpanText)}</span></div>`;
+        if (gtFinderState.deepItems.length === 0) {
+          html += `<div class="card" style="padding:10px; color:#94a3b8; font-size:11.5px; text-align:center;">최근 30일 서버 이력에서 [${escapeHtml(gtFinderState.deepQuery)}] 일치 기록이 없습니다.</div>`;
+        } else {
+          html += gtFinderState.deepItems.map(it => {
+            const origLoc = (it.fromLoc && !isDockRecvLoc(it.fromLoc)) ? it.fromLoc : (it.toLoc || '');
+            const safeLoc = String(origLoc || '').replace(/'/g, "\\'");
+            const safeSku = String(it.skuId || '').replace(/'/g, "\\'");
+            const isPick = String(it.type || '').includes('피킹') || String(it.type || '').includes('출고');
+            return `
+              <div class="rt-hit-card ${isPick ? 'is-cancel' : 'is-hist'}">
+                <div style="display:flex; justify-content:space-between; align-items:center; gap:5px; margin-bottom:2px;">
+                  <span class="rt-clue-tag ${isPick ? 'tag-err' : 'tag-info'}">${escapeHtml(it.type || '이력')}</span>
+                  <strong style="font-size:12px; color:#f8fafc;">${Math.abs(Number(it.qty) || 0).toLocaleString()} EA</strong>
+                </div>
+                <div style="font-size:13px; font-weight:900; color:#f8fafc;">${escapeHtml(it.fromLoc || '-')} → ${escapeHtml(it.toLoc || '-')}</div>
+                <div style="font-size:11.5px; font-weight:800; color:#cbd5e1; margin-top:2px;">[${escapeHtml(it.skuId || '-')}] ${escapeHtml(it.skuName || '')}</div>
+                <div style="font-size:10.5px; color:#94a3b8; margin-top:2px;">${escapeHtml(it.dt || '-')} · LOT: ${escapeHtml(it.palletId || it.lot || '-')} · 👤 ${escapeHtml(it.worker || '-')}</div>
+                <div class="rt-actions">
+                  ${origLoc ? `<button type="button" class="btn-xs" style="background:rgba(16,185,129,0.16); border-color:rgba(16,185,129,0.5); color:#6ee7b7;" onclick="jumpToRecommendedRackOnMap('${safeLoc}')">🗺️ ${escapeHtml(origLoc.replace(/^3F-/, ''))}</button>` : ''}
+                  ${it.skuId ? `<button type="button" class="btn-xs" style="background:rgba(168,85,247,0.18); border-color:rgba(192,132,252,0.5); color:#e9d5ff;" onclick="openFinderTargetMerge('${safeSku}', '${String(it.palletId || '').replace(/'/g, "\\'")}')">🧩 합적·위치</button>` : ''}
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
+      }
+
+      box.innerHTML = html;
+    }
+
+    function renderGtFinderPanel(body) {
+      // 이미 역추적 입력 폼이 떠 있으면 입력 포커스를 깨지 않고 결과 영역만 갱신!
+      if (document.getElementById('gtFinderResultsBox')) {
+        renderGtFinderResultsOnly();
+        return;
+      }
+      body.innerHTML = `
+        <div class="gt-guide-banner">
+          <b>미확인 파렛트 역추적:</b> 바닥에 방치된 파렛트의 <b>손글씨 LOT · 유통기한 · 수량 · 품명</b> 중 아는 단서만 입력하면 현재 전산랙·3F-RECV·출고취소·30일 피킹이력을 한 번에 역추적합니다.
+        </div>
+        <div class="rt-form-card">
+          <div class="rt-ocr-row">
+            <button type="button" class="rt-ocr-btn" onclick="document.getElementById('gtFinderCamInput').click()">📷 라벨·손글씨 촬영 추출</button>
+            <button type="button" class="rt-ocr-btn" style="background:rgba(56,189,248,0.14); color:#7dd3fc; border-color:rgba(56,189,248,0.45);" onclick="document.getElementById('gtFinderGalInput').click()">🖼️ 앨범 사진 추출</button>
+            <button type="button" class="btn-xs" style="padding:7px 9px; color:#cbd5e1;" onclick="clearGtFinderClues()">초기화</button>
+            <input type="file" id="gtFinderCamInput" accept="image/*" capture="environment" style="display:none;" onchange="handleGtFinderPhotoOcr(event)">
+            <input type="file" id="gtFinderGalInput" accept="image/*" style="display:none;" onchange="handleGtFinderPhotoOcr(event)">
+          </div>
+          <div id="gtFinderOcrStatus" class="rt-ocr-status">${escapeHtml(gtFinderState.ocrMsg || '')}</div>
+
+          <div class="rt-grid-2">
+            <div class="rt-field">
+              <label for="gtFinderLot">LOT / 파렛트 ID (일부 가능)</label>
+              <input type="text" id="gtFinderLot" value="${escapeHtml(gtFinderState.lot)}" placeholder="예: 2F245H, BB2612" style="text-transform:uppercase;" oninput="onGtFinderFieldInput('lot', this.value)">
+            </div>
+            <div class="rt-field">
+              <label for="gtFinderExp">유통기한 (자유형식)</label>
+              <input type="text" id="gtFinderExp" value="${escapeHtml(gtFinderState.exp)}" placeholder="예: 29.8.30 / 2908" oninput="onGtFinderFieldInput('exp', this.value)">
+            </div>
+          </div>
+
+          <div class="rt-grid-2">
+            <div class="rt-field">
+              <label for="gtFinderQty">수량 (EA 또는 박스)</label>
+              <input type="text" id="gtFinderQty" value="${escapeHtml(gtFinderState.qty)}" placeholder="예: 6078 / 14 / 2B" oninput="onGtFinderFieldInput('qty', this.value)">
+            </div>
+            <div class="rt-field">
+              <label for="gtFinderNear">주변 구역 (선택·가산점)</label>
+              <input type="text" id="gtFinderNear" value="${escapeHtml(gtFinderState.nearZone)}" placeholder="예: G09~G13" style="text-transform:uppercase;" oninput="onGtFinderFieldInput('nearZone', this.value)">
+            </div>
+          </div>
+
+          <div class="rt-field">
+            <label for="gtFinderKw">품목명 · SKU · 바코드 · 제조사 키워드</label>
+            <input type="text" id="gtFinderKw" value="${escapeHtml(gtFinderState.keyword)}" placeholder="예: 코스메카, 멜락신, 8809..." oninput="onGtFinderFieldInput('keyword', this.value)">
+          </div>
+        </div>
+
+        <div id="gtFinderResultsBox"></div>
+      `;
+      renderGtFinderResultsOnly();
+    }
+
     function renderGhostTraceBody() {
       const body = document.getElementById('ghostTraceBody');
       if (!body) return;
+
+      if (ghostTraceTab === 'FINDER') {
+        renderGtFinderPanel(body);
+        return;
+      }
 
       if (ghostTraceTab === 'EXCL') {
         const list = Array.isArray(wmsExclusionsRaw) ? wmsExclusionsRaw : [];

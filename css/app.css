@@ -1,4 +1,4 @@
-/* WMS Inventory & Location Scanner Stylesheet (v40.8.1-20261214) */
+/* WMS Inventory & Location Scanner Stylesheet (v40.9-20261214) */
     :root {
       --primary: #2563eb;
       --floor-accent: #2563eb;
@@ -3656,4 +3656,115 @@
   margin-top: 5px; padding-top: 5px; border-top: 1px dashed rgba(148, 163, 184, 0.28);
   display: flex; align-items: center; justify-content: space-between; gap: 5px;
   font-size: 10.5px; color: #94a3b8;
+}
+
+/* === v40.9 UNIDENTIFIED PALLET REVERSE-TRACE (미확인 파렛트 역추적) === */
+.gt-mode-tabs .gt-finder-tab {
+  grid-column: 1 / -1;
+  background: rgba(14, 165, 233, 0.14);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  font-size: 11.5px;
+  font-weight: 900;
+  padding: 7px 6px;
+}
+.gt-mode-tabs .gt-finder-tab.active {
+  background: linear-gradient(135deg, #0284c7, #0369a1);
+  color: #ffffff;
+  border-color: #7dd3fc;
+  box-shadow: 0 0 0 1px rgba(125, 211, 252, 0.45);
+}
+.rt-form-card {
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(56, 189, 248, 0.36);
+  border-radius: 11px;
+  padding: 10px;
+  margin-bottom: 9px;
+}
+.rt-grid-2 {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+  margin-bottom: 6px;
+}
+.rt-field label {
+  display: block; font-size: 10.5px; font-weight: 800; color: #7dd3fc; margin-bottom: 2px;
+}
+.rt-field input {
+  width: 100%; box-sizing: border-box;
+  background: #020617; color: #f8fafc;
+  border: 1px solid #334155; border-radius: 7px;
+  padding: 7px 8px; font-size: 12.5px; font-weight: 800;
+}
+.rt-field input:focus {
+  outline: none; border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.22);
+}
+.rt-ocr-row {
+  display: flex; gap: 5px; margin-bottom: 7px; flex-wrap: wrap;
+}
+.rt-ocr-btn {
+  flex: 1; min-width: 110px; padding: 7px 8px; border-radius: 8px;
+  font-size: 11.5px; font-weight: 900; cursor: pointer;
+  background: rgba(20, 184, 166, 0.16); color: #5eead4;
+  border: 1px solid rgba(45, 212, 191, 0.48);
+}
+.rt-ocr-status {
+  font-size: 11px; color: #94a3b8; margin-bottom: 6px; line-height: 1.35;
+}
+.rt-sec-hd {
+  display: flex; justify-content: space-between; align-items: center; gap: 6px;
+  font-size: 11.5px; font-weight: 900; color: #cbd5e1;
+  margin: 9px 0 5px; padding-bottom: 3px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+}
+.rt-hit-card {
+  background: #0f172a;
+  border: 1.5px solid rgba(56, 189, 248, 0.30);
+  border-left: 4px solid #38bdf8;
+  border-radius: 9px;
+  padding: 8px 9px;
+  margin-bottom: 6px;
+}
+.rt-hit-card.is-high {
+  border-color: rgba(16, 185, 129, 0.65);
+  border-left-color: #10b981;
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(15, 23, 42, 0.96));
+}
+.rt-hit-card.is-cancel {
+  border-color: rgba(248, 113, 113, 0.6);
+  border-left-color: #ef4444;
+  background: linear-gradient(135deg, rgba(239, 68, 68, 0.12), rgba(15, 23, 42, 0.96));
+}
+.rt-hit-card.is-hist {
+  border-color: rgba(192, 132, 252, 0.5);
+  border-left-color: #a855f7;
+}
+.rt-clue-badges {
+  display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 4px;
+}
+.rt-clue-tag {
+  display: inline-block; padding: 1px 6px; border-radius: 999px;
+  font-size: 10px; font-weight: 900;
+  background: rgba(16, 185, 129, 0.18); color: #6ee7b7;
+  border: 1px solid rgba(16, 185, 129, 0.45);
+}
+.rt-clue-tag.tag-warn {
+  background: rgba(245, 158, 11, 0.18); color: #fde68a; border-color: rgba(245, 158, 11, 0.45);
+}
+.rt-clue-tag.tag-info {
+  background: rgba(56, 189, 248, 0.18); color: #7dd3fc; border-color: rgba(56, 189, 248, 0.45);
+}
+.rt-clue-tag.tag-err {
+  background: rgba(239, 68, 68, 0.20); color: #fca5a5; border-color: rgba(239, 68, 68, 0.48);
+}
+.rt-score-pill {
+  font-size: 10.5px; font-weight: 900; padding: 2px 7px; border-radius: 999px;
+  background: rgba(56, 189, 248, 0.18); color: #7dd3fc; white-space: nowrap;
+}
+.rt-score-pill.is-high {
+  background: rgba(16, 185, 129, 0.24); color: #6ee7b7;
+}
+.rt-actions {
+  display: flex; gap: 4px; margin-top: 7px; flex-wrap: wrap;
+}
+.rt-actions .btn-xs {
+  flex: 1; min-width: 64px; padding: 5px 5px; font-size: 11px; text-align: center;
 }

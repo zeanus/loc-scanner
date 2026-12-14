@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-14-v40.8.1-small-merge-10box -->
+  <!-- Build: 2026-12-14-v40.9-pallet-reverse-trace -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <!-- 바코드 없는 박스라벨(GLMX081 등) 글자 자동 판독용 OCR -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=v40.8.1-20261214">
+  <link rel="stylesheet" href="./css/app.css?v=v40.9-20261214">
 </head>
 <body>
 
@@ -382,6 +382,10 @@
       </div>
 
       <div class="v40-tools-grid">
+        <button type="button" class="v40-tool-tile" style="border-color:rgba(56,189,248,0.55); background:rgba(14,165,233,0.12);" onclick="closeMoreToolsSheet(); openGhostTraceModal('FINDER')">
+          <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+          <span style="color:#7dd3fc;">파렛트 역추적<span class="v40-tool-sub">LOT·유통·수량으로 원래랙 찾기</span></span>
+        </button>
         <button type="button" class="v40-tool-tile" onclick="closeMoreToolsSheet(); openConsolidationModal()">
           <svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="1.5"/><rect x="13" y="3" width="8" height="8" rx="1.5"/><rect x="8" y="13" width="8" height="8" rx="1.5"/></svg>
           <span>합적 추천 <span id="stConsolCount" style="color:#38bdf8;"></span><span class="v40-tool-sub">소량 분산 파렛트 통합</span></span>
@@ -1666,6 +1670,9 @@
       </div>
 
       <div class="gt-mode-tabs" id="gtModeTabs">
+        <button type="button" class="ib-mode-tab gt-finder-tab" data-gttab="FINDER" onclick="setGhostTraceTab('FINDER')">
+          🔍 미확인 파렛트 역추적 (LOT · 유통기한 · 수량 · 사진 OCR) <span class="ib-mode-cnt" id="gtCntFinder">NEW</span>
+        </button>
         <button type="button" class="ib-mode-tab active" data-gttab="ISLAND" onclick="setGhostTraceTab('ISLAND')">
           의심 빈칸 <span class="ib-mode-cnt" id="gtCntIsland">0</span>
         </button>
@@ -1696,12 +1703,12 @@
     </div>
   </div>
 
-  <script src="./js/01-core.js?v=v40.8.1-20261214"></script>
-  <script src="./js/02-scanner.js?v=v40.8.1-20261214"></script>
-  <script src="./js/03-inventory-map.js?v=v40.8.1-20261214"></script>
-  <script src="./js/04-inbound.js?v=v40.8.1-20261214"></script>
-  <script src="./js/05-forensic.js?v=v40.8.1-20261214"></script>
-  <script src="./js/06-shell-ops.js?v=v40.8.1-20261214"></script>
+  <script src="./js/01-core.js?v=v40.9-20261214"></script>
+  <script src="./js/02-scanner.js?v=v40.9-20261214"></script>
+  <script src="./js/03-inventory-map.js?v=v40.9-20261214"></script>
+  <script src="./js/04-inbound.js?v=v40.9-20261214"></script>
+  <script src="./js/05-forensic.js?v=v40.9-20261214"></script>
+  <script src="./js/06-shell-ops.js?v=v40.9-20261214"></script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
 </body>
 </html>

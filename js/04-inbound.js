@@ -1,4 +1,4 @@
-// Module 04: Inbound Inspection, ASN/PDA, Photos, Reports (Kakao/PNG/TSV/XLSX) & Team Board (v40.8.1-20261214)
+// Module 04: Inbound Inspection, ASN/PDA, Photos, Reports (Kakao/PNG/TSV/XLSX) & Team Board (v40.9-20261214)
     // ================= v28: 입고검수 풀 패키지 (ASN 대조 · 완박스/잔량박스 구분 · 사진 보고서 · 2D 적치선점) =================
     const InboundDB = {
       _dbPromise: null,
