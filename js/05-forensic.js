@@ -1,4 +1,4 @@
-// Module 05: Audit Auto-Diagnosis, Code128B Label Printer, Dock Control & Forensic Ghost Trace (v40.7-20261214)
+// Module 05: Audit Auto-Diagnosis, Code128B Label Printer, Dock Control & Forensic Ghost Trace (v40.8.1-20261214)
     // ================= v33: 장기 누적 이력 기반 실사 오차 원인 자동 진단 =================
     let diagServerCache = new Map(); // loc -> response json
     let diagFetchInFlightLoc = '';
@@ -2390,14 +2390,69 @@
         let smartStripHtml = '';
         if (typeof computeSmartPutawayRecommendations === 'function') {
           const skuKey = String(d.skuId || '').trim().toUpperCase();
-          const plan = computeSmartPutawayRecommendations(rackRowsBySku.get(skuKey) || [], {
+          const skuRackRows = rackRowsBySku.get(skuKey) || [];
+          const activeMode = (typeof smartPutawayMode !== 'undefined' && smartPutawayMode) ? smartPutawayMode : 'SMART';
+          const isSmallDock = (typeof isSmallLotPutaway === 'function') && isSmallLotPutaway(d.sysQty, d.packQty, 1);
+          const tryMerge = (activeMode === 'MERGE') || (activeMode === 'SMART' && isSmallDock);
+
+          const mergePlan = (tryMerge && typeof computeMergePutawayTargets === 'function')
+            ? computeMergePutawayTargets(skuRackRows, {
+                skuId: skuKey,
+                lot: d.palletId && d.palletId !== '(파렛트ID 없음)' ? d.palletId : '',
+                sysLot: d.sysLot || '',
+                expDate: d.expDate,
+                incomingQty: d.sysQty,
+                packQty: d.packQty,
+                limit: 2
+              })
+            : null;
+
+          const plan = computeSmartPutawayRecommendations(skuRackRows, {
             skuId: skuKey,
             lot: d.palletId && d.palletId !== '(파렛트ID 없음)' ? d.palletId : d.sysLot,
             expDate: d.expDate,
+            mode: activeMode === 'MERGE' ? 'LOW' : activeMode,
             excludeLocs: Array.from(dockClaimedRecs),
-            limit: 2
+            limit: (mergePlan && mergePlan.targets.length > 0) ? 1 : 2
           });
-          if (plan.recs.length > 0) {
+
+          if (mergePlan && mergePlan.targets.length > 0) {
+            const mLines = mergePlan.targets.map((mt, mIdx) => {
+              const safeLoc = mt.loc.replace(/'/g, "\\'");
+              return `
+                <div class="dock-smart-rec-item" style="border-color:rgba(192,132,252,0.42);">
+                  <div style="min-width:0;">
+                    <div class="dock-smart-rec-loc">${mIdx === 0 ? '🧩 ' : ''}${escapeHtml(mt.loc)}</div>
+                    <div class="dock-smart-rec-why"><span class="${mt.matchCls}">${escapeHtml(mt.matchBadge)}</span>${escapeHtml(mt.metaText)}</div>
+                  </div>
+                  <div class="putaway-rec-btns">
+                    <button type="button" class="btn-rec-mini btn-rec-map" style="padding:3px 6px; font-size:10.5px;" onclick="jumpToRecommendedRackOnMap('${safeLoc}')">지도</button>
+                    <button type="button" class="btn-rec-mini btn-rec-merge" style="padding:3px 7px; font-size:10.5px;" onclick="copyToClipboard('${safeLoc}', '🧩 합적 대상 ${safeLoc} 복사됨!')">복사</button>
+                  </div>
+                </div>
+              `;
+            }).join('');
+            const fbEmpty = plan.recs[0];
+            const fbHtml = fbEmpty
+              ? `<div class="dock-merge-fallback">
+                   <span>만재 시 빈 랙 대안: <b style="color:#e2e8f0;">${escapeHtml(fbEmpty.code)}</b> (${escapeHtml(fbEmpty.reasonTag)})</span>
+                   <button type="button" class="btn-rec-mini btn-rec-res" style="padding:2px 6px; font-size:10px;" onclick="reserveRecommendedEmpty('${fbEmpty.code.replace(/'/g, "\\'")}', '${safeSku}', true)">🏷️ 선점</button>
+                 </div>`
+              : '';
+            const smallTag = isSmallDock
+              ? `소량감지 ${formatQtyBoxSummary(d.sysQty, d.packQty)}`
+              : '소량합적 모드';
+            smartStripHtml = `
+              <div class="dock-merge-rec-strip">
+                <div class="dock-merge-rec-hd">
+                  <span>🧩 소량 합적 추천 (기존 동일LOT)</span>
+                  <span class="sp-merge-pill" style="padding:1px 6px; font-size:10px;">${escapeHtml(smallTag)}</span>
+                </div>
+                ${mLines}
+                ${fbHtml}
+              </div>
+            `;
+          } else if (plan.recs.length > 0) {
             dockClaimedRecs.add(plan.recs[0].code);
             const recLines = plan.recs.map((rc, rIdx) => {
               const safeLoc = rc.code.replace(/'/g, "\\'");
@@ -2414,12 +2469,16 @@
                 </div>
               `;
             }).join('');
+            const noMergeNote = tryMerge
+              ? `<div class="sp-merge-empty-note" style="font-size:10px; padding:4px 6px; margin-bottom:4px;">🧩 ${mergePlan && mergePlan.diffLotCount > 0 ? `기존 랙 ${mergePlan.diffLotCount}칸 LOT/유통일 불일치(혼적방지)` : '합적할 기존 정상 랙 없음'} → 저단 빈 랙 추천</div>`
+              : '';
             smartStripHtml = `
               <div class="dock-smart-rec-strip">
                 <div class="dock-smart-rec-hd">
                   <span>🧠 추천 적치 랙</span>
                   <span class="sp-vel-pill sp-vel-${plan.velocity.grade}" style="padding:1px 6px; font-size:10px;">${escapeHtml(plan.velocity.label)}</span>
                 </div>
+                ${noMergeNote}
                 ${plan.fefo.fefoNote ? `<div class="sp-fefo-warn" style="font-size:10px; padding:4px 6px; margin-bottom:4px;">${escapeHtml(plan.fefo.fefoNote)}</div>` : ''}
                 ${recLines}
               </div>
@@ -2539,9 +2598,10 @@
 
         ${docks.length > 0 ? `
         <div class="sp-mode-bar" style="margin-bottom:7px;">
-          <button type="button" class="sp-mode-btn ${smartPutawayMode === 'SMART' ? 'active' : ''}" onclick="setSmartPutawayMode('SMART', 'DOCK')">🧠 스마트(회전율)</button>
-          <button type="button" class="sp-mode-btn ${smartPutawayMode === 'LOW' ? 'active' : ''}" onclick="setSmartPutawayMode('LOW', 'DOCK')">⬇️ 저단고정(1~2단)</button>
-          <button type="button" class="sp-mode-btn ${smartPutawayMode === 'HIGH' ? 'active' : ''}" onclick="setSmartPutawayMode('HIGH', 'DOCK')">⬆️ 고단적치(3단+)</button>
+          <button type="button" class="sp-mode-btn ${smartPutawayMode === 'SMART' ? 'active' : ''}" onclick="setSmartPutawayMode('SMART', 'DOCK')">🧠 스마트</button>
+          <button type="button" class="sp-mode-btn mode-merge ${smartPutawayMode === 'MERGE' ? 'active' : ''}" onclick="setSmartPutawayMode('MERGE', 'DOCK')">🧩 소량합적</button>
+          <button type="button" class="sp-mode-btn ${smartPutawayMode === 'LOW' ? 'active' : ''}" onclick="setSmartPutawayMode('LOW', 'DOCK')">⬇️ 1~2단</button>
+          <button type="button" class="sp-mode-btn ${smartPutawayMode === 'HIGH' ? 'active' : ''}" onclick="setSmartPutawayMode('HIGH', 'DOCK')">⬆️ 3단+</button>
         </div>` : ''}
 
         <div style="margin-bottom:7px;">

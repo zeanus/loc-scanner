@@ -1,4 +1,4 @@
-// Module 04: Inbound Inspection, ASN/PDA, Photos, Reports (Kakao/PNG/TSV/XLSX) & Team Board (v40.7-20261214)
+// Module 04: Inbound Inspection, ASN/PDA, Photos, Reports (Kakao/PNG/TSV/XLSX) & Team Board (v40.8.1-20261214)
     // ================= v28: 입고검수 풀 패키지 (ASN 대조 · 완박스/잔량박스 구분 · 사진 보고서 · 2D 적치선점) =================
     const InboundDB = {
       _dbPromise: null,
@@ -1398,6 +1398,7 @@
           <strong style="color:#38bdf8;">합계 ${totEa.toLocaleString()} EA</strong>
         `;
       }
+          if (typeof refreshInboundPutawayNow === 'function') refreshInboundPutawayNow();
     }
 
     function commitIbPalletEntry() {
@@ -1954,6 +1955,15 @@
       }
     }
 
+    function assignIbMergePutaway(locCode) {
+      const cleanLoc = String(locCode || '').trim().toUpperCase();
+      if (!cleanLoc) return;
+      const tag = `합적:${cleanLoc}`;
+      if (!ibEditAssignedLocs.includes(tag)) ibEditAssignedLocs.push(tag);
+      copyToClipboard(cleanLoc, `🧩 합적 대상 [${cleanLoc}] 배정 + 복사 완료! (기존 랙 합적)`);
+      refreshInboundPutawayNow();
+    }
+
     function renderInboundPutawaySection(skuId, matchedSysRows) {
       const box = document.getElementById('ibPutawaySection');
       if (!box) return;
@@ -1963,8 +1973,19 @@
       const prefZones = Array.from(new Set(rackRows.map(r => normalizeZone(r.zone)).filter(Boolean))).sort(compareZoneCodes);
 
       const firstPlt = ibEditPallets[0] || {};
-      const curLot = String(firstPlt.prodLot || (document.getElementById('ibPltLot') || {}).value || '').trim();
-      const curExp = String(firstPlt.expDate || (document.getElementById('ibPltExp') || {}).value || '').trim();
+      const curLot = String((document.getElementById('ibPltLot') || {}).value || firstPlt.prodLot || '').trim().toUpperCase();
+      const rawExpInput = String((document.getElementById('ibPltExp') || {}).value || firstPlt.expDate || '').trim();
+      const curExp = typeof formatIbDateAuto === 'function' ? formatIbDateAuto(rawExpInput) : rawExpInput;
+
+      // 현재 입력 중이거나 누적된 수량 합계 산출 (소량 회수·낱개 자동 감지용)
+      const curPack = Math.max(1, Number((document.getElementById('ibEditPack') || {}).value) || 1);
+      const savedEa = ibEditPallets.reduce((acc, p) => acc + (Number(p.totalEa) || ((Number(p.fullBoxes) || 0) * curPack + (Number(p.partialEa) || 0))), 0);
+      const pendingFb = Math.max(0, Number((document.getElementById('ibPltFullBoxes') || {}).value) || 0);
+      const pendingPe = Math.max(0, Number((document.getElementById('ibPltPartialEa') || {}).value) || 0);
+      const incomingEa = savedEa + (pendingFb * curPack) + pendingPe;
+      const isSmallInbound = (typeof isSmallLotPutaway === 'function') && isSmallLotPutaway(incomingEa, curPack, needPlts);
+      const activeMode = smartPutawayMode || 'SMART';
+      const showMergeBlock = (activeMode === 'MERGE') || (activeMode === 'SMART' && isSmallInbound);
 
       const assignedHtml = ibEditAssignedLocs.length > 0
         ? `<div style="background:rgba(16,185,129,0.14); border:1px solid rgba(16,185,129,0.45); border-radius:8px; padding:6px 8px; margin-bottom:7px; font-size:11.5px; color:#6ee7b7; font-weight:800;">
@@ -1974,18 +1995,68 @@
           </div>`
         : '';
 
+      const mergePlan = (showMergeBlock && typeof computeMergePutawayTargets === 'function')
+        ? computeMergePutawayTargets(rackRows, {
+            skuId: skuId,
+            lot: curLot,
+            expDate: curExp,
+            incomingQty: incomingEa,
+            packQty: curPack,
+            limit: 3
+          })
+        : null;
+
       const plan = computeSmartPutawayRecommendations(rackRows, {
         skuId: skuId,
         lot: curLot,
         expDate: curExp,
-        excludeLocs: ibEditAssignedLocs,
-        limit: 4
+        mode: activeMode === 'MERGE' ? 'LOW' : activeMode,
+        excludeLocs: ibEditAssignedLocs.map(x => String(x).replace(/^합적:/, '')),
+        limit: showMergeBlock ? 2 : 4
       });
       const singleRecs = plan.recs;
-      const runs = needPlts >= 2 ? findConsecutiveEmptyRunsForInbound(prefZones, needPlts) : [];
+      const runs = (!showMergeBlock && needPlts >= 2) ? findConsecutiveEmptyRunsForInbound(prefZones, needPlts) : [];
       window._lastIbPutawayRuns = runs;
 
-      const mapZoneTarget = (prefZones[0]) || (singleRecs[0] && singleRecs[0].zone) || '';
+      const mapZoneTarget = (mergePlan && mergePlan.targets[0] && mergePlan.targets[0].zone)
+        || (prefZones[0]) || (singleRecs[0] && singleRecs[0].zone) || '';
+
+      let mergeHtml = '';
+      if (showMergeBlock && mergePlan) {
+        const smallPill = isSmallInbound
+          ? `<span class="sp-merge-pill">소량감지 ${escapeHtml(formatQtyBoxSummary(incomingEa, curPack))}</span>`
+          : `<span class="sp-merge-pill">합적 모드</span>`;
+        if (mergePlan.targets.length > 0) {
+          mergeHtml = `
+            <div class="sp-merge-box">
+              <div class="sp-merge-head">
+                <span>🧩 기존 동일LOT 잔량랙 합적 추천</span>
+                ${smallPill}
+              </div>
+              ${mergePlan.targets.map((t, idx) => {
+                const safeLoc = t.loc.replace(/'/g, "\\'");
+                return `
+                  <div class="sp-merge-row ${idx === 0 ? 'is-best' : ''}">
+                    <div style="min-width:0;">
+                      <div class="putaway-rec-code">${idx === 0 ? '🧩 ' : ''}${escapeHtml(t.loc)}</div>
+                      <div class="putaway-rec-sub"><span class="${t.matchCls}">${escapeHtml(t.matchBadge)}</span>${escapeHtml(t.metaText)}</div>
+                    </div>
+                    <div class="putaway-rec-btns">
+                      <button type="button" class="btn-rec-mini btn-rec-map" onclick="jumpToRecommendedRackOnMap('${safeLoc}')">지도</button>
+                      <button type="button" class="btn-rec-mini btn-rec-merge" onclick="assignIbMergePutaway('${safeLoc}')">🧩 합적배정</button>
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else {
+          const reasonTxt = mergePlan.diffLotCount > 0
+            ? `기존 랙 ${mergePlan.diffLotCount}칸이 있으나 LOT/유통기한이 다릅니다 (혼적 방지 제외). 아래 저단 빈 랙을 선점하세요.`
+            : `합적할 기존 정상 랙이 없습니다. 아래 저단 빈 랙을 선점하세요.`;
+          mergeHtml = `<div class="sp-merge-empty-note">🧩 ${escapeHtml(reasonTxt)}</div>`;
+        }
+      }
 
       let rowsHtml = '';
       if (runs.length > 0) {
@@ -2007,12 +2078,15 @@
       }
 
       if (singleRecs.length > 0) {
-        rowsHtml += singleRecs.slice(0, 3).map((r, idx) => {
+        if (mergePlan && mergePlan.targets.length > 0) {
+          rowsHtml += `<div style="font-size:10.5px; font-weight:800; color:#94a3b8; margin:3px 0 4px;">📦 합적 불가 시 대안 빈 랙</div>`;
+        }
+        rowsHtml += singleRecs.slice(0, showMergeBlock ? 2 : 3).map((r, idx) => {
           const safeCode = r.code.replace(/'/g, "\\'");
           return `
-            <div class="putaway-rec-row ${idx === 0 && runs.length === 0 ? 'is-top1' : ''}">
+            <div class="putaway-rec-row ${idx === 0 && runs.length === 0 && !showMergeBlock ? 'is-top1' : ''}">
               <div>
-                <div class="putaway-rec-code">${idx === 0 ? '⭐ ' : ''}${escapeHtml(r.code)}</div>
+                <div class="putaway-rec-code">${idx === 0 && !showMergeBlock ? '⭐ ' : ''}${escapeHtml(r.code)}</div>
                 <div class="putaway-rec-sub">${escapeHtml(r.reasonTag)}</div>
               </div>
               <div class="putaway-rec-btns">
@@ -2024,20 +2098,21 @@
         }).join('');
       }
 
-      if (!rowsHtml) {
+      if (!mergeHtml && !rowsHtml) {
         rowsHtml = '<div style="font-size:11.5px; color:#94a3b8; padding:4px 2px;">현재 층에 추천할 빈자리가 없거나 데이터 동기화 중입니다.</div>';
       }
 
       const modeBtns = [
-        { k: 'SMART', lbl: '🧠 스마트' },
-        { k: 'LOW',   lbl: '⬇️ 1~2단' },
-        { k: 'HIGH',  lbl: '⬆️ 3단+' }
-      ].map(m => `<button type="button" class="sp-mode-btn ${plan.mode === m.k ? 'active' : ''}" onclick="setSmartPutawayMode('${m.k}', 'INBOUND')">${m.lbl}</button>`).join('');
+        { k: 'SMART', lbl: '🧠 스마트', cls: '' },
+        { k: 'MERGE', lbl: '🧩 소량합적', cls: 'mode-merge' },
+        { k: 'LOW',   lbl: '⬇️ 1~2단', cls: '' },
+        { k: 'HIGH',  lbl: '⬆️ 3단+', cls: '' }
+      ].map(m => `<button type="button" class="sp-mode-btn ${m.cls} ${activeMode === m.k ? 'active' : ''}" onclick="setSmartPutawayMode('${m.k}', 'INBOUND')">${m.lbl}</button>`).join('');
 
       const safeZone = String(mapZoneTarget || '').replace(/'/g, "\\'");
       box.innerHTML = `
         <div class="putaway-rec-head">
-          <span>🧠 스마트 적치 추천 (필요 ${needPlts} PLT)</span>
+          <span>${showMergeBlock ? '🧩 소량 합적 · 적치 추천' : `🧠 스마트 적치 추천 (필요 ${needPlts} PLT)`}</span>
           <div style="display:flex; align-items:center; gap:5px;">
             <span class="sp-vel-pill sp-vel-${plan.velocity.grade}">${escapeHtml(plan.velocity.label)}</span>
             ${mapZoneTarget ? `<button type="button" class="btn-xs" style="border-color:#0284c7; color:#38bdf8; background:#0f172a;" onclick="jumpInboundTo2DMap('${safeZone}', ${needPlts})">🗺️ 2D 지도</button>` : ''}
@@ -2046,6 +2121,7 @@
         <div class="sp-mode-bar">${modeBtns}</div>
         ${plan.fefo.fefoNote ? `<div class="sp-fefo-warn">${escapeHtml(plan.fefo.fefoNote)}</div>` : ''}
         ${assignedHtml}
+        ${mergeHtml}
         ${rowsHtml}
       `;
     }

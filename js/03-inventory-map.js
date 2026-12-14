@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v40.7-20261214)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v40.8.1-20261214)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -69,7 +69,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.7 Smart Putaway`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v40.8.1 Small-Lot 10B`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -3681,14 +3681,14 @@
 
     // --- 2D. v40.7 스마트 적치 랙 추천 엔진 (3F 실측 통로·방화구획 · 30일 회전율 ABC · LOT/FEFO · 오류존 자동제외) ---
     const SMART_PUTAWAY_MODE_KEY = 'wms_smart_putaway_mode_v1';
-    let smartPutawayMode = 'SMART'; // 'SMART' | 'LOW' | 'HIGH'
+    let smartPutawayMode = 'SMART'; // 'SMART' | 'MERGE' | 'LOW' | 'HIGH'
     try {
       const savedSpMode = localStorage.getItem(SMART_PUTAWAY_MODE_KEY);
-      if (savedSpMode === 'SMART' || savedSpMode === 'LOW' || savedSpMode === 'HIGH') smartPutawayMode = savedSpMode;
+      if (savedSpMode === 'SMART' || savedSpMode === 'MERGE' || savedSpMode === 'LOW' || savedSpMode === 'HIGH') smartPutawayMode = savedSpMode;
     } catch (e) {}
 
     function setSmartPutawayMode(mode, sourceCtx) {
-      if (mode !== 'SMART' && mode !== 'LOW' && mode !== 'HIGH') return;
+      if (mode !== 'SMART' && mode !== 'MERGE' && mode !== 'LOW' && mode !== 'HIGH') return;
       smartPutawayMode = mode;
       try { localStorage.setItem(SMART_PUTAWAY_MODE_KEY, mode); } catch (e) {}
       if (sourceCtx === 'SKU') {
@@ -4058,6 +4058,207 @@
       };
     }
 
+
+    // --- v40.8: 소량·낱개·회수품 감지 및 기존 동일 LOT 잔량 랙 합적 추천 엔진 ---
+    const SMALL_LOT_MAX_BOXES = 10;
+    const SMALL_LOT_MAX_EA_FALLBACK = 100;
+
+    function isSmallLotPutaway(qtyEa, packQty, pltCount) {
+      const q = Number(qtyEa) || 0;
+      if (q <= 0) return false;
+      if ((Number(pltCount) || 1) > 1) return false;
+      const pk = Number(packQty) || 1;
+      if (pk > 1) return (q / pk) <= SMALL_LOT_MAX_BOXES;
+      return q <= SMALL_LOT_MAX_EA_FALLBACK;
+    }
+
+    function formatQtyBoxSummary(qtyEa, packQty) {
+      const q = Math.max(0, Number(qtyEa) || 0);
+      const pk = Number(packQty) || 1;
+      if (pk <= 1) return `${q.toLocaleString()}EA`;
+      const fb = Math.floor(q / pk);
+      const rem = q % pk;
+      if (fb > 0 && rem > 0) return `${fb}B+${rem}EA`;
+      if (fb > 0) return `${fb}B`;
+      return `낱개 ${rem}EA`;
+    }
+
+    function normalizeMergeLotToken(raw) {
+      const s = String(raw || '').trim().toUpperCase();
+      if (!s || s === '-' || s.includes('파렛트ID 없음') || s.includes('공백')) return '';
+      if (!isValidLotToken(s)) return '';
+      return s;
+    }
+
+    // 기존 창고 랙 중 [동일 LOT/유통기한 · 보류/할당/오류존 제외 · 잔량 적은 순 · 1~2단 우선] 합적 대상 산출
+    function computeMergePutawayTargets(matchedRows, opts) {
+      const opt = opts || {};
+      const limit = Math.max(1, Number(opt.limit) || 3);
+      const incomingQty = Math.max(0, Number(opt.incomingQty) || 0);
+      const rawLot = normalizeMergeLotToken(opt.lot);
+      const rawSysLot = normalizeMergeLotToken(opt.sysLot);
+      // BB 임시 파렛트 바코드는 제조 LOT 비교에서 제외 (유통기한/실제LOT 우선)
+      const cleanTargetLot = (rawLot && !/^BB/i.test(rawLot))
+        ? rawLot
+        : ((rawSysLot && !/^BB/i.test(rawSysLot)) ? rawSysLot : '');
+      const cleanTargetExp = /^\d{4}-\d{2}-\d{2}$/.test(String(opt.expDate || '').trim())
+        ? String(opt.expDate || '').trim()
+        : '';
+
+      const byLoc = new Map();
+      let skippedHoldAlloc = 0;
+      let repPack = Math.max(1, Number(opt.packQty) || 1);
+
+      (matchedRows || []).forEach(r => {
+        if (!r || (Number(r.sysQty) || 0) <= 0) return;
+        const loc = String(r.loc || '').trim().toUpperCase();
+        if (!loc || isDockRecvLoc(loc)) return;
+        if (isExcludedErrorZoneLoc(loc)) return;
+        if (r.isHoldStatus || (Number(r.holdQty) || 0) > 0 || (wmsAllocByLocMap && wmsAllocByLocMap.has(loc))) {
+          skippedHoldAlloc++;
+          return;
+        }
+        const pk = Number(r.packQty) > 1 ? Number(r.packQty) : repPack;
+        if (pk > 1 && repPack <= 1) repPack = pk;
+
+        if (!byLoc.has(loc)) {
+          const parts = parseCodeParts(loc, selectedFloor);
+          byLoc.set(loc, {
+            loc,
+            zone: normalizeZone(r.zone || parts.zone),
+            bay: parseInt(r.bay || parts.bay, 10) || 0,
+            tier: parseInt(r.level || parts.level, 10) || 0,
+            tierStr: normalizeTier(r.level || parts.level),
+            qty: 0,
+            packQty: pk,
+            lots: new Set(),
+            exps: new Set(),
+            displayLot: '',
+            displayExp: ''
+          });
+        }
+        const entry = byLoc.get(loc);
+        entry.qty += (Number(r.sysQty) || 0);
+        if (pk > 1 && entry.packQty <= 1) entry.packQty = pk;
+
+        const pLot = normalizeMergeLotToken(r.palletId);
+        const sLot = normalizeMergeLotToken(r.lot);
+        if (pLot && !/^BB/i.test(pLot)) entry.lots.add(pLot);
+        if (sLot && !/^BB/i.test(sLot)) entry.lots.add(sLot);
+        if (!entry.displayLot) entry.displayLot = pLot || sLot || '';
+
+        const ex = String(r.expDate || '').trim();
+        if (/^\d{4}-\d{2}-\d{2}$/.test(ex)) {
+          entry.exps.add(ex);
+          if (!entry.displayExp || ex < entry.displayExp) entry.displayExp = ex;
+        }
+      });
+
+      const hasIncomingBatch = Boolean(cleanTargetLot || cleanTargetExp);
+      const candidates = [];
+      let diffLotCount = 0;
+
+      byLoc.forEach(rack => {
+        const pk = rack.packQty > 1 ? rack.packQty : repPack;
+        const boxes = pk > 1 ? (rack.qty / pk) : null;
+        const isMixedLot = rack.lots.size > 1;
+        const lotExact = cleanTargetLot ? rack.lots.has(cleanTargetLot) : false;
+        const expExact = cleanTargetExp ? rack.exps.has(cleanTargetExp) : false;
+
+        let matchKind = 'UNKNOWN_INCOMING';
+        let matchBadge = '🔎 잔량랙(LOT확인)';
+        let matchCls = 'sp-merge-match-info';
+        let matchScore = 50;
+
+        if (hasIncomingBatch) {
+          if (lotExact && expExact) {
+            matchKind = 'MATCH_BOTH';
+            matchBadge = '✅ 동일LOT·유통일';
+            matchCls = 'sp-merge-match-ok';
+            matchScore = 0;
+          } else if (lotExact) {
+            matchKind = 'MATCH_LOT';
+            matchBadge = '✅ 동일LOT 일치';
+            matchCls = 'sp-merge-match-ok';
+            matchScore = 15;
+          } else if (expExact && !cleanTargetLot) {
+            matchKind = 'MATCH_EXP';
+            matchBadge = '✅ 동일유통일';
+            matchCls = 'sp-merge-match-ok';
+            matchScore = 25;
+          } else if (expExact && cleanTargetLot) {
+            matchKind = 'MATCH_EXP_DIFF_LOT';
+            matchBadge = '⚠️ 유통일일치·LOT확인';
+            matchCls = 'sp-merge-match-warn';
+            matchScore = 95;
+          } else {
+            diffLotCount++;
+            return; // 혼적 방지를 위해 LOT/유통일 완전 불일치 랙은 합적 추천에서 자동 제외
+          }
+        }
+
+        // 잔량 적은 순 점수 (반파렛트 최우선, 만재 파렛트는 후순위)
+        let qtyScore = 0;
+        if (boxes !== null) {
+          if (boxes <= 3) qtyScore = 0;
+          else if (boxes <= 10) qtyScore = Math.round((boxes - 3) * 3);
+          else if (boxes <= 25) qtyScore = 22 + Math.round((boxes - 10) * 4);
+          else qtyScore = 90 + Math.min(80, Math.round((boxes - 25) * 3));
+        } else {
+          qtyScore = Math.min(120, Math.round(rack.qty / 15));
+        }
+
+        // 저단(1~2단) 합적 편의 보너스
+        let tierScore = 30;
+        if (rack.tier === 1) tierScore = 0;
+        else if (rack.tier === 2) tierScore = 8;
+        else if (rack.tier === 3) tierScore = 32;
+        else if (rack.tier >= 4) tierScore = 60 + rack.tier * 5;
+
+        const mixedPen = isMixedLot ? 75 : 0;
+        const score = matchScore + qtyScore + tierScore + mixedPen;
+
+        const curQtyTxt = formatQtyBoxSummary(rack.qty, pk);
+        const afterQtyTxt = incomingQty > 0 ? formatQtyBoxSummary(rack.qty + incomingQty, pk) : '';
+        const metaParts = [
+          rack.tierStr ? `${rack.tierStr}단` : '',
+          `현재 ${curQtyTxt}${pk > 1 ? `(${rack.qty.toLocaleString()}EA)` : ''}`,
+          afterQtyTxt ? `→ 합적후 ${afterQtyTxt}` : '',
+          rack.displayLot ? `LOT ${rack.displayLot}` : '',
+          rack.displayExp ? `유통 ${rack.displayExp}` : '',
+          isMixedLot ? '⚠️기존혼적' : ''
+        ].filter(Boolean);
+
+        candidates.push({
+          loc: rack.loc,
+          zone: rack.zone,
+          tier: rack.tierStr,
+          qty: rack.qty,
+          boxes: boxes !== null ? Math.round(boxes * 10) / 10 : null,
+          packQty: pk,
+          lot: rack.displayLot,
+          expDate: rack.displayExp,
+          isMixedLot,
+          matchKind,
+          matchBadge,
+          matchCls,
+          metaText: metaParts.join(' · '),
+          score
+        });
+      });
+
+      candidates.sort((a, b) => a.score - b.score || a.qty - b.qty || a.loc.localeCompare(b.loc));
+      return {
+        targets: candidates.slice(0, limit),
+        totalMatching: candidates.length,
+        diffLotCount,
+        skippedHoldAlloc,
+        hasIncomingBatch,
+        targetLot: cleanTargetLot,
+        targetExp: cleanTargetExp
+      };
+    }
+
     // 하위 호환 래퍼
     function computeRecommendedEmptyLocsForSku(matchedRows, opts) {
       return computeSmartPutawayRecommendations(matchedRows, opts).recs;
@@ -4088,52 +4289,129 @@
       if (!box) return;
 
       let targetLot = '';
+      let targetSysLot = '';
       let targetExp = '';
+      let incomingQty = 0;
+      let incomingPack = 1;
+      let scannedIsSmallDock = false;
+
       if (currentSkuLocsHighlightPallet) {
         const hit = (matchedRows || []).find(r => String(r.palletId || '').toUpperCase() === currentSkuLocsHighlightPallet);
         if (hit) {
-          targetLot = hit.palletId || hit.lot || '';
+          targetLot = hit.palletId || '';
+          targetSysLot = hit.lot || '';
           targetExp = hit.expDate || '';
+          incomingQty = Number(hit.sysQty) || 0;
+          incomingPack = Number(hit.packQty) > 1 ? Number(hit.packQty) : 1;
+          if (isDockRecvLoc(hit.loc) && isSmallLotPutaway(incomingQty, incomingPack, 1)) {
+            scannedIsSmallDock = true;
+          }
         }
+      } else {
+        const firstWithPack = (matchedRows || []).find(r => Number(r.packQty) > 1);
+        if (firstWithPack) incomingPack = Number(firstWithPack.packQty);
       }
 
-      const plan = computeSmartPutawayRecommendations(matchedRows, {
+      const activeMode = smartPutawayMode || 'SMART';
+      const emptyPlan = computeSmartPutawayRecommendations(matchedRows, {
         skuId: currentSkuLocsSkuId,
-        lot: targetLot,
+        lot: targetLot || targetSysLot,
         expDate: targetExp,
-        limit: 4
+        mode: activeMode === 'MERGE' ? 'LOW' : activeMode,
+        limit: activeMode === 'MERGE' ? 2 : 4
       });
-      const recs = plan.recs;
-      if (recs.length === 0) {
+      const showMergeBlock = (activeMode === 'MERGE') || (activeMode === 'SMART' && scannedIsSmallDock);
+      const mergePlan = showMergeBlock
+        ? computeMergePutawayTargets(matchedRows, {
+            skuId: currentSkuLocsSkuId,
+            lot: targetLot,
+            sysLot: targetSysLot,
+            expDate: targetExp,
+            incomingQty: incomingQty,
+            packQty: incomingPack,
+            limit: activeMode === 'MERGE' ? 4 : 3
+          })
+        : null;
+
+      const recs = emptyPlan.recs;
+      if (recs.length === 0 && (!mergePlan || mergePlan.targets.length === 0)) {
         box.style.display = 'none';
         box.innerHTML = '';
         return;
       }
 
-      const vel = plan.velocity;
+      const vel = emptyPlan.velocity;
       const modeBtns = [
-        { k: 'SMART', lbl: '🧠 스마트(회전율)' },
-        { k: 'LOW',   lbl: '⬇️ 저단(1~2단)' },
-        { k: 'HIGH',  lbl: '⬆️ 고단(3단+)' }
-      ].map(m => `<button type="button" class="sp-mode-btn ${plan.mode === m.k ? 'active' : ''}" onclick="setSmartPutawayMode('${m.k}', 'SKU')">${m.lbl}</button>`).join('');
+        { k: 'SMART', lbl: '🧠 스마트', cls: '' },
+        { k: 'MERGE', lbl: '🧩 소량합적', cls: 'mode-merge' },
+        { k: 'LOW',   lbl: '⬇️ 1~2단', cls: '' },
+        { k: 'HIGH',  lbl: '⬆️ 3단+', cls: '' }
+      ].map(m => `<button type="button" class="sp-mode-btn ${m.cls} ${activeMode === m.k ? 'active' : ''}" onclick="setSmartPutawayMode('${m.k}', 'SKU')">${m.lbl}</button>`).join('');
+
+      let mergeHtml = '';
+      if (showMergeBlock && mergePlan) {
+        const smallPill = scannedIsSmallDock
+          ? `<span class="sp-merge-pill">소량감지 ${escapeHtml(formatQtyBoxSummary(incomingQty, incomingPack))}</span>`
+          : `<span class="sp-merge-pill">기존 잔량랙 우선</span>`;
+
+        if (mergePlan.targets.length > 0) {
+          const mRows = mergePlan.targets.map((t, idx) => {
+            const safeLoc = t.loc.replace(/'/g, "\\'");
+            return `
+              <div class="sp-merge-row ${idx === 0 ? 'is-best' : ''}">
+                <div style="min-width:0;">
+                  <div class="putaway-rec-code">${idx === 0 ? '🧩 ' : ''}${escapeHtml(t.loc)}</div>
+                  <div class="putaway-rec-sub">
+                    <span class="${t.matchCls}">${escapeHtml(t.matchBadge)}</span>${escapeHtml(t.metaText)}
+                  </div>
+                </div>
+                <div class="putaway-rec-btns">
+                  <button type="button" class="btn-rec-mini btn-rec-map" onclick="jumpToRecommendedRackOnMap('${safeLoc}')">지도</button>
+                  <button type="button" class="btn-rec-mini btn-rec-merge" onclick="copyToClipboard('${safeLoc}', '🧩 합적 대상 ${safeLoc} 복사됨!')">복사</button>
+                </div>
+              </div>
+            `;
+          }).join('');
+          mergeHtml = `
+            <div class="sp-merge-box">
+              <div class="sp-merge-head">
+                <span>🧩 소량 합적 추천 (기존 동일LOT 잔량랙)</span>
+                ${smallPill}
+              </div>
+              ${mRows}
+            </div>
+          `;
+        } else {
+          const reasonTxt = mergePlan.diffLotCount > 0
+            ? `기존 정상 랙 ${mergePlan.diffLotCount}칸이 있으나 LOT/유통기한이 다릅니다 (혼적 방지 제외). 아래 저단 빈 랙에 적치하세요.`
+            : `합적 가능한 기존 정상 랙(할당·보류·오류존 제외)이 없습니다. 아래 빈 랙을 사용하세요.`;
+          mergeHtml = `<div class="sp-merge-empty-note">🧩 ${escapeHtml(reasonTxt)}</div>`;
+        }
+      }
+
+      const emptySubTitle = showMergeBlock && mergePlan && mergePlan.targets.length > 0
+        ? `<div style="font-size:10.5px; font-weight:800; color:#94a3b8; margin:4px 0 5px;">📦 기존 파렛트 만재 시 대안 빈 랙 (${activeMode === 'MERGE' ? '저단 우선' : escapeHtml(vel.tierHint)})</div>`
+        : '';
 
       box.style.display = 'block';
       box.innerHTML = `
         <div class="putaway-rec-head">
-          <span>🧠 스마트 추천 적치 랙</span>
+          <span>${activeMode === 'MERGE' ? '🧩 소량 합적 · 적치 추천' : '🧠 스마트 추천 적치 랙'}</span>
           <span class="sp-vel-pill sp-vel-${vel.grade}">${escapeHtml(vel.label)} · ${escapeHtml(vel.tierHint)}</span>
         </div>
         <div class="sp-meta-strip">
-          <span style="color:#94a3b8;">근거: <b style="color:#e2e8f0;">${escapeHtml(vel.detailText)}</b> · 오류존 자동제외</span>
+          <span style="color:#94a3b8;">근거: <b style="color:#e2e8f0;">${escapeHtml(vel.detailText)}</b> · 할당/보류/오류존 제외</span>
         </div>
         <div class="sp-mode-bar">${modeBtns}</div>
-        ${plan.fefo.fefoNote ? `<div class="sp-fefo-warn">${escapeHtml(plan.fefo.fefoNote)}</div>` : ''}
+        ${emptyPlan.fefo.fefoNote ? `<div class="sp-fefo-warn">${escapeHtml(emptyPlan.fefo.fefoNote)}</div>` : ''}
+        ${mergeHtml}
+        ${emptySubTitle}
         ${recs.map((r, idx) => {
           const safeCode = r.code.replace(/'/g, "\\'");
           return `
-            <div class="putaway-rec-row ${idx === 0 ? 'is-top1' : ''}">
+            <div class="putaway-rec-row ${idx === 0 && !showMergeBlock ? 'is-top1' : ''}">
               <div>
-                <div class="putaway-rec-code">${idx === 0 ? '⭐ ' : ''}${escapeHtml(r.code)}</div>
+                <div class="putaway-rec-code">${idx === 0 && !showMergeBlock ? '⭐ ' : ''}${escapeHtml(r.code)}</div>
                 <div class="putaway-rec-sub">${escapeHtml(r.reasonTag)}</div>
               </div>
               <div class="putaway-rec-btns">
@@ -5723,7 +6001,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-14-v40.7-smart-putaway';
+    const APP_BUILD_ID = '2026-12-14-v40.8.1-small-merge-10box';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
