@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-14-v41.0-suspect-dispatch -->
+  <!-- Build: 2026-12-15-v41.1-dark-parity -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <!-- 바코드 없는 박스라벨(GLMX081 등) 글자 자동 판독용 OCR -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=v41.0-20261214">
+  <link rel="stylesheet" href="./css/app.css?v=v41.1-20261215">
 </head>
 <body>
 
@@ -1109,7 +1109,7 @@
             <button type="button" class="seg-btn active" data-sv="ACTIVE" style="flex:1; font-size:11px; padding:4px 4px;" onclick="setIbSessionVisibility('ACTIVE')">🟢 진행중 전표만</button>
             <button type="button" class="seg-btn" data-sv="ALL" style="flex:1; font-size:11px; padding:4px 4px;" onclick="setIbSessionVisibility('ALL')">📋 입고확정 포함</button>
           </div>
-          <button type="button" class="btn-xs" style="border-color:#1e40af; color:#1e3a8a; background:rgba(56,189,248,0.10); padding:4px 7px; font-size:11px;" onclick="runManualInboundBackup()">💾 마감백업</button>
+          <button type="button" class="btn-xs" style="border-color:rgba(56,189,248,0.48); color:#7dd3fc; background:rgba(56,189,248,0.12); padding:4px 7px; font-size:11px;" onclick="runManualInboundBackup()">💾 마감백업</button>
         </div>
         <select id="ibSessionSelect" onchange="switchInboundSession(this.value)"></select>
         <label class="btn-xs" style="background:#0d9488; color:#fff; border-color:#0d9488; cursor:pointer; padding:6px 9px;">
@@ -1824,12 +1824,12 @@
     </div>
   </div>
 
-  <script src="./js/01-core.js?v=v41.0-20261214"></script>
-  <script src="./js/02-scanner.js?v=v41.0-20261214"></script>
-  <script src="./js/03-inventory-map.js?v=v41.0-20261214"></script>
-  <script src="./js/04-inbound.js?v=v41.0-20261214"></script>
-  <script src="./js/05-forensic.js?v=v41.0-20261214"></script>
-  <script src="./js/06-shell-ops.js?v=v41.0-20261214"></script>
+  <script src="./js/01-core.js?v=v41.1-20261215"></script>
+  <script src="./js/02-scanner.js?v=v41.1-20261215"></script>
+  <script src="./js/03-inventory-map.js?v=v41.1-20261215"></script>
+  <script src="./js/04-inbound.js?v=v41.1-20261215"></script>
+  <script src="./js/05-forensic.js?v=v41.1-20261215"></script>
+  <script src="./js/06-shell-ops.js?v=v41.1-20261215"></script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// Module 02: Camera Lens Selector, Barcode Scanner Engine & Empty Confirm (v41.0-20261214)
+// Module 02: Camera Lens Selector, Barcode Scanner Engine & Empty Confirm (v41.1-20261215)
     // ================= 후면 카메라 강제 고정 & 고화질 메인 렌즈 선택 =================
     function isFrontCameraInfo(label, caps, settings) {
       const lbl = String(label || '').toLowerCase();

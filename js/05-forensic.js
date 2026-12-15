@@ -1,4 +1,4 @@
-// Module 05: Audit Auto-Diagnosis, Code128B Label Printer, Dock Control & Forensic Ghost Trace (v41.0-20261214)
+// Module 05: Audit Auto-Diagnosis, Code128B Label Printer, Dock Control & Forensic Ghost Trace (v41.1-20261215)
     // ================= v33: 장기 누적 이력 기반 실사 오차 원인 자동 진단 =================
     let diagServerCache = new Map(); // loc -> response json
     let diagFetchInFlightLoc = '';
@@ -73,7 +73,7 @@
         box.innerHTML = `
           <div class="diag-head" style="margin-bottom:0;">
             <span class="diag-title">💡 오차 원인 자동 진단 (전산 일치 상태)</span>
-            <button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1; background:#fff;" onclick="fetchDeepDiagnosisForCurrentLoc(true)">🔎 장기이력 진단</button>
+            <button type="button" class="btn-xs" style="border-color:rgba(56,189,248,0.48); color:#7dd3fc; background:rgba(15,23,42,0.88);" onclick="fetchDeepDiagnosisForCurrentLoc(true)">🔎 장기이력 진단</button>
           </div>
         `;
       }
@@ -293,7 +293,7 @@
         box.innerHTML = `
           <div class="diag-head" style="margin-bottom:0;">
             <span class="diag-title">💡 오차 원인 자동 진단 (전산 일치)</span>
-            <button type="button" class="btn-xs" style="border-color:#0284c7; color:#0369a1; background:#fff;" onclick="fetchDeepDiagnosisForCurrentLoc(true)">🔎 장기이력 진단</button>
+            <button type="button" class="btn-xs" style="border-color:rgba(56,189,248,0.48); color:#7dd3fc; background:rgba(15,23,42,0.88);" onclick="fetchDeepDiagnosisForCurrentLoc(true)">🔎 장기이력 진단</button>
           </div>
         `;
         return;
@@ -316,8 +316,8 @@
             <div>${c.text}</div>
             ${(c.memoTag || c.jumpLoc) ? `
               <div class="diag-clue-acts">
-                ${c.memoTag ? `<button type="button" class="btn-xs" style="background:#fff; border-color:#d97706; color:#92400e;" onclick="applyDiagMemoSuggestion('${safeTag}')">✏️ 메모 반영</button>` : ''}
-                ${c.jumpLoc ? `<button type="button" class="btn-xs" style="background:#fff; border-color:#0284c7; color:#0369a1;" onclick="openAuditModalForCode('${safeJump}')">📍 ${escapeHtml(c.jumpLoc)} 열기</button>` : ''}
+                ${c.memoTag ? `<button type="button" class="btn-xs" style="background:rgba(245,158,11,0.16); border-color:rgba(251,191,36,0.48); color:#fde68a;" onclick="applyDiagMemoSuggestion('${safeTag}')">✏️ 메모 반영</button>` : ''}
+                ${c.jumpLoc ? `<button type="button" class="btn-xs" style="background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.48); color:#7dd3fc;" onclick="openAuditModalForCode('${safeJump}')">📍 ${escapeHtml(c.jumpLoc)} 열기</button>` : ''}
               </div>
             ` : ''}
           </div>
@@ -325,15 +325,15 @@
       }).join('');
 
       const loadingHtml = isLoadingServer
-        ? '<div style="font-size:11.5px; color:#0369a1; font-weight:800; padding:4px 2px;">⏳ 장기 누적 이력(아카이브 포함) 전체 대조 중...</div>'
+        ? '<div style="font-size:11.5px; color:#7dd3fc; font-weight:800; padding:4px 2px;">⏳ 장기 누적 이력(아카이브 포함) 전체 대조 중...</div>'
         : '';
 
       box.innerHTML = `
         <div class="diag-head">
           <span class="diag-title">💡 오차 원인 자동 진단 (${escapeHtml(diffTag)})${rangeLabel ? ` · <span style="font-weight:700; opacity:0.85;">${escapeHtml(rangeLabel)}</span>` : ''}</span>
           <div style="display:flex; gap:4px;">
-            <button type="button" class="btn-xs" style="background:#fff; border-color:#0284c7; color:#0369a1;" onclick="fetchDeepDiagnosisForCurrentLoc(true)">🔄 재진단</button>
-            <button type="button" class="btn-xs" style="background:#fff;" onclick="openHistoryModal(currentAuditLoc)">📜 전체이력</button>
+            <button type="button" class="btn-xs" style="background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.48); color:#7dd3fc;" onclick="fetchDeepDiagnosisForCurrentLoc(true)">🔄 재진단</button>
+            <button type="button" class="btn-xs" style="background:rgba(30,41,59,0.92); color:#e2e8f0;" onclick="openHistoryModal(currentAuditLoc)">📜 전체이력</button>
           </div>
         </div>
         ${loadingHtml}
@@ -2408,12 +2408,12 @@
                   <div>
                     <span class="badge ${a.sev === 'high' ? 'badge-diff' : 'badge-alloc'}" style="margin-left:0;">${escapeHtml(a.badge)}</span>
                     ${a.wmsUnreflected ? '<span class="badge badge-diff" style="background:#dc2626; color:#fff;">🔴 WMS미반영(재확인!)</span>' : ''}
-                    ${a.isIgnored ? '<span class="badge" style="background:#e2e8f0; color:#94a3b8;">정상예외</span>' : ''}
+                    ${a.isIgnored ? '<span class="badge" style="background:rgba(148,163,184,0.20); color:#cbd5e1; border:1px solid rgba(148,163,184,0.38);">정상예외</span>' : ''}
                   </div>
                   <strong style="font-size:12.5px; color:#f8fafc;">${escapeHtml(a.loc)}</strong>
                 </div>
                 <div style="font-size:12.5px; font-weight:800; color:#f8fafc;">[${escapeHtml(a.skuId)}] ${escapeHtml(a.skuName || '')} <span style="color:#f87171;">(${(Number(a.qty) || 0).toLocaleString()}EA)</span></div>
-                <div style="font-size:11.5px; color:#7f1d1d; margin-top:3px; line-height:1.4;">${escapeHtml(a.reason)}</div>
+                <div style="font-size:11.5px; color:#fca5a5; margin-top:3px; line-height:1.4;">${escapeHtml(a.reason)}</div>
                 <div class="ib-fix-guide">🔧 ${escapeHtml(a.fixGuide)}</div>
                 ${a.actionNote ? `<div style="font-size:10.5px; color:#94a3b8; margin-top:3px;">📝 메모: ${escapeHtml(a.actionNote)}</div>` : ''}
                 <div class="ib-act-bar">
@@ -2440,7 +2440,7 @@
               ${isClear ? '✅ 0건 클리어 마감 완료!' : `🚨 미수습 총 ${totalUnres}건${unrefCnt > 0 ? ` (🔴 WMS미반영 ${unrefCnt}건!)` : ''}`}
             </span>
             <div style="display:flex; gap:4px;">
-              <button type="button" class="btn-xs" style="background:#fef08a; color:#f8fafc; border-color:#fef08a; padding:3px 7px; font-size:11px;" onclick="copyAllUnresolvedAlertsDispatch()">📢 일괄지시 복사</button>
+              <button type="button" class="btn-xs" style="background:#fde047; color:#0f172a; border-color:#facc15; padding:3px 7px; font-size:11px; font-weight:900;" onclick="copyAllUnresolvedAlertsDispatch()">📢 일괄지시 복사</button>
               <button type="button" class="btn-xs" style="background:rgba(255,255,255,0.18); color:#fff; border-color:rgba(255,255,255,0.3); padding:3px 7px; font-size:11px;" onclick="fetchControlAlertsForCurrentDate(false)">🔄</button>
             </div>
           </div>
@@ -3525,23 +3525,23 @@
           </div>
           <div class="ib-gate-row">
             <span>1. 현재 전표 미검수 잔여</span>
-            <button type="button" class="btn-xs" style="${pendingCnt > 0 ? 'color:#b91c1c; border-color:#f87171;' : 'color:#15803d;'}" onclick="setIbMainTab('PDA'); setInboundFilter('PENDING')">${pendingCnt > 0 ? `⚠️ ${pendingCnt}건 보기` : '✅ 0건'}</button>
+            <button type="button" class="btn-xs" style="${pendingCnt > 0 ? 'color:#fca5a5; border-color:#f87171;' : 'color:#86efac;'}" onclick="setIbMainTab('PDA'); setInboundFilter('PENDING')">${pendingCnt > 0 ? `⚠️ ${pendingCnt}건 보기` : '✅ 0건'}</button>
           </div>
           <div class="ib-gate-row">
             <span>2. PDA 수량·날짜·LOT 감사경고</span>
-            <button type="button" class="btn-xs" style="${warnCnt > 0 ? 'color:#b91c1c; border-color:#f87171;' : 'color:#15803d;'}" onclick="setIbMainTab('PDA'); setInboundFilter('AUDIT_WARN')">${warnCnt > 0 ? `🚨 ${warnCnt}건 보기` : '✅ 0건'}</button>
+            <button type="button" class="btn-xs" style="${warnCnt > 0 ? 'color:#fca5a5; border-color:#f87171;' : 'color:#86efac;'}" onclick="setIbMainTab('PDA'); setInboundFilter('AUDIT_WARN')">${warnCnt > 0 ? `🚨 ${warnCnt}건 보기` : '✅ 0건'}</button>
           </div>
           <div class="ib-gate-row">
             <span>3. 오류 품목 현장사진 미첨부</span>
-            <button type="button" class="btn-xs" style="${noPhotoCnt > 0 ? 'color:#c2410c; border-color:#fb923c;' : 'color:#15803d;'}" onclick="setIbMainTab('PDA'); setInboundFilter('NEED_PHOTO')">${noPhotoCnt > 0 ? `📷 ${noPhotoCnt}건 보기` : '✅ 0건'}</button>
+            <button type="button" class="btn-xs" style="${noPhotoCnt > 0 ? 'color:#fdba74; border-color:#fb923c;' : 'color:#86efac;'}" onclick="setIbMainTab('PDA'); setInboundFilter('NEED_PHOTO')">${noPhotoCnt > 0 ? `📷 ${noPhotoCnt}건 보기` : '✅ 0건'}</button>
           </div>
           <div class="ib-gate-row">
             <span>4. 파렛트 적치 (완료 ${putDoneCnt} / 미적치 ${dockCnt}${targetD && dockAll > dockCnt ? ` · 전체RECV ${dockAll}` : ''})</span>
-            <button type="button" class="btn-xs" style="${dockCnt > 0 ? 'color:#c2410c; border-color:#fb923c;' : 'color:#15803d;'}" onclick="setIbMainTab('DOCK')">${dockCnt > 0 ? `🚚 ${dockCnt} PLT 보기` : '✅ 0 PLT'}</button>
+            <button type="button" class="btn-xs" style="${dockCnt > 0 ? 'color:#fdba74; border-color:#fb923c;' : 'color:#86efac;'}" onclick="setIbMainTab('DOCK')">${dockCnt > 0 ? `🚚 ${dockCnt} PLT 보기` : '✅ 0 PLT'}</button>
           </div>
           <div class="ib-gate-row">
             <span>5. 적치 랙 BB·LOT 오타${targetD ? ` (전체 ${lotAll})` : ''}</span>
-            <button type="button" class="btn-xs" style="${lotCnt > 0 ? 'color:#b91c1c; border-color:#f87171;' : 'color:#15803d;'}" onclick="setIbMainTab('LOTAUDIT')">${lotCnt > 0 ? `🏷️ ${lotCnt}건 보기` : '✅ 0건'}</button>
+            <button type="button" class="btn-xs" style="${lotCnt > 0 ? 'color:#fca5a5; border-color:#f87171;' : 'color:#86efac;'}" onclick="setIbMainTab('LOTAUDIT')">${lotCnt > 0 ? `🏷️ ${lotCnt}건 보기` : '✅ 0건'}</button>
           </div>
         </div>
       `;

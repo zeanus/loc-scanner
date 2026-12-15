@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.0-20261214)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.1-20261215)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -69,7 +69,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.0 Suspect Dispatch`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.1 Dark Parity`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -5787,7 +5787,7 @@
                     <button type="button" class="btn-xs" style="background:#312e81; color:#fff; border-color:#312e81; padding:3px 7px; font-size:10.5px;" onclick="openGhostTraceModal('RECV')">👻 역추적표</button>
                   </div>
                 </div>
-                <div style="font-size:10.5px; color:#047857; margin-bottom:4px;">빨간 <b>🕳️이빨/BB샌드</b> 칸(좌우 만재·출고없음)부터 확인! 입고오류존(G02·G03 01~08)은 자동 제외됩니다.</div>
+                <div style="font-size:10.5px; color:#6ee7b7; margin-bottom:4px;">빨간 <b>🕳️이빨/BB샌드</b> 칸(좌우 만재·출고없음)부터 확인! 입고오류존(G02·G03 01~08)은 자동 제외됩니다.</div>
                 <div class="rm-heat-track" style="background:#a7f3d0;"><div class="rm-heat-fill" style="width:${pct}%;"></div></div>
               </div>
             `;
@@ -6013,7 +6013,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-14-v41.0-suspect-dispatch';
+    const APP_BUILD_ID = '2026-12-15-v41.1-dark-parity';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
