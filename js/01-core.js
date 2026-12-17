@@ -1,4 +1,4 @@
-// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v41.2-20261217)
+// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v41.3-20261217)
     // =========================================================================
     // ★ 층별 독립 설정 ★
     // =========================================================================
