@@ -1,4 +1,4 @@
-/* WMS Inventory & Location Scanner Stylesheet (v41.1-20261215) */
+/* WMS Inventory & Location Scanner Stylesheet (v41.2-20261217) */
     :root {
       --primary: #2563eb;
       --floor-accent: #2563eb;
@@ -4015,3 +4015,316 @@
 .fp-line-btn.fp-gh-island .fp-cnt { background: rgba(239, 68, 68, 0.24); color: #fca5a5; }
 .fp-line-btn.fp-hm-done .fp-cnt { background: rgba(34, 197, 94, 0.22); color: #86efac; }
 .fp-line-btn.fp-st-warn .fp-cnt { background: rgba(168, 85, 247, 0.24); color: #e9d5ff; }
+
+/* =========================================================================
+   v41.2 2D MAP PUTAWAY BARCODE MODE (적치모드 + PDA 스캔용 로케이션 바코드)
+   ========================================================================= */
+.rm-ctrl-btn.on-putaway {
+  background: linear-gradient(135deg, #059669 0%, #10b981 100%) !important;
+  color: #ffffff !important;
+  border-color: #6ee7b7 !important;
+  box-shadow: 0 0 0 1px rgba(110, 231, 183, 0.45);
+}
+.rm-putaway-summary {
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.16), rgba(15, 23, 42, 0.96));
+  border: 1.5px solid rgba(52, 211, 153, 0.55);
+  border-radius: 10px;
+  padding: 8px 10px;
+  margin-bottom: 8px;
+}
+.rm-cell.st-pw-empty {
+  background: linear-gradient(180deg, #059669 0%, #047857 100%) !important;
+  border: 2px solid #6ee7b7 !important;
+  color: #ffffff !important;
+  box-shadow: 0 1px 6px rgba(16, 185, 129, 0.35);
+}
+.rm-cell.st-pw-empty.st-pw-low {
+  background: linear-gradient(180deg, #10b981 0%, #059669 100%) !important;
+  border: 2px solid #fde047 !important;
+  box-shadow: 0 0 0 1px rgba(250, 204, 21, 0.4), 0 2px 8px rgba(16, 185, 129, 0.42);
+}
+.rm-cell.st-pw-res {
+  background: linear-gradient(180deg, #d97706 0%, #b45309 100%) !important;
+  border: 2px solid #fde68a !important;
+  color: #ffffff !important;
+}
+.rm-cell.st-pw-dim {
+  background: #0f172a !important;
+  border-color: #1e293b !important;
+  color: #475569 !important;
+  opacity: 0.46;
+}
+.fp-line-btn.fp-pw-ok .fp-cnt {
+  background: rgba(16, 185, 129, 0.28);
+  color: #6ee7b7;
+}
+.btn-rec-bc {
+  background: rgba(255, 255, 255, 0.92);
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  font-weight: 900;
+}
+
+/* Barcode Modal */
+#locBarcodeModal { z-index: 82; }
+.loc-bc-sheet {
+  max-width: 480px;
+  padding: 14px;
+  background: #0b1120;
+  border: 1.5px solid rgba(52, 211, 153, 0.55);
+}
+.loc-bc-pill {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 900;
+}
+.loc-bc-pill.is-empty { background: rgba(16, 185, 129, 0.22); color: #6ee7b7; border: 1px solid rgba(52, 211, 153, 0.55); }
+.loc-bc-pill.is-res   { background: rgba(245, 158, 11, 0.22); color: #fde68a; border: 1px solid rgba(251, 191, 36, 0.55); }
+.loc-bc-pill.is-warn  { background: rgba(239, 68, 68, 0.22);  color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.55); }
+
+.loc-bc-white-card {
+  background: #ffffff !important;
+  color: #000000 !important;
+  border-radius: 14px;
+  padding: 14px 10px 12px 10px;
+  text-align: center;
+  box-shadow: 0 0 0 2px #e2e8f0, 0 8px 24px rgba(0, 0, 0, 0.45);
+  margin-bottom: 8px;
+}
+.loc-bc-code-text {
+  font-size: 27px;
+  font-weight: 900;
+  letter-spacing: 0.8px;
+  color: #000000;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.loc-bc-meta-text {
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #334155;
+  margin-top: 3px;
+  margin-bottom: 10px;
+}
+.loc-bc-svg-area {
+  background: #ffffff;
+  border-radius: 6px;
+  padding: 4px 2px 2px 2px;
+}
+.loc-bc-svg-wrap {
+  width: 100%;
+  background: #ffffff;
+  padding: 6px 0;
+  cursor: pointer;
+  overflow: hidden;
+}
+.loc-bc-svg-wrap svg {
+  display: block;
+  width: 100%;
+  height: 128px;
+  max-height: 30vh;
+}
+.loc-bc-encoded-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 15px;
+  font-weight: 900;
+  letter-spacing: 2.2px;
+  color: #000000;
+  margin-top: 2px;
+}
+.loc-bc-guard {
+  background: #fef2f2;
+  border: 2px solid #dc2626;
+  border-radius: 10px;
+  padding: 14px 10px;
+  margin: 6px 2px;
+}
+.loc-bc-guard-msg {
+  font-size: 13px;
+  font-weight: 900;
+  color: #991b1b;
+  line-height: 1.45;
+  margin-bottom: 10px;
+}
+.loc-bc-guard-btn {
+  width: 100%;
+  padding: 10px;
+  border: none;
+  border-radius: 8px;
+  background: #dc2626;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.loc-bc-tip {
+  font-size: 11px;
+  color: #fde68a;
+  text-align: center;
+  background: rgba(245, 158, 11, 0.12);
+  border: 1px solid rgba(245, 158, 11, 0.32);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+}
+.loc-bc-opts {
+  display: grid;
+  grid-template-columns: 1.35fr 1fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.loc-bc-seg {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  background: #020617;
+  border: 1px solid #334155;
+  border-radius: 8px;
+  padding: 3px;
+}
+.loc-bc-seg-btn {
+  border: none;
+  border-radius: 6px;
+  padding: 6px 4px;
+  background: transparent;
+  color: #94a3b8;
+  font-size: 11px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.loc-bc-seg-btn.active {
+  background: rgba(56, 189, 248, 0.22);
+  color: #e0f2fe;
+  box-shadow: inset 0 0 0 1px rgba(56, 189, 248, 0.55);
+}
+.loc-bc-actions {
+  display: grid;
+  grid-template-columns: 1.1fr 1.1fr 0.8fr;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+.loc-bc-btn-res {
+  padding: 12px 6px;
+  font-size: 13.5px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #d97706, #f59e0b);
+  color: #0b1120;
+  border: none;
+  border-radius: 10px;
+}
+.loc-bc-btn-res.is-reserved {
+  background: rgba(245, 158, 11, 0.22);
+  color: #fde68a;
+  border: 1.5px solid #f59e0b;
+}
+.loc-bc-btn-wide {
+  padding: 12px 6px;
+  font-size: 13.5px;
+  font-weight: 900;
+  background: linear-gradient(135deg, #0284c7, #0ea5e9);
+  color: #ffffff;
+  border: none;
+  border-radius: 10px;
+}
+.loc-bc-btn-copy {
+  padding: 12px 6px;
+  font-size: 13px;
+  font-weight: 900;
+  background: #1e293b;
+  color: #e2e8f0;
+  border: 1px solid #475569;
+  border-radius: 10px;
+}
+.loc-bc-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.loc-bc-nav-btn {
+  flex: 1;
+  padding: 9px 8px;
+  font-size: 12.5px;
+  font-weight: 900;
+  background: rgba(16, 185, 129, 0.16);
+  color: #6ee7b7;
+  border: 1px solid rgba(52, 211, 153, 0.48);
+  border-radius: 8px;
+}
+.loc-bc-nav-btn:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.loc-bc-nav-cnt {
+  font-size: 12px;
+  font-weight: 900;
+  color: #cbd5e1;
+  min-width: 72px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fullscreen 90-degree rotated barcode overlay */
+.loc-bc-wide-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 120;
+  background: #ffffff;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+.loc-bc-wide-overlay.open {
+  display: flex;
+}
+.loc-bc-wide-inner {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #ffffff;
+  overflow: hidden;
+}
+.loc-bc-wide-rotated {
+  transform: rotate(90deg);
+  width: 84vh;
+  max-width: 760px;
+  text-align: center;
+  background: #ffffff;
+  padding: 10px 6px;
+}
+.loc-bc-wide-svg {
+  width: 100%;
+  background: #ffffff;
+}
+.loc-bc-wide-svg svg {
+  display: block;
+  width: 100%;
+  height: 62vw;
+  max-height: 290px;
+}
+.loc-bc-wide-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #000000;
+  margin-top: 8px;
+}
+.loc-bc-wide-close {
+  position: fixed;
+  top: calc(14px + env(safe-area-inset-top, 0px));
+  right: 14px;
+  z-index: 125;
+  padding: 10px 14px;
+  border: none;
+  border-radius: 999px;
+  background: #0f172a;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+}

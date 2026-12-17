@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-15-v41.1-dark-parity -->
+  <!-- Build: 2026-12-17-v41.2-putaway-barcode -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <!-- 바코드 없는 박스라벨(GLMX081 등) 글자 자동 판독용 OCR -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=v41.1-20261215">
+  <link rel="stylesheet" href="./css/app.css?v=v41.2-20261217">
 </head>
 <body>
 
@@ -1824,12 +1824,84 @@
     </div>
   </div>
 
-  <script src="./js/01-core.js?v=v41.1-20261215"></script>
-  <script src="./js/02-scanner.js?v=v41.1-20261215"></script>
-  <script src="./js/03-inventory-map.js?v=v41.1-20261215"></script>
-  <script src="./js/04-inbound.js?v=v41.1-20261215"></script>
-  <script src="./js/05-forensic.js?v=v41.1-20261215"></script>
-  <script src="./js/06-shell-ops.js?v=v41.1-20261215"></script>
+
+  <!-- ================= v41.2 모달: 2D 지도 적치모드 PDA 스캔용 로케이션 바코드 ================= -->
+  <div id="locBarcodeModal" class="modal-backdrop" onclick="if(event.target===this) closeLocBarcodeModal()">
+    <div class="modal-sheet loc-bc-sheet">
+      <div class="modal-header" style="margin-bottom:8px;">
+        <span id="locBcStatusBadge" class="loc-bc-pill is-empty">🟢 빈 랙 · 적치 가능</span>
+        <button type="button" class="btn-xs" style="padding:5px 10px;" onclick="closeLocBarcodeModal()">닫기 ✕</button>
+      </div>
+
+      <!-- 고대비 순백색 바코드 카드 (다크 모드에서도 PDA 인식률 극대화) -->
+      <div class="loc-bc-white-card" id="locBcWhiteCard">
+        <div id="locBcCodeLabel" class="loc-bc-code-text">3F-G05-19-03</div>
+        <div id="locBcMetaLabel" class="loc-bc-meta-text">G05 구역 · 03단 · 19열</div>
+
+        <!-- 재고/할당/오류존 안전 잠금 배너 (오스캔 방지) -->
+        <div id="locBcSafetyGuard" class="loc-bc-guard" style="display:none;">
+          <div id="locBcGuardMsg" class="loc-bc-guard-msg"></div>
+          <button type="button" class="loc-bc-guard-btn" onclick="bypassLocBcSafetyGuard()">⚠️ 합적·예외로 바코드 표시</button>
+        </div>
+
+        <!-- 순수 벡터 SVG 바코드 렌더링 영역 (오프라인 음영구역 작동) -->
+        <div id="locBcSvgArea" class="loc-bc-svg-area">
+          <div id="locBcSvgWrap" class="loc-bc-svg-wrap" onclick="openLocBcWideMode()" title="터치하면 가로 확대 화면"></div>
+          <div id="locBcEncodedText" class="loc-bc-encoded-text">3F-G05-19-03</div>
+        </div>
+      </div>
+
+      <div class="loc-bc-tip">
+        ☀️ 화면 밝기 <b>최대</b> 권장 · 1D 레이저 건은 약간 기울여 스캔 · 화면 꺼짐 방지 작동중
+      </div>
+
+      <!-- 바코드 규격 & 층 포함 토글 -->
+      <div class="loc-bc-opts">
+        <div class="loc-bc-seg" id="locBcFmtSeg">
+          <button type="button" class="loc-bc-seg-btn active" data-bcfmt="CODE128" onclick="setLocBcFormat('CODE128')">Code 128B</button>
+          <button type="button" class="loc-bc-seg-btn" data-bcfmt="CODE39" onclick="setLocBcFormat('CODE39')">Code 39 (3of9)</button>
+        </div>
+        <div class="loc-bc-seg" id="locBcFloorSeg">
+          <button type="button" class="loc-bc-seg-btn active" data-bcfl="WITH" onclick="setLocBcIncludeFloor(true)">층 포함</button>
+          <button type="button" class="loc-bc-seg-btn" data-bcfl="NO" onclick="setLocBcIncludeFloor(false)">층 제외</button>
+        </div>
+      </div>
+
+      <!-- 핵심 현장 액션 (지게차 한손/장갑 조작 최적화) -->
+      <div class="loc-bc-actions">
+        <button type="button" id="btnLocBcReserve" class="btn loc-bc-btn-res" onclick="toggleLocBcReserve()">🏷️ 선점</button>
+        <button type="button" class="btn loc-bc-btn-wide" onclick="openLocBcWideMode()">🔄 가로 확대</button>
+        <button type="button" class="btn loc-bc-btn-copy" onclick="copyCurrentLocBcCode()">📋 복사</button>
+      </div>
+
+      <!-- 빈 랙 순차 이동 바 -->
+      <div class="loc-bc-nav">
+        <button type="button" id="btnLocBcPrev" class="btn-xs loc-bc-nav-btn" onclick="stepLocBcNav(-1)">◀ 이전 빈랙</button>
+        <span id="locBcNavCount" class="loc-bc-nav-cnt">- / -</span>
+        <button type="button" id="btnLocBcNext" class="btn-xs loc-bc-nav-btn" onclick="stepLocBcNav(1)">다음 빈랙 ▶</button>
+      </div>
+
+      <button type="button" class="btn btn-dark" style="width:100%; margin-top:8px; padding:9px; font-size:12px;" onclick="jumpFromLocBcToAudit()">🔎 이 랙 실사·상세 정보 열기</button>
+    </div>
+  </div>
+
+  <!-- 가로 확대 (90° 회전 전체화면 고대비 바코드) -->
+  <div id="locBcWideOverlay" class="loc-bc-wide-overlay" onclick="if(event.target===this) closeLocBcWideMode()">
+    <div class="loc-bc-wide-inner">
+      <div class="loc-bc-wide-rotated">
+        <div id="locBcWideSvg" class="loc-bc-wide-svg"></div>
+        <div id="locBcWideText" class="loc-bc-wide-text">3F-G05-19-03</div>
+      </div>
+      <button type="button" class="loc-bc-wide-close" onclick="closeLocBcWideMode()">✕ 닫기</button>
+    </div>
+  </div>
+
+  <script src="./js/01-core.js?v=v41.2-20261217"></script>
+  <script src="./js/02-scanner.js?v=v41.2-20261217"></script>
+  <script src="./js/03-inventory-map.js?v=v41.2-20261217"></script>
+  <script src="./js/04-inbound.js?v=v41.2-20261217"></script>
+  <script src="./js/05-forensic.js?v=v41.2-20261217"></script>
+  <script src="./js/06-shell-ops.js?v=v41.2-20261217"></script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
 </body>
 </html>

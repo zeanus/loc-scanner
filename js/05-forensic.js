@@ -1,4 +1,4 @@
-// Module 05: Audit Auto-Diagnosis, Code128B Label Printer, Dock Control & Forensic Ghost Trace (v41.1-20261215)
+// Module 05: Audit Auto-Diagnosis, Code128B Label Printer, Dock Control & Forensic Ghost Trace (v41.2-20261217)
     // ================= v33: 장기 누적 이력 기반 실사 오차 원인 자동 진단 =================
     let diagServerCache = new Map(); // loc -> response json
     let diagFetchInFlightLoc = '';
@@ -3218,6 +3218,7 @@
                     <div class="dock-smart-rec-why">${escapeHtml(rc.reasonTag)}</div>
                   </div>
                   <div class="putaway-rec-btns">
+                    <button type="button" class="btn-rec-mini btn-rec-bc" style="padding:3px 6px; font-size:10.5px;" onclick="openLocBarcodeModal('${safeLoc}')">바코드</button>
                     <button type="button" class="btn-rec-mini btn-rec-map" style="padding:3px 6px; font-size:10.5px;" onclick="jumpToRecommendedRackOnMap('${safeLoc}')">지도</button>
                     <button type="button" class="btn-rec-mini btn-rec-res" style="padding:3px 7px; font-size:10.5px;" onclick="reserveRecommendedEmpty('${safeLoc}', '${safeSku}', true)">🏷️ 선점</button>
                   </div>

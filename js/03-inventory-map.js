@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.1-20261215)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.2-20261217)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -69,7 +69,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.1 Dark Parity`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.2 Putaway Barcode`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -4424,8 +4424,8 @@
                 <div class="putaway-rec-sub">${escapeHtml(r.reasonTag)}</div>
               </div>
               <div class="putaway-rec-btns">
+                <button type="button" class="btn-rec-mini btn-rec-bc" onclick="openLocBarcodeModal('${safeCode}')">바코드</button>
                 <button type="button" class="btn-rec-mini btn-rec-map" onclick="jumpToRecommendedRackOnMap('${safeCode}')">지도</button>
-                <button type="button" class="btn-rec-mini btn-rec-copy" onclick="copyToClipboard('${safeCode}', '${safeCode} 복사됨')">복사</button>
                 <button type="button" class="btn-rec-mini btn-rec-res" onclick="reserveRecommendedEmpty('${safeCode}')">🏷️ 선점</button>
               </div>
             </div>
@@ -4732,6 +4732,7 @@
     let mapSelectMode = false; // 2D 지도 칸 다중 선택 모드
     let mapRunMin = 0;         // 연속 빈자리 하이라이트: 0(끄기) | 2 | 3 | 4
     let mapAuditHeatmap = false; // v34: 실사 전용 히트맵 모드
+    let mapPutawayMode = false;  // v41.2: 🏷️ 적치모드 (빈랙 터치 -> PDA 스캔용 로케이션 바코드 즉시 표시)
     let mapGhostHunt = false;       // v36: 👻 빈자리 역순찰 모드 (전산 빈칸만 강조)
     let mapGhostQuickOk = false;    // v36: 빈자리 1탭 즉시 '실제 비어있음' 확인
     let mapGhostOnlyIsland = false; // v37: 🕳️ 이빨빠진 빈자리만 집중 강조
@@ -4937,9 +4938,456 @@
       render2DRackMap();
     }
 
+
+    // ================= v41.2: 2D 지도 적치모드 & 오프라인 벡터 로케이션 바코드(Code 128B / Code 39) =================
+    const LOC_BC_FMT_KEY = 'wms_loc_bc_fmt_v1';
+    const LOC_BC_FLOOR_KEY = 'wms_loc_bc_floor_v1';
+    let locBcCurrentLoc = '';
+    let locBcFormat = 'CODE128'; // 'CODE128' | 'CODE39'
+    let locBcIncludeFloor = true;
+    let locBcBypassGuard = false;
+    let locBcWakeLock = null;
+    let locBcNavList = [];
+
+    try {
+      const svFmt = localStorage.getItem(LOC_BC_FMT_KEY);
+      if (svFmt === 'CODE128' || svFmt === 'CODE39') locBcFormat = svFmt;
+      const svFl = localStorage.getItem(LOC_BC_FLOOR_KEY);
+      if (svFl === 'NO') locBcIncludeFloor = false;
+    } catch (e) {}
+
+    // Standard Code 39 patterns (n = narrow 1, w = wide 3; 9 elements: bar, space, bar, space, bar, space, bar, space, bar)
+    const LOC_CODE39_MAP = {
+      '0':'nnnwwnwnn','1':'wnnwnnnnw','2':'nnwwnnnnw','3':'wnwwnnnnn','4':'nnnwwnnnw',
+      '5':'wnnwwnnnn','6':'nnwwwnnnn','7':'nnnwnnwnw','8':'wnnwnnwnn','9':'nnwwnnwnn',
+      'A':'wnnnnwnnw','B':'nnwnnwnnw','C':'wnwnnwnnn','D':'nnnnwwnnw','E':'wnnnwwnnn',
+      'F':'nnwnwwnnn','G':'nnnnnwwnw','H':'wnnnnwwnn','I':'nnwnnwwnn','J':'nnnnwwwnn',
+      'K':'wnnnnnnww','L':'nnwnnnnww','M':'wnwnnnnwn','N':'nnnnwnnww','O':'wnnnwnnwn',
+      'P':'nnwnwnnwn','Q':'nnnnnnwww','R':'wnnnnnwwn','S':'nnwnnnwwn','T':'nnnnwnwwn',
+      'U':'wwnnnnnnw','V':'nwwnnnnnw','W':'wwwnnnnnn','X':'nwnnwnnnw','Y':'wwnnwnnnn',
+      'Z':'nwwnwnnnn','-':'nwnnnnwnw','.':'wwnnnnwnn',' ':'nwwnnnwnn','$':'nwnwnwnnn',
+      '/':'nwnwnnnwn','+':'nwnnnwnwn','%':'nnnwnwnwn','*':'nwnnwnwnn'
+    };
+
+    function buildLocCode39Svg(rawText, barHeight) {
+      const clean = String(rawText || '').toUpperCase().replace(/[^0-9A-Z\-. $/+%]/g, '').trim();
+      if (!clean) return '';
+      const full = `*${clean}*`;
+      const h = barHeight || 110;
+      const wide = 3;
+      const narrow = 1;
+      const quiet = 14;
+      let x = quiet;
+      const rects = [];
+      for (let i = 0; i < full.length; i++) {
+        const pat = LOC_CODE39_MAP[full[i]];
+        if (!pat) continue;
+        for (let j = 0; j < pat.length; j++) {
+          const w = (pat[j] === 'w') ? wide : narrow;
+          if (j % 2 === 0) {
+            rects.push(`<rect x="${x}" y="0" width="${w}" height="${h}" fill="#000"/>`);
+          }
+          x += w;
+        }
+        if (i < full.length - 1) x += narrow; // inter-character narrow space
+      }
+      const totalW = x + quiet;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges"><rect x="0" y="0" width="${totalW}" height="${h}" fill="#fff"/>${rects.join('')}</svg>`;
+    }
+
+    function buildLocCode128BSvg(rawText, barHeight) {
+      const clean = String(rawText || '').replace(/[^\x20-\x7E]/g, '').trim();
+      if (!clean || typeof CODE128_PATTERNS === 'undefined') return '';
+      const h = barHeight || 110;
+      const codes = [104]; // Start B
+      let sum = 104;
+      for (let i = 0; i < clean.length; i++) {
+        const val = clean.charCodeAt(i) - 32;
+        if (val < 0 || val > 94) continue;
+        codes.push(val);
+        sum += val * (i + 1);
+      }
+      codes.push(sum % 103); // Check digit
+      codes.push(106);       // Stop
+
+      const quiet = 14; // Wide quiet zone for reliable phone-screen PDA reading
+      let x = quiet;
+      const rects = [];
+      for (let c = 0; c < codes.length; c++) {
+        const pat = CODE128_PATTERNS[codes[c]];
+        if (!pat) continue;
+        for (let j = 0; j < pat.length; j++) {
+          const w = parseInt(pat[j], 10);
+          if (j % 2 === 0) {
+            rects.push(`<rect x="${x}" y="0" width="${w}" height="${h}" fill="#000"/>`);
+          }
+          x += w;
+        }
+      }
+      const totalW = x + quiet;
+      return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${totalW} ${h}" preserveAspectRatio="none" shape-rendering="crispEdges"><rect x="0" y="0" width="${totalW}" height="${h}" fill="#fff"/>${rects.join('')}</svg>`;
+    }
+
+    function buildPutawayBarcodeSvg(encodedText, fmt, barHeight) {
+      if (fmt === 'CODE39') return buildLocCode39Svg(encodedText, barHeight);
+      const c128 = buildLocCode128BSvg(encodedText, barHeight);
+      return c128 || buildLocCode39Svg(encodedText, barHeight);
+    }
+
+    function formatLocForBarcode(locCode) {
+      const up = String(locCode || '').trim().toUpperCase();
+      if (!locBcIncludeFloor) {
+        return up.replace(/^B?\d+F-/, '');
+      }
+      return up;
+    }
+
+    async function requestLocBcWakeLock() {
+      try {
+        if (typeof navigator !== 'undefined' && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+          if (locBcWakeLock) return;
+          locBcWakeLock = await navigator.wakeLock.request('screen');
+          locBcWakeLock.addEventListener('release', () => { locBcWakeLock = null; });
+        }
+      } catch (e) {}
+    }
+
+    function releaseLocBcWakeLock() {
+      try {
+        if (locBcWakeLock && typeof locBcWakeLock.release === 'function') {
+          locBcWakeLock.release().catch(() => {});
+        }
+      } catch (e) {}
+      locBcWakeLock = null;
+    }
+
+    function toggleMapPutawayMode() {
+      mapPutawayMode = !mapPutawayMode;
+      if (mapPutawayMode) {
+        mapAuditHeatmap = false;
+        mapGhostHunt = false;
+        mapStaleHunt = false;
+        mapSelectMode = false;
+        mapSelectedCodes.clear();
+        try { localStorage.setItem('wms_map_audit_heatmap_v1', '0'); } catch (e) {}
+      }
+      render2DRackMap();
+      updateSelectionUI();
+      showToast(mapPutawayMode
+        ? '🏷️ 적치모드 ON: 초록 빈랙·주황 선점랙을 누르면 PDA 스캔용 바코드가 바로 뜹니다!'
+        : '🗺️ 기본 재고 지도 모드로 복귀');
+    }
+
+    function buildZonePutawayStatsMap() {
+      const map = new Map();
+      const ensure = (z) => {
+        if (!map.has(z)) map.set(z, { empty: 0, lowEmpty: 0, reserved: 0 });
+        return map.get(z);
+      };
+      allData.forEach(item => {
+        const z = item.gLineNorm || normalizeZone(item.gLine);
+        if (!z) return;
+        const upperCode = String(item.code || '').toUpperCase();
+        if (isExcludedErrorZoneLoc(upperCode)) return;
+        const stEff = getEffectiveListStatus(item);
+        const st = ensure(z);
+        if (stEff === '빈자리') {
+          st.empty++;
+          const lv = parseInt(normalizeTier(item.level), 10);
+          if (!isNaN(lv) && lv <= 2) st.lowEmpty++;
+        } else if (stEff === '선점중') {
+          st.reserved++;
+        }
+      });
+      return map;
+    }
+
+    function buildPutawayNavListForCurrentMap() {
+      const curZone = activeMapZone || ensureActiveMapZone();
+      const partnerZone = (selectedFloor === '3F' && curZone) ? (FACING_AISLE_3F[curZone] || '') : '';
+      const targetZones = new Set([curZone]);
+      if (mapDualAisle && partnerZone) targetZones.add(partnerZone);
+
+      const list = [];
+      allData.forEach(item => {
+        const z = item.gLineNorm || normalizeZone(item.gLine);
+        if (!targetZones.has(z)) return;
+        const upperCode = String(item.code || '').toUpperCase();
+        if (isExcludedErrorZoneLoc(upperCode)) return;
+        const eff = getEffectiveListStatus(item);
+        if (eff !== '빈자리' && eff !== '선점중') return;
+        const lv = parseInt(normalizeTier(item.level), 10) || 99;
+        const bay = parseInt(item.bay, 10) || 999;
+        list.push({ code: upperCode, eff, lv, bay, z });
+      });
+
+      // 우선순위: 선점중 -> 저단(01~02단) -> 단수 -> 열수
+      list.sort((a, b) => {
+        if (a.eff !== b.eff) return a.eff === '선점중' ? -1 : 1;
+        const aLow = a.lv <= 2 ? 0 : 1;
+        const bLow = b.lv <= 2 ? 0 : 1;
+        if (aLow !== bLow) return aLow - bLow;
+        if (a.lv !== b.lv) return a.lv - b.lv;
+        if (a.z !== b.z) return a.z.localeCompare(b.z);
+        return a.bay - b.bay;
+      });
+      return list.map(x => x.code);
+    }
+
+    function jumpToBestPutawayBarcodeOnMap() {
+      const list = buildPutawayNavListForCurrentMap();
+      if (list.length === 0) {
+        showToast('현재 통로에 적치 가능한 빈 랙·선점 랙이 없습니다.');
+        return;
+      }
+      openLocBarcodeModal(list[0]);
+    }
+
+    function getLocBarcodeStatusInfo(locCode) {
+      const up = String(locCode || '').trim().toUpperCase();
+      const item = allData.find(d => String(d.code || '').toUpperCase() === up);
+      const sysInfo = auditSysByLocMap.get(up);
+      const sysQty = sysInfo ? (Number(sysInfo.totalQty) || 0) : (item ? (Number(item.sysQty) || 0) : 0);
+      const isRes = !!(item && item.status === '선점중');
+      const alloc = (item && item.allocInfo) || wmsAllocByLocMap.get(up) || null;
+      const sysHoldQty = sysInfo ? (Number(sysInfo.holdQty) || 0) : (item ? (Number(item.holdQty) || 0) : 0);
+      const isAlloc = !isRes && (!!(item && item.status === '할당') || !!alloc || sysHoldQty > 0);
+      const isErrZone = isExcludedErrorZoneLoc(up);
+      const isHold = !!(sysInfo && sysInfo.hasHoldStatus);
+      const isEmpty = !isRes && !isAlloc && sysQty <= 0 && !isErrZone && !isHold;
+
+      return { isEmpty, isRes, isAlloc, isErrZone, isHold, sysQty, sysHoldQty, alloc, item };
+    }
+
+    function openLocBarcodeModal(rawLoc) {
+      const up = attachFloorIfMissing(rawLoc, selectedFloor).code.toUpperCase();
+      if (!up) return;
+      isModalOpen = true;
+      locBcCurrentLoc = up;
+      locBcBypassGuard = false;
+      locBcNavList = buildPutawayNavListForCurrentMap();
+      if (!locBcNavList.includes(up) && getLocBarcodeStatusInfo(up).isEmpty) {
+        locBcNavList.unshift(up);
+      }
+      renderLocBarcodeModal();
+      const modal = document.getElementById('locBarcodeModal');
+      if (modal) modal.classList.add('open');
+      requestLocBcWakeLock();
+    }
+
+    function closeLocBarcodeModal() {
+      closeLocBcWideMode();
+      releaseLocBcWakeLock();
+      const modal = document.getElementById('locBarcodeModal');
+      if (modal) modal.classList.remove('open');
+      if (!hasAnyOpenModal()) {
+        setTimeout(() => { if (!hasAnyOpenModal()) isModalOpen = false; }, 250);
+      }
+    }
+
+    function renderLocBarcodeModal() {
+      const up = locBcCurrentLoc;
+      if (!up) return;
+      const st = getLocBarcodeStatusInfo(up);
+      const parts = parseCodeParts(up, selectedFloor);
+      const encoded = formatLocForBarcode(up);
+
+      const badgeEl = document.getElementById('locBcStatusBadge');
+      if (badgeEl) {
+        if (st.isRes) {
+          badgeEl.className = 'loc-bc-pill is-res';
+          badgeEl.textContent = '🟡 선점중 · 적치 예정';
+        } else if (st.isEmpty) {
+          badgeEl.className = 'loc-bc-pill is-empty';
+          badgeEl.textContent = '🟢 빈 랙 · 적치 가능';
+        } else if (st.isErrZone) {
+          badgeEl.className = 'loc-bc-pill is-warn';
+          badgeEl.textContent = '🅿️ 오류존 (제외 구역)';
+        } else if (st.isAlloc) {
+          badgeEl.className = 'loc-bc-pill is-warn';
+          badgeEl.textContent = '🔒 할당 진행중';
+        } else {
+          badgeEl.className = 'loc-bc-pill is-warn';
+          badgeEl.textContent = `📦 재고 보관중 (${st.sysQty.toLocaleString()}EA)`;
+        }
+      }
+
+      const codeEl = document.getElementById('locBcCodeLabel');
+      const metaEl = document.getElementById('locBcMetaLabel');
+      if (codeEl) codeEl.textContent = up;
+      if (metaEl) {
+        const metaParts = [];
+        if (parts.zone) metaParts.push(`${parts.zone} 구역`);
+        if (parts.level) metaParts.push(`${normalizeTier(parts.level)}단`);
+        if (parts.bay) metaParts.push(`${parts.bay}열`);
+        if (parts.level && parseInt(normalizeTier(parts.level), 10) <= 2) metaParts.push('저층 지게차 추천');
+        metaEl.textContent = metaParts.join(' · ') || `${selectedFloor} 로케이션`;
+      }
+
+      const needGuard = !st.isEmpty && !st.isRes && !locBcBypassGuard;
+      const guardEl = document.getElementById('locBcSafetyGuard');
+      const guardMsgEl = document.getElementById('locBcGuardMsg');
+      const svgAreaEl = document.getElementById('locBcSvgArea');
+      if (guardEl && svgAreaEl) {
+        if (needGuard) {
+          guardEl.style.display = 'block';
+          svgAreaEl.style.display = 'none';
+          const reasons = [];
+          if (st.isErrZone) reasons.push('입고오류존(제외 구역)');
+          if (st.isHold) reasons.push('보류·불량 재고');
+          if (st.isAlloc) reasons.push('출고·이동 할당중');
+          if (st.sysQty > 0) reasons.push(`전산재고 ${st.sysQty.toLocaleString()}EA 보관중`);
+          if (guardMsgEl) guardMsgEl.textContent = `⚠️ ${reasons.join(' · ')} 칸입니다.\n오적치 방지를 위해 바코드가 잠겨 있습니다.`;
+        } else {
+          guardEl.style.display = 'none';
+          svgAreaEl.style.display = 'block';
+        }
+      }
+
+      const svgWrap = document.getElementById('locBcSvgWrap');
+      const encTxt = document.getElementById('locBcEncodedText');
+      if (svgWrap && !needGuard) {
+        svgWrap.innerHTML = buildPutawayBarcodeSvg(encoded, locBcFormat, 120);
+      }
+      if (encTxt) encTxt.textContent = encoded;
+
+      document.querySelectorAll('#locBcFmtSeg .loc-bc-seg-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.bcfmt === locBcFormat);
+      });
+      document.querySelectorAll('#locBcFloorSeg .loc-bc-seg-btn').forEach(b => {
+        b.classList.toggle('active', (b.dataset.bcfl === 'WITH') === locBcIncludeFloor);
+      });
+
+      const resBtn = document.getElementById('btnLocBcReserve');
+      if (resBtn) {
+        if (st.isRes) {
+          resBtn.textContent = '🔓 선점해제';
+          resBtn.classList.add('is-reserved');
+        } else {
+          resBtn.textContent = '🏷️ 선점';
+          resBtn.classList.remove('is-reserved');
+        }
+      }
+
+      const idx = locBcNavList.indexOf(up);
+      const prevBtn = document.getElementById('btnLocBcPrev');
+      const nextBtn = document.getElementById('btnLocBcNext');
+      const cntEl = document.getElementById('locBcNavCount');
+      if (cntEl) cntEl.textContent = (idx >= 0) ? `${idx + 1} / ${locBcNavList.length}` : `${locBcNavList.length}칸`;
+      if (prevBtn) prevBtn.disabled = (locBcNavList.length <= 1);
+      if (nextBtn) nextBtn.disabled = (locBcNavList.length <= 1);
+    }
+
+    function setLocBcFormat(fmt) {
+      if (fmt !== 'CODE128' && fmt !== 'CODE39') return;
+      locBcFormat = fmt;
+      try { localStorage.setItem(LOC_BC_FMT_KEY, fmt); } catch (e) {}
+      renderLocBarcodeModal();
+      const wide = document.getElementById('locBcWideOverlay');
+      if (wide && wide.classList.contains('open')) openLocBcWideMode();
+    }
+
+    function setLocBcIncludeFloor(inc) {
+      locBcIncludeFloor = !!inc;
+      try { localStorage.setItem(LOC_BC_FLOOR_KEY, locBcIncludeFloor ? 'WITH' : 'NO'); } catch (e) {}
+      renderLocBarcodeModal();
+      const wide = document.getElementById('locBcWideOverlay');
+      if (wide && wide.classList.contains('open')) openLocBcWideMode();
+    }
+
+    function bypassLocBcSafetyGuard() {
+      locBcBypassGuard = true;
+      renderLocBarcodeModal();
+    }
+
+    function toggleLocBcReserve() {
+      const up = locBcCurrentLoc;
+      if (!up) return;
+      const st = getLocBarcodeStatusInfo(up);
+      const worker = (document.getElementById('workerName') && document.getElementById('workerName').value.trim()) || '현장작업자';
+      const existsInServer = serverData.some(d => String(d.code || '').toUpperCase() === up);
+
+      if (st.isRes) {
+        enqueueTask({
+          id: 'unresbc_' + Date.now(),
+          status: 'pending',
+          createdAt: Date.now(),
+          payload: { action: 'updateStatus', codes: [up], floor: selectedFloor, newStatus: '빈자리' }
+        });
+        showToast(`🔓 ${up} 선점 해제됨`);
+      } else {
+        if (existsInServer) {
+          enqueueTask({
+            id: 'resbc_' + Date.now(),
+            status: 'pending',
+            createdAt: Date.now(),
+            payload: { action: 'updateStatus', codes: [up], floor: selectedFloor, newStatus: '선점중' }
+          });
+        } else {
+          enqueueTask({
+            id: 'addbc_' + Date.now(),
+            status: 'pending',
+            createdAt: Date.now(),
+            payload: { action: 'add', code: up, floor: selectedFloor, worker: worker, memo: '2D 적치모드 선점' }
+          });
+          enqueueTask({
+            id: 'resbc_' + (Date.now() + 1),
+            status: 'pending',
+            createdAt: Date.now() + 1,
+            payload: { action: 'updateStatus', codes: [up], floor: selectedFloor, newStatus: '선점중' }
+          });
+        }
+        showToast(`🏷️ ${up} 선점 완료! (다른 지게차 중복 방지)`);
+      }
+      renderLocBarcodeModal();
+      if (viewMode === 'map') render2DRackMap();
+    }
+
+    function stepLocBcNav(delta) {
+      if (!locBcNavList || locBcNavList.length === 0) {
+        locBcNavList = buildPutawayNavListForCurrentMap();
+      }
+      if (locBcNavList.length === 0) return;
+      const curIdx = locBcNavList.indexOf(locBcCurrentLoc);
+      const nextIdx = (curIdx < 0) ? 0 : (curIdx + delta + locBcNavList.length) % locBcNavList.length;
+      locBcCurrentLoc = locBcNavList[nextIdx];
+      locBcBypassGuard = false;
+      renderLocBarcodeModal();
+    }
+
+    function copyCurrentLocBcCode() {
+      if (!locBcCurrentLoc) return;
+      const enc = formatLocForBarcode(locBcCurrentLoc);
+      copyToClipboard(enc, `📋 ${enc} 복사됨!`);
+    }
+
+    function openLocBcWideMode() {
+      if (!locBcCurrentLoc) return;
+      const st = getLocBarcodeStatusInfo(locBcCurrentLoc);
+      if (!st.isEmpty && !st.isRes && !locBcBypassGuard) return;
+      const enc = formatLocForBarcode(locBcCurrentLoc);
+      const svgEl = document.getElementById('locBcWideSvg');
+      const txtEl = document.getElementById('locBcWideText');
+      if (svgEl) svgEl.innerHTML = buildPutawayBarcodeSvg(enc, locBcFormat, 160);
+      if (txtEl) txtEl.textContent = enc;
+      const ov = document.getElementById('locBcWideOverlay');
+      if (ov) ov.classList.add('open');
+    }
+
+    function closeLocBcWideMode() {
+      const ov = document.getElementById('locBcWideOverlay');
+      if (ov) ov.classList.remove('open');
+    }
+
+    function jumpFromLocBcToAudit() {
+      const target = locBcCurrentLoc;
+      closeLocBarcodeModal();
+      if (target) openAuditModalForCode(target);
+    }
+
     function toggleMapAuditHeatmap() {
       mapAuditHeatmap = !mapAuditHeatmap;
-      if (mapAuditHeatmap) { mapGhostHunt = false; mapStaleHunt = false; }
+      if (mapAuditHeatmap) { mapGhostHunt = false; mapStaleHunt = false; mapPutawayMode = false; }
       try { localStorage.setItem('wms_map_audit_heatmap_v1', mapAuditHeatmap ? '1' : '0'); } catch (e) {}
       render2DRackMap();
       showToast(mapAuditHeatmap
@@ -4952,6 +5400,7 @@
       if (mapGhostHunt) {
         mapAuditHeatmap = false;
         mapStaleHunt = false;
+        mapPutawayMode = false;
         try { localStorage.setItem('wms_map_audit_heatmap_v1', '0'); } catch (e) {}
       }
       render2DRackMap();
@@ -4973,6 +5422,7 @@
       if (mapStaleHunt) {
         mapAuditHeatmap = false;
         mapGhostHunt = false;
+        mapPutawayMode = false;
         try { localStorage.setItem('wms_map_audit_heatmap_v1', '0'); } catch (e) {}
       }
       render2DRackMap();
@@ -5303,8 +5753,27 @@
       const isAuditDone = isAuditMatch || (isAuditDiff && aInfo.hasSecondConfirmed);
       const isPureEmpty = (!isRes && !isAlloc && !hasSysStock && !isWarn);
 
-      // v34: 실사 전용 히트맵 모드 — 완료·빈칸은 흐리게, 미조사·오차만 진하게 강조
-      if (mapAuditHeatmap) {
+      // v41.2: 🏷️ 적치모드 — 빈랙·선점랙만 선명하게 강조 (오류존·재고·할당은 흐림)
+      if (mapPutawayMode) {
+        if (isExcludedErrorZoneLoc(upperCode)) {
+          cls = 'st-errzone';
+          topTxt = '오류존';
+          subTxt = '제외';
+        } else if (isRes) {
+          cls = 'st-pw-res';
+          topTxt = '선점';
+          subTxt = '바코드';
+        } else if (isPureEmpty) {
+          const lvN = parseInt(normalizeTier(item.level), 10);
+          cls = (!isNaN(lvN) && lvN <= 2) ? 'st-pw-empty st-pw-low' : 'st-pw-empty';
+          topTxt = '빈';
+          subTxt = (!isNaN(lvN) && lvN <= 2) ? '저단★' : '적치';
+        } else {
+          cls = 'st-pw-dim';
+          topTxt = isAlloc ? '할당' : (isWarn ? '주의' : '재고');
+          subTxt = '';
+        }
+      } else if (mapAuditHeatmap) {
         if (isAuditDiff && !aInfo.hasSecondConfirmed) {
           cls = 'st-hm-diff';
           topTxt = (aInfo.state === 'EXTRA') ? '전산외' : '오차';
@@ -5413,6 +5882,7 @@
       const zoneAuditMap = mapAuditHeatmap ? buildZoneAuditStatsMap() : null;
       const zoneGhostMap = mapGhostHunt ? buildZoneGhostStatsMap() : null;
       const zoneStaleMap = mapStaleHunt ? buildZoneStaleStatsMap() : null;
+      const zonePutawayMap = mapPutawayMode ? buildZonePutawayStatsMap() : null;
 
       const blocksHtml = LAYOUT_3F_BLOCKS.map(blk => {
         const unitsHtml = blk.units.map(pair => {
@@ -5440,6 +5910,10 @@
               const st = zoneStaleMap.get(z) || { total: 0, high: 0, warn: 0 };
               if (st.total === 0) { cntTxt = '0'; extraCls = 'fp-zero'; }
               else { cntTxt = `${st.total}`; extraCls = st.high > 0 ? 'fp-st-high' : 'fp-st-warn'; }
+            } else if (mapPutawayMode && zonePutawayMap) {
+              const st = zonePutawayMap.get(z) || { empty: 0, lowEmpty: 0, reserved: 0 };
+              if (st.empty === 0 && st.reserved === 0) { cntTxt = '0'; extraCls = 'fp-zero'; }
+              else { cntTxt = st.reserved > 0 ? `${st.empty}·선${st.reserved}` : `${st.empty}`; extraCls = 'fp-pw-ok'; }
             }
 
             const cls = [
@@ -5470,12 +5944,16 @@
       }).join('');
 
       const filterLbl = statusFilter === 'ALL' ? '전체' : statusFilter;
-      const fpTitle = mapAuditHeatmap
-        ? '🔥 3층 실사 진행 평면도 (남은 미조사·오차 구역 한눈에 보기)'
-        : '🏢 3층 실측 평면도 (방화셔터 · 백투백 · 통로)';
-      const fpHint = mapAuditHeatmap
-        ? '숫자: 미조사 잔여 칸 · 오N: 오차 · ✓: 완료'
-        : `숫자: [${escapeHtml(filterLbl)}] 건수 · 좌우 스크롤`;
+      const fpTitle = mapPutawayMode
+        ? '🏷️ 3층 적치모드 평면도 (빈 랙·선점 구역 선택 → 바코드 스캔)'
+        : (mapAuditHeatmap
+            ? '🔥 3층 실사 진행 평면도 (남은 미조사·오차 구역 한눈에 보기)'
+            : '🏢 3층 실측 평면도 (방화셔터 · 백투백 · 통로)');
+      const fpHint = mapPutawayMode
+        ? '숫자: 적치 가능 빈랙 수 (오류존 제외)'
+        : (mapAuditHeatmap
+            ? '숫자: 미조사 잔여 칸 · 오N: 오차 · ✓: 완료'
+            : `숫자: [${escapeHtml(filterLbl)}] 건수 · 좌우 스크롤`);
       return `
         <div class="floorplan-card">
           <div class="floorplan-head">
@@ -5613,7 +6091,7 @@
       const curZone = ensureActiveMapZone();
       const partnerZone = (selectedFloor === '3F' && curZone) ? (FACING_AISLE_3F[curZone] || '') : '';
       const showDual = !!(mapDualAisle && partnerZone);
-      const curMapKey = `${selectedFloor}|${curZone}|${showDual ? 'D' : 'S'}|${mapReversed ? 'R' : 'N'}`;
+      const curMapKey = `${selectedFloor}|${curZone}|${showDual ? 'D' : 'S'}|${mapReversed ? 'R' : 'N'}|${mapPutawayMode ? 'P' : 'M'}`;
 
       const floorPlanHtml = render3FFloorPlanHtml(curZone, partnerZone);
 
@@ -5753,6 +6231,7 @@
           </div>
 
           <div class="rm-controls">
+            <button type="button" class="rm-ctrl-btn ${mapPutawayMode ? 'on-putaway' : ''}" onclick="toggleMapPutawayMode()">🏷️ 적치모드</button>
             <button type="button" class="rm-ctrl-btn ${mapAuditHeatmap ? 'on-heat' : ''}" onclick="toggleMapAuditHeatmap()">🔥 실사히트맵</button>
             <button type="button" class="rm-ctrl-btn ${mapGhostHunt ? 'on-ghost' : ''}" onclick="toggleMapGhostHunt()">👻 빈자리역순찰</button>
             <button type="button" class="rm-ctrl-btn ${mapStaleHunt ? 'on-stale' : ''}" onclick="toggleMapStaleHunt()">🕵️ 숨은재고색출</button>
@@ -5761,7 +6240,30 @@
             <button type="button" class="rm-ctrl-btn ${mapSelectMode ? 'on-blue' : ''}" onclick="toggleMapSelectMode()">☑️ 선택${mapSelectedCodes.size > 0 ? '(' + mapSelectedCodes.size + ')' : ''}</button>
           </div>
 
-          ${mapGhostHunt ? (() => {
+          ${mapPutawayMode ? (() => {
+            const pMap = buildZonePutawayStatsMap();
+            const p1 = pMap.get(curZone) || { empty: 0, lowEmpty: 0, reserved: 0 };
+            const p2 = (showDual && partnerZone) ? (pMap.get(partnerZone) || { empty: 0, lowEmpty: 0, reserved: 0 }) : { empty: 0, lowEmpty: 0, reserved: 0 };
+            const totEmp = p1.empty + p2.empty;
+            const totLow = p1.lowEmpty + p2.lowEmpty;
+            const totRes = p1.reserved + p2.reserved;
+            const scLbl = (showDual && partnerZone) ? `${curZone}·${partnerZone}` : curZone;
+            return `
+              <div class="rm-putaway-summary">
+                <div class="rm-heat-top">
+                  <div class="rm-heat-stats" style="color:#6ee7b7;">
+                    <span>🏷️ ${escapeHtml(scLbl)} 적치모드</span>
+                    <span>빈랙 <b>${totEmp}</b> (저단★ ${totLow})</span>
+                    ${totRes > 0 ? `<span style="color:#fde68a;">선점 ${totRes}</span>` : ''}
+                  </div>
+                  <button type="button" class="btn-hm-jump" style="background:#059669;" onclick="jumpToBestPutawayBarcodeOnMap()">⚡ 저단 빈랙 바코드</button>
+                </div>
+                <div style="font-size:11px; color:#d1fae5; margin-top:4px; line-height:1.35;">
+                  <b>초록 빈랙 · 주황 선점랙</b> 터치 → 지게차 위에서 바로 찍는 <b>고대비 PDA 바코드</b> 표시 (재고·할당 칸은 오적치 방지 잠금)
+                </div>
+              </div>
+            `;
+          })() : mapGhostHunt ? (() => {
             const gMap = buildZoneGhostStatsMap();
             const g1 = gMap.get(curZone) || { totalEmpty: 0, patrolled: 0, todo: 0, found: 0, island: 0 };
             const g2 = (showDual && partnerZone) ? (gMap.get(partnerZone) || { totalEmpty: 0, patrolled: 0, todo: 0, found: 0, island: 0 }) : { totalEmpty: 0, patrolled: 0, todo: 0, found: 0, island: 0 };
@@ -5853,7 +6355,13 @@
           `}
 
           <div class="rm-legend">
-            ${mapGhostHunt ? `
+            ${mapPutawayMode ? `
+              <span><span class="rm-leg-dot" style="background:#10b981; box-shadow:0 0 0 1.5px #fde047;"></span>빈랙 저단★(01~02단)</span>
+              <span><span class="rm-leg-dot" style="background:#059669;"></span>빈랙(3단+)</span>
+              <span><span class="rm-leg-dot" style="background:#d97706;"></span>선점중(바코드 즉시)</span>
+              <span><span class="rm-leg-dot" style="background:#a78bfa;"></span>🅿️ 오류존(제외)</span>
+              <span><span class="rm-leg-dot" style="background:#334155; opacity:0.6;"></span>재고/할당(잠금)</span>
+            ` : mapGhostHunt ? `
               <span><span class="rm-leg-dot" style="background:#991b1b;"></span>🔥 2회+ 회피빈칸(초고확률)</span>
               <span><span class="rm-leg-dot" style="background:#dc2626;"></span>🕳️ 이빨/BB샌드/공백시간</span>
               <span><span class="rm-leg-dot" style="background:#059669;"></span>일반 미확인 빈자리</span>
@@ -5925,6 +6433,10 @@
         else mapSelectedCodes.add(code);
         render2DRackMap();
         updateSelectionUI();
+        return;
+      }
+      if (mapPutawayMode) {
+        openLocBarcodeModal(code);
         return;
       }
       if (mapGhostHunt && mapGhostQuickOk) {
@@ -6013,7 +6525,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-15-v41.1-dark-parity';
+    const APP_BUILD_ID = '2026-12-17-v41.2-putaway-barcode';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
