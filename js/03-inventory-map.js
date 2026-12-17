@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.3-20261217)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.2-20261217)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -69,7 +69,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.3 BT QuickCopy`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.2 Putaway Barcode`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -715,16 +715,11 @@
     function fallbackCopy(text, toastMsg) {
       const ta = document.createElement('textarea');
       ta.value = text;
-      ta.setAttribute('readonly', '');
-      ta.style.position = 'fixed';
-      ta.style.top = '-9999px';
-      ta.style.left = '-9999px';
       document.body.appendChild(ta);
       ta.select();
-      try { ta.setSelectionRange(0, text.length); } catch (e) {}
-      try { document.execCommand('copy'); } catch (e) {}
+      document.execCommand('copy');
       document.body.removeChild(ta);
-      if (toastMsg) showToast(toastMsg);
+      showToast(toastMsg);
     }
 
     function batchUpdate(newStatus) {
@@ -4429,7 +4424,7 @@
                 <div class="putaway-rec-sub">${escapeHtml(r.reasonTag)}</div>
               </div>
               <div class="putaway-rec-btns">
-                <button type="button" class="btn-rec-mini btn-rec-copy" onclick="copyPutawayFormattedCode('${safeCode}')">📋 복사</button>
+                <button type="button" class="btn-rec-mini btn-rec-bc" onclick="openLocBarcodeModal('${safeCode}')">바코드</button>
                 <button type="button" class="btn-rec-mini btn-rec-map" onclick="jumpToRecommendedRackOnMap('${safeCode}')">지도</button>
                 <button type="button" class="btn-rec-mini btn-rec-res" onclick="reserveRecommendedEmpty('${safeCode}')">🏷️ 선점</button>
               </div>
@@ -4947,19 +4942,9 @@
     // ================= v41.2: 2D 지도 적치모드 & 오프라인 벡터 로케이션 바코드(Code 128B / Code 39) =================
     const LOC_BC_FMT_KEY = 'wms_loc_bc_fmt_v1';
     const LOC_BC_FLOOR_KEY = 'wms_loc_bc_floor_v1';
-    const LOC_BC_HYPHEN_KEY = 'wms_loc_bc_hyphen_v1';
-    const LOC_BC_ENTER_KEY = 'wms_loc_bc_enter_v1';
-    const MAP_PW_ACTION_KEY = 'wms_map_pw_action_v1';
-    const MAP_PW_AUTORES_KEY = 'wms_map_pw_autores_v1';
     let locBcCurrentLoc = '';
     let locBcFormat = 'CODE128'; // 'CODE128' | 'CODE39'
     let locBcIncludeFloor = true;
-    let locBcIncludeHyphen = true;
-    let locBcAppendEnter = false;
-    let mapPutawayAction = 'COPY'; // 'COPY' (블루투스 1탭 즉시복사) | 'BARCODE' (바코드창)
-    let mapPutawayAutoReserve = false; // 빈랙 복사 시 자동 선점 여부
-    let mapLastCopiedLoc = '';
-    let mapLastCopiedText = '';
     let locBcBypassGuard = false;
     let locBcWakeLock = null;
     let locBcNavList = [];
@@ -4969,14 +4954,6 @@
       if (svFmt === 'CODE128' || svFmt === 'CODE39') locBcFormat = svFmt;
       const svFl = localStorage.getItem(LOC_BC_FLOOR_KEY);
       if (svFl === 'NO') locBcIncludeFloor = false;
-      const svHy = localStorage.getItem(LOC_BC_HYPHEN_KEY);
-      if (svHy === 'NO') locBcIncludeHyphen = false;
-      const svEn = localStorage.getItem(LOC_BC_ENTER_KEY);
-      if (svEn === 'YES') locBcAppendEnter = true;
-      const svAct = localStorage.getItem(MAP_PW_ACTION_KEY);
-      if (svAct === 'COPY' || svAct === 'BARCODE') mapPutawayAction = svAct;
-      const svAr = localStorage.getItem(MAP_PW_AUTORES_KEY);
-      if (svAr === 'YES') mapPutawayAutoReserve = true;
     } catch (e) {}
 
     // Standard Code 39 patterns (n = narrow 1, w = wide 3; 9 elements: bar, space, bar, space, bar, space, bar, space, bar)
@@ -5058,159 +5035,11 @@
     }
 
     function formatLocForBarcode(locCode) {
-      let up = String(locCode || '').trim().toUpperCase();
+      const up = String(locCode || '').trim().toUpperCase();
       if (!locBcIncludeFloor) {
-        up = up.replace(/^B?\d+F-/, '');
-      }
-      if (!locBcIncludeHyphen) {
-        up = up.replace(/-/g, '');
+        return up.replace(/^B?\d+F-/, '');
       }
       return up;
-    }
-
-    function formatLocForPutawayCopy(locCode) {
-      const base = formatLocForBarcode(locCode);
-      return locBcAppendEnter ? (base + '\n') : base;
-    }
-
-    function setMapPutawayAction(act) {
-      if (act !== 'COPY' && act !== 'BARCODE') return;
-      mapPutawayAction = act;
-      try { localStorage.setItem(MAP_PW_ACTION_KEY, act); } catch (e) {}
-      render2DRackMap();
-      showToast(act === 'COPY'
-        ? '📋 1탭 즉시복사 ON: 빈랙 터치 시 바로 클립보드에 복사됩니다!'
-        : '📊 바코드창 모드 ON: 빈랙 터치 시 PDA 스캔 바코드가 열립니다.');
-    }
-
-    function toggleMapPutawayAutoReserve() {
-      mapPutawayAutoReserve = !mapPutawayAutoReserve;
-      try { localStorage.setItem(MAP_PW_AUTORES_KEY, mapPutawayAutoReserve ? 'YES' : 'NO'); } catch (e) {}
-      render2DRackMap();
-      showToast(mapPutawayAutoReserve
-        ? '🏷️ 복사 시 자동 선점 ON (다른 지게차 중복 적치 방지)'
-        : '🏷️ 복사 시 자동 선점 OFF (순수 복사만 수행)');
-    }
-
-    function toggleLocBcFloorQuick() {
-      setLocBcIncludeFloor(!locBcIncludeFloor);
-      if (viewMode === 'map') render2DRackMap();
-      showToast(locBcIncludeFloor ? '층 포함 복사 (예: 3F-G05-19-03)' : '층 제외 복사 (예: G05-19-03)');
-    }
-
-    function toggleLocBcHyphenQuick() {
-      locBcIncludeHyphen = !locBcIncludeHyphen;
-      try { localStorage.setItem(LOC_BC_HYPHEN_KEY, locBcIncludeHyphen ? 'YES' : 'NO'); } catch (e) {}
-      renderLocBarcodeModal();
-      if (viewMode === 'map') render2DRackMap();
-      showToast(locBcIncludeHyphen ? '하이픈(-) 포함 (예: 3F-G05-19-03)' : '하이픈(-) 제거 (예: 3FG051903)');
-    }
-
-    function toggleLocBcEnterQuick() {
-      locBcAppendEnter = !locBcAppendEnter;
-      try { localStorage.setItem(LOC_BC_ENTER_KEY, locBcAppendEnter ? 'YES' : 'NO'); } catch (e) {}
-      if (viewMode === 'map') render2DRackMap();
-      showToast(locBcAppendEnter ? '↵ 복사 끝에 줄바꿈(Enter) 포함 ON' : '↵ 줄바꿈(Enter) 미포함 (기본)');
-    }
-
-    function enqueuePutawayReserveToggle(locCode, forceReserveOnly) {
-      const up = String(locCode || '').trim().toUpperCase();
-      if (!up) return false;
-      const st = getLocBarcodeStatusInfo(up);
-      if (forceReserveOnly && st.isRes) return false;
-      const worker = (document.getElementById('workerName') && document.getElementById('workerName').value.trim()) || '현장작업자';
-      const existsInServer = serverData.some(d => String(d.code || '').toUpperCase() === up);
-
-      if (st.isRes) {
-        enqueueTask({
-          id: 'unresbc_' + Date.now(),
-          status: 'pending',
-          createdAt: Date.now(),
-          payload: { action: 'updateStatus', codes: [up], floor: selectedFloor, newStatus: '빈자리' }
-        });
-        return 'UNRESERVED';
-      } else {
-        if (existsInServer) {
-          enqueueTask({
-            id: 'resbc_' + Date.now(),
-            status: 'pending',
-            createdAt: Date.now(),
-            payload: { action: 'updateStatus', codes: [up], floor: selectedFloor, newStatus: '선점중' }
-          });
-        } else {
-          enqueueTask({
-            id: 'addbc_' + Date.now(),
-            status: 'pending',
-            createdAt: Date.now(),
-            payload: { action: 'add', code: up, floor: selectedFloor, worker: worker, memo: '2D 적치모드 선점' }
-          });
-          enqueueTask({
-            id: 'resbc_' + (Date.now() + 1),
-            status: 'pending',
-            createdAt: Date.now() + 1,
-            payload: { action: 'updateStatus', codes: [up], floor: selectedFloor, newStatus: '선점중' }
-          });
-        }
-        return 'RESERVED';
-      }
-    }
-
-    function copyPutawayFormattedCode(rawLoc, customPrefixMsg) {
-      const up = attachFloorIfMissing(rawLoc, selectedFloor).code.toUpperCase();
-      if (!up) return;
-      const displayStr = formatLocForBarcode(up);
-      const copyPayload = formatLocForPutawayCopy(up);
-      mapLastCopiedLoc = up;
-      mapLastCopiedText = displayStr;
-      try { if (navigator.vibrate) navigator.vibrate(35); } catch (e) {}
-      try { if (typeof playBeep === 'function') playBeep(1180, 65); } catch (e) {}
-      const msg = customPrefixMsg
-        ? `${customPrefixMsg} (${displayStr}${locBcAppendEnter ? '↵' : ''})`
-        : `📋 복사됨: ${displayStr}${locBcAppendEnter ? '↵' : ''} (블루투스 붙여넣기 대기)`;
-      copyToClipboard(copyPayload, msg);
-    }
-
-    function quickCopyPutawayRack(rawLoc) {
-      const up = attachFloorIfMissing(rawLoc, selectedFloor).code.toUpperCase();
-      if (!up) return;
-      const st = getLocBarcodeStatusInfo(up);
-
-      // 오적치 방지: 재고·할당·보류·오류존 칸은 무심코 복사되지 않게 안전 잠금 모달로 안내
-      if (!st.isEmpty && !st.isRes) {
-        try { if (navigator.vibrate) navigator.vibrate([55, 35, 55]); } catch (e) {}
-        try { if (typeof playBeep === 'function') playBeep(320, 110); } catch (e) {}
-        showToast(`⚠️ ${up} 은(는) 빈랙이 아닙니다 (안전 잠금)`);
-        openLocBarcodeModal(up);
-        return;
-      }
-
-      let reservedNow = false;
-      if (mapPutawayAutoReserve && st.isEmpty) {
-        const res = enqueuePutawayReserveToggle(up, true);
-        if (res === 'RESERVED') reservedNow = true;
-      }
-
-      const displayStr = formatLocForBarcode(up);
-      const copyPayload = formatLocForPutawayCopy(up);
-      mapLastCopiedLoc = up;
-      mapLastCopiedText = displayStr;
-
-      try { if (navigator.vibrate) navigator.vibrate(35); } catch (e) {}
-      try { if (typeof playBeep === 'function') playBeep(1180, 65); } catch (e) {}
-
-      const msg = reservedNow
-        ? `📋 복사+선점 완료: ${displayStr}${locBcAppendEnter ? '↵' : ''}`
-        : `📋 복사됨: ${displayStr}${locBcAppendEnter ? '↵' : ''} (PDA 붙여넣기)`;
-      copyToClipboard(copyPayload, msg);
-      if (viewMode === 'map') render2DRackMap();
-    }
-
-    function toggleReserveForLastCopiedLoc() {
-      if (!mapLastCopiedLoc) return;
-      const res = enqueuePutawayReserveToggle(mapLastCopiedLoc, false);
-      if (res === 'RESERVED') showToast(`🏷️ ${mapLastCopiedLoc} 선점 완료!`);
-      else if (res === 'UNRESERVED') showToast(`🔓 ${mapLastCopiedLoc} 선점 해제됨`);
-      if (viewMode === 'map') render2DRackMap();
     }
 
     async function requestLocBcWakeLock() {
@@ -5245,9 +5074,7 @@
       render2DRackMap();
       updateSelectionUI();
       showToast(mapPutawayMode
-        ? (mapPutawayAction === 'COPY'
-            ? '🏷️ 적치모드 ON: 빈랙 터치 시 블루투스 전송용 코드가 즉시 복사됩니다!'
-            : '🏷️ 적치모드 ON: 빈랙 터치 시 PDA 스캔용 바코드가 바로 뜹니다!')
+        ? '🏷️ 적치모드 ON: 초록 빈랙·주황 선점랙을 누르면 PDA 스캔용 바코드가 바로 뜹니다!'
         : '🗺️ 기본 재고 지도 모드로 복귀');
     }
 
@@ -5313,15 +5140,7 @@
         showToast('현재 통로에 적치 가능한 빈 랙·선점 랙이 없습니다.');
         return;
       }
-      if (mapPutawayAction === 'COPY') {
-        quickCopyPutawayRack(list[0]);
-        const cellEl = document.querySelector(`.rm-cell[data-loc="${list[0]}"]`);
-        if (cellEl && typeof cellEl.scrollIntoView === 'function') {
-          cellEl.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
-        }
-      } else {
-        openLocBarcodeModal(list[0]);
-      }
+      openLocBarcodeModal(list[0]);
     }
 
     function getLocBarcodeStatusInfo(locCode) {
@@ -5538,8 +5357,8 @@
 
     function copyCurrentLocBcCode() {
       if (!locBcCurrentLoc) return;
-      copyPutawayFormattedCode(locBcCurrentLoc, '📋 복사 완료');
-      if (viewMode === 'map') render2DRackMap();
+      const enc = formatLocForBarcode(locBcCurrentLoc);
+      copyToClipboard(enc, `📋 ${enc} 복사됨!`);
     }
 
     function openLocBcWideMode() {
@@ -6333,17 +6152,14 @@
             if (isRun) extraCls += ' rm-run';
             const hasSuspectTask = (typeof getActiveSuspectDispatchByLoc === 'function') && !!getActiveSuspectDispatchByLoc(item.code);
             if (hasSuspectTask) extraCls += ' rm-suspect-task';
-            const isJustCopied = mapPutawayMode && mapLastCopiedLoc && String(item.code || '').toUpperCase() === mapLastCopiedLoc;
-            if (isJustCopied) extraCls += ' rm-just-copied';
 
             const safeCode = String(item.code || '').replace(/'/g, "\\'");
             const checkMark = isSel
               ? '<span class="rm-check-dot" style="color:#60a5fa;">✓</span>'
               : (info.isAuditMatch ? '<span class="rm-check-dot">✓</span>' : '');
             const suspectDot = hasSuspectTask ? '<span class="rm-suspect-dot" title="의심랙 확인 지시">!</span>' : '';
-            const copiedDot = isJustCopied ? '<span class="rm-copied-dot" title="방금 복사됨">복</span>' : '';
             return `<td><div class="rm-cell ${info.cls}${extraCls}" data-loc="${escapeHtml(item.code)}" onclick="onMapCellClick('${safeCode}')">
-              ${suspectDot}${copiedDot}${checkMark}
+              ${suspectDot}${checkMark}
               <span class="rm-c-top">${escapeHtml(info.topTxt)}</span>
               ${info.subTxt ? `<span class="rm-c-sub">${escapeHtml(info.subTxt)}</span>` : ''}
             </div></td>`;
@@ -6432,30 +6248,6 @@
             const totLow = p1.lowEmpty + p2.lowEmpty;
             const totRes = p1.reserved + p2.reserved;
             const scLbl = (showDual && partnerZone) ? `${curZone}·${partnerZone}` : curZone;
-            const isCopyAct = (mapPutawayAction === 'COPY');
-            let copiedStripHtml = '';
-            if (mapLastCopiedLoc) {
-              const lcSt = getLocBarcodeStatusInfo(mapLastCopiedLoc);
-              const safeLc = mapLastCopiedLoc.replace(/'/g, "\\'");
-              const shownCopied = formatLocForBarcode(mapLastCopiedLoc);
-              copiedStripHtml = `
-                <div class="rm-pw-copied-bar">
-                  <div class="rm-pw-copied-top">
-                    <div>
-                      <span class="rm-pw-copied-sub">✅ 블루투스 붙여넣기 준비됨${locBcAppendEnter ? ' (↵엔터포함)' : ''}</span>
-                      <div class="rm-pw-copied-code">${escapeHtml(shownCopied)}${shownCopied !== mapLastCopiedLoc ? ` <span style="font-size:11px; color:#94a3b8;">(${escapeHtml(mapLastCopiedLoc)})</span>` : ''}</div>
-                    </div>
-                    <span class="badge ${lcSt.isRes ? 'badge-res' : 'badge-empty'}" style="margin:0;">${lcSt.isRes ? '🟡 선점중' : '🟢 빈랙'}</span>
-                  </div>
-                  <div class="rm-pw-copied-acts">
-                    <button type="button" class="btn-xs" style="background:#0284c7; color:#fff; border-color:#38bdf8;" onclick="copyPutawayFormattedCode('${safeLc}', '📋 재복사됨')">📋 재복사</button>
-                    <button type="button" class="btn-xs" style="${lcSt.isRes ? 'background:rgba(245,158,11,0.20); color:#fde68a; border-color:#f59e0b;' : 'background:rgba(245,158,11,0.88); color:#0b1120; border-color:#fbbf24;'}" onclick="toggleReserveForLastCopiedLoc()">${lcSt.isRes ? '🔓 해제' : '🏷️ 선점'}</button>
-                    <button type="button" class="btn-xs" style="background:#1e293b; color:#e2e8f0; border-color:#475569;" onclick="openLocBarcodeModal('${safeLc}')">📊 바코드</button>
-                    <button type="button" class="btn-xs" style="background:#1e293b; color:#7dd3fc; border-color:#334155;" onclick="openAuditModalForCode('${safeLc}')">🔎 실사</button>
-                  </div>
-                </div>
-              `;
-            }
             return `
               <div class="rm-putaway-summary">
                 <div class="rm-heat-top">
@@ -6464,22 +6256,11 @@
                     <span>빈랙 <b>${totEmp}</b> (저단★ ${totLow})</span>
                     ${totRes > 0 ? `<span style="color:#fde68a;">선점 ${totRes}</span>` : ''}
                   </div>
-                  <button type="button" class="btn-hm-jump" style="background:${isCopyAct ? '#0284c7' : '#059669'};" onclick="jumpToBestPutawayBarcodeOnMap()">${isCopyAct ? '⚡ 저단 빈랙 복사' : '⚡ 저단 바코드'}</button>
+                  <button type="button" class="btn-hm-jump" style="background:#059669;" onclick="jumpToBestPutawayBarcodeOnMap()">⚡ 저단 빈랙 바코드</button>
                 </div>
-                <div class="rm-pw-opts">
-                  <button type="button" class="rm-pw-chip ${isCopyAct ? 'on-copy' : ''}" onclick="setMapPutawayAction('COPY')">📋 1탭복사</button>
-                  <button type="button" class="rm-pw-chip ${!isCopyAct ? 'on-copy' : ''}" onclick="setMapPutawayAction('BARCODE')">📊 바코드창</button>
-                  <button type="button" class="rm-pw-chip ${mapPutawayAutoReserve ? 'on-res' : ''}" onclick="toggleMapPutawayAutoReserve()">🏷️ 자동선점 ${mapPutawayAutoReserve ? 'ON' : 'OFF'}</button>
-                  <button type="button" class="rm-pw-chip ${locBcIncludeFloor ? 'on-fmt' : ''}" onclick="toggleLocBcFloorQuick()">${locBcIncludeFloor ? '층포함(3F-)' : '층제외'}</button>
-                  <button type="button" class="rm-pw-chip ${locBcIncludeHyphen ? 'on-fmt' : ''}" onclick="toggleLocBcHyphenQuick()">${locBcIncludeHyphen ? '하이픈(-)' : '하이픈X'}</button>
-                  <button type="button" class="rm-pw-chip ${locBcAppendEnter ? 'on-fmt' : ''}" onclick="toggleLocBcEnterQuick()">↵엔터 ${locBcAppendEnter ? 'ON' : 'OFF'}</button>
+                <div style="font-size:11px; color:#d1fae5; margin-top:4px; line-height:1.35;">
+                  <b>초록 빈랙 · 주황 선점랙</b> 터치 → 지게차 위에서 바로 찍는 <b>고대비 PDA 바코드</b> 표시 (재고·할당 칸은 오적치 방지 잠금)
                 </div>
-                <div style="font-size:10.5px; color:#d1fae5; margin-top:5px; line-height:1.35;">
-                  ${isCopyAct
-                    ? '<b>초록 빈랙 · 주황 선점랙</b> 터치 즉시 <b>클립보드 복사</b> → 분할화면 블루투스 키보드에 붙여넣기+Enter (재고·할당 칸은 잠금)'
-                    : '<b>초록 빈랙 · 주황 선점랙</b> 터치 → 고대비 <b>PDA 스캔 바코드</b> 표시 (재고·할당 칸은 잠금)'}
-                </div>
-                ${copiedStripHtml}
               </div>
             `;
           })() : mapGhostHunt ? (() => {
@@ -6655,11 +6436,7 @@
         return;
       }
       if (mapPutawayMode) {
-        if (mapPutawayAction === 'COPY') {
-          quickCopyPutawayRack(code);
-        } else {
-          openLocBarcodeModal(code);
-        }
+        openLocBarcodeModal(code);
         return;
       }
       if (mapGhostHunt && mapGhostQuickOk) {
@@ -6748,7 +6525,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-17-v41.3-bt-quick-copy';
+    const APP_BUILD_ID = '2026-12-17-v41.2-putaway-barcode';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
