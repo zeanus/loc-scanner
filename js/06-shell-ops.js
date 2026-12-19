@@ -1,4 +1,4 @@
-// Module 06: PDA Shell Controller, Triple-Target GitHub Deploy & PC Remote Ops (v41.5-20261219)
+// Module 06: PDA Shell Controller, Triple-Target GitHub Deploy & PC Remote Ops (v41.6-20261219)
     // ================= v40.0 Style B Industrial PDA Shell Controller =================
     let v40ActiveTab = 'INV'; // 'INV' | 'MAP' | 'INBOUND' | 'FORENSIC'
 

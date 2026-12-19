@@ -1,5 +1,5 @@
-// PWA 자동 업데이트 지원 서비스 워커 (v41.5-20261219 - 모듈형 앱 셸 프리캐시 + 네트워크 우선)
-const SW_VERSION = 'v41.5-20261219';
+// PWA 자동 업데이트 지원 서비스 워커 (v41.6-20261219 - 모듈형 앱 셸 프리캐시 + 네트워크 우선)
+const SW_VERSION = 'v41.6-20261219';
 const CACHE_NAME = 'wms-scanner-' + SW_VERSION;
 const CORE_ASSETS = [
   './index.html',

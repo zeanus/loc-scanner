@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.5-20261219)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.6-20261219)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -69,7 +69,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.5 1F List Export`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.6 1F Label OCR`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -1382,7 +1382,7 @@
           container.innerHTML = `
             <div class="audit-item-box matched" id="auditBox_0">
               <div class="audit-item-sku">🏷️ 1층 셀 [${escapeHtml(short1FLoc)}] 자유 실사</div>
-              <div class="audit-item-sub">아래에서 <b>📷 바코드 스캔</b> 또는 직접 입력으로 품목을 추가하세요. 실제로 빈 셀이면 품목 없이 그대로 <b>[⚡ 저장]</b>을 누르면 빈 셀 확인으로 기록됩니다.</div>
+              <div class="audit-item-sub">아래에서 <b>🔤 글자 라벨 읽기</b>(표 전체 한 번에 인식) 또는 <b>📷 바코드 스캔</b>으로 품목을 추가하세요. 실제로 빈 셀이면 품목 없이 그대로 <b>[⚡ 저장]</b>을 누르면 빈 셀 확인으로 기록됩니다.</div>
               <div class="audit-sys-bar">
                 <span>등록 품목: <strong>${currentFoundItems.length}건</strong></span>
                 <span class="diff-pill diff-ok" id="auditDiff_0">
@@ -1883,6 +1883,7 @@
 
     // ================= 인라인 바코드 + 라벨 글자(OCR) 겸용 판독기 =================
     let ocrWorkerInstance = null;
+    let ocrKorWorkerInstance = null;
     let isOcrRunning = false;
     let isOcrWideMode = false;
 
@@ -2049,20 +2050,40 @@
       return { matchedCatalog: null, rawSku: likelySku || '' };
     }
 
+    function extractSpacedBarcodeFromText(rawText) {
+      const s = String(rawText || '');
+      // 1) 880 한국 표준 EAN-13 (공백/하이픈 허용: "8 809625 249144", "8809625249144")
+      const m880 = s.match(/(?:^|[^\d])(8\s*8\s*0(?:[\s\-]*\d){10})(?:[^\d]|$)/);
+      if (m880) {
+        const clean = m880[1].replace(/\D/g, '');
+        if (clean.length === 13) return clean;
+      }
+      // 2) 일반 EAN-13 공백 분할 패턴 (예: "8 809625 249144")
+      const mSpaced = s.match(/(?:^|[^\d])(\d\s+\d{6}\s+\d{6})(?:[^\d]|$)/);
+      if (mSpaced) {
+        const clean = mSpaced[1].replace(/\D/g, '');
+        if (clean.length === 13) return clean;
+      }
+      // 3) 연속 13자리 숫자
+      const m13 = s.match(/\b(\d{13})\b/);
+      if (m13) return m13[1];
+      return '';
+    }
+
     function parseBoxLabelOcrFields(rawText) {
       const upper = String(rawText || '').toUpperCase();
       const skuMatch = matchSkuFromOcrText(upper);
 
-      // 입수량 추출 (예: 50EA, 20 EA, 120EA/30PACK)
+      // 입수량 추출 (예: 50EA, 20 EA, 180EA, 120EA/30PACK)
       let packFromLabel = 0;
       const eaMatch = upper.match(/(?:^|[^\d])(\d{1,4})\s*EA\b/);
       if (eaMatch) {
         packFromLabel = parseInt(eaMatch[1], 10) || 0;
       }
 
-      // 사용기한 추출 (EXP 07.09.2029 또는 EXP 없는 Expiration Date 11.05.2029)
+      // 사용기한 추출 (EXP 07.09.2029 또는 EXP 없는 Expiration Date 11.05.2029 / 2027.08.20)
       let expDate = '';
-      const expMatch = upper.match(/EXP(?:IRATION\s*DATE)?[\s:.-]*(\d{2,4}[.\-/]\d{1,2}[.\-/]\d{2,4})/);
+      const expMatch = upper.match(/EXP(?:IRATION\s*DATE)?[\s:|.\-]*(\d{2,4}[.\-/]\d{1,2}[.\-/]\d{2,4})/);
       if (expMatch) {
         expDate = expMatch[1];
       } else {
@@ -2072,19 +2093,19 @@
         }
       }
 
-      // 제조 LOT 번호 추출 (예: LOT 번호 CGG011, LOT 254DM)
+      // 제조 LOT 번호 추출 (예: LOT 번호 CGG011, Lot no. SGZ, LOT 254DM)
       let mfgLot = '';
       const lines = upper.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       for (let i = 0; i < lines.length; i++) {
         if (lines[i].includes('LOT')) {
-          const after = lines[i].replace(/.*LOT(?:\s*NUMBER|\s*번호)?[\s:.-]*/i, '').trim();
-          const tok = after.match(/^([A-Z0-9-]{3,16})/);
-          if (tok && tok[1] !== 'NUMBER') {
+          const after = lines[i].replace(/.*LOT(?:\s*NO\.?|\s*NUMBER|\s*번호)?[\s:|.\-]*/i, '').trim();
+          const tok = after.match(/^([A-Z0-9-]{2,16})/);
+          if (tok && tok[1] !== 'NUMBER' && tok[1] !== 'NO') {
             mfgLot = tok[1];
             break;
           } else if (lines[i + 1]) {
-            const nextTok = lines[i + 1].match(/^([A-Z0-9-]{3,16})/);
-            if (nextTok) {
+            const nextTok = lines[i + 1].replace(/^[|\[\]_:\-\s]+/, '').match(/^([A-Z0-9-]{2,16})/);
+            if (nextTok && nextTok[1] !== 'NUMBER' && nextTok[1] !== 'NO') {
               mfgLot = nextTok[1];
               break;
             }
@@ -2092,10 +2113,8 @@
         }
       }
 
-      // 라벨 내 바코드 숫자(13자리)가 적혀 있는 경우 보조 확인
-      let barcodeNum = '';
-      const bcMatch = upper.match(/\b(880\d{10}|\d{13})\b/);
-      if (bcMatch) barcodeNum = bcMatch[1];
+      // 라벨 내 바코드 숫자(13자리, 공백 포함 허용)
+      const barcodeNum = extractSpacedBarcodeFromText(upper);
 
       return {
         matchedCatalog: skuMatch.matchedCatalog,
@@ -2107,13 +2126,197 @@
       };
     }
 
+    // ================= v41.6: 1층 롬앤/아시아 박스 라벨 전용 한글+영문 OCR 파서 =================
+    function parse1FBoxLabelOcrFields(rawText, detectedBarcode) {
+      const text = String(rawText || '');
+      const lines = text.split(/\r?\n/)
+        .map(l => l.replace(/[|｜\[\]{}]+/g, ' ').replace(/\s+/g, ' ').trim())
+        .filter(Boolean);
+
+      // 1) 바코드: 카메라 BarcodeDetector 직접 인식 최우선 -> 텍스트 13자리(공백 포함) 폴백
+      const cleanDetected = String(detectedBarcode || '').replace(/\s+/g, '').trim().toUpperCase();
+      const barcode = cleanDetected || extractSpacedBarcodeFromText(text);
+
+      // 2) 입수량 (예: 180EA, 180 EA, 수량 / Qty 행 숫자)
+      let packQty = 0;
+      const eaM = text.toUpperCase().match(/(?:^|[^\d])(\d{1,4})\s*(?:EA|PCS)\b/);
+      if (eaM) {
+        packQty = parseInt(eaM[1], 10) || 0;
+      }
+      if (!packQty) {
+        for (let i = 0; i < lines.length; i++) {
+          if (/수량|QTY/i.test(lines[i])) {
+            const mSame = lines[i].match(/(?:^|[^\d])(\d{1,4})(?:\s*(?:EA|개))?(?:[^\d]|$)/i);
+            if (mSame) { packQty = parseInt(mSame[1], 10) || 0; break; }
+            if (lines[i + 1]) {
+              const mNext = lines[i + 1].match(/^(\d{1,4})\b/);
+              if (mNext) { packQty = parseInt(mNext[1], 10) || 0; break; }
+            }
+          }
+        }
+      }
+
+      // 3) 사용기한 / 유통일자 (YYYY.MM.DD — 제조일자와 사용기한이 둘 다 있으면 더 늦은 날짜 선택)
+      const normYmdDot = (raw) => {
+        const m1 = String(raw || '').match(/^(20\d{2})[.\-/](\d{1,2})[.\-/](\d{1,2})$/);
+        if (m1) return `${m1[1]}.${m1[2].padStart(2, '0')}.${m1[3].padStart(2, '0')}`;
+        const m2 = String(raw || '').match(/^(\d{1,2})[.\-/](\d{1,2})[.\-/](20\d{2})$/);
+        if (m2) return `${m2[3]}.${m2[2].padStart(2, '0')}.${m2[1].padStart(2, '0')}`;
+        return '';
+      };
+      const allDatesFound = [];
+      const dateRe = /\b(20\d{2}[.\-/]\d{1,2}[.\-/]\d{1,2}|\d{1,2}[.\-/]\d{1,2}[.\-/]20\d{2})\b/g;
+      let dm;
+      while ((dm = dateRe.exec(text)) !== null) {
+        const nd = normYmdDot(dm[1]);
+        if (nd && !allDatesFound.includes(nd)) allDatesFound.push(nd);
+      }
+      allDatesFound.sort();
+
+      let expDate = '';
+      for (let i = 0; i < lines.length; i++) {
+        if (/사용기한|유통기한|유통일자|EXPIR|EXP\b/i.test(lines[i])) {
+          const mSame = lines[i].match(/\b(20\d{2}[.\-/]\d{1,2}[.\-/]\d{1,2}|\d{1,2}[.\-/]\d{1,2}[.\-/]20\d{2})\b/);
+          if (mSame) { expDate = normYmdDot(mSame[1]); break; }
+          if (lines[i - 1]) {
+            const mPrev = lines[i - 1].match(/\b(20\d{2}[.\-/]\d{1,2}[.\-/]\d{1,2}|\d{1,2}[.\-/]\d{1,2}[.\-/]20\d{2})\b/);
+            if (mPrev && !/제조|PACKING|MFG/i.test(lines[i - 1])) { expDate = normYmdDot(mPrev[1]); break; }
+          }
+          if (lines[i + 1]) {
+            const mNext = lines[i + 1].match(/\b(20\d{2}[.\-/]\d{1,2}[.\-/]\d{1,2}|\d{1,2}[.\-/]\d{1,2}[.\-/]20\d{2})\b/);
+            if (mNext) { expDate = normYmdDot(mNext[1]); break; }
+          }
+        }
+      }
+      if (!expDate && allDatesFound.length >= 2) {
+        expDate = allDatesFound[allDatesFound.length - 1];
+      } else if (!expDate && allDatesFound.length === 1) {
+        expDate = allDatesFound[0];
+      }
+
+      // 4) 로트번호 / Lot no. (예: SGZ, DFB, HHB — 표 중앙정렬로 위/아래 줄에 떨어지는 경우도 대응)
+      const LOT_STOP = new Set(['LOT', 'NO', 'NUMBER', 'QTY', 'EA', 'DATE', 'EXP', 'EXPIRATION', 'PACKING', 'PRODUCT', 'NAME', 'BAR', 'CODE', 'BARCODE', 'PCS']);
+      const pickLotToken = (str) => {
+        const cleaned = String(str || '')
+          .replace(/로트번호|로트|LOT\s*NO\.?|LOT\s*NUMBER|LOT/gi, ' ')
+          .replace(/[^A-Za-z0-9\- ]/g, ' ')
+          .trim()
+          .toUpperCase();
+        const toks = cleaned.split(/\s+/).filter(Boolean);
+        for (const tk of toks) {
+          if (LOT_STOP.has(tk)) continue;
+          if (/^\d{4}$/.test(tk) && (tk.startsWith('20') || tk.startsWith('19'))) continue;
+          if (/^\d{1,4}EA$/.test(tk)) continue;
+          if (/^[A-Z0-9][A-Z0-9\-]{1,14}$/.test(tk) && /[A-Z]/.test(tk)) return tk;
+        }
+        return '';
+      };
+
+      let lot = '';
+      for (let i = 0; i < lines.length; i++) {
+        if (/로트|LOT/i.test(lines[i])) {
+          lot = pickLotToken(lines[i]);
+          if (lot) break;
+          if (lines[i + 1] && !/수량|QTY|바코드|BAR|20\d{2}/i.test(lines[i + 1])) {
+            lot = pickLotToken(lines[i + 1]);
+            if (lot) break;
+          }
+          if (lines[i - 1] && !/사용기한|EXPIR|제조|PACKING|20\d{2}/i.test(lines[i - 1])) {
+            lot = pickLotToken(lines[i - 1]);
+            if (lot) break;
+          }
+        }
+      }
+      // 보조: 사용기한과 수량(EA) 사이에 단독 대문자 2~8자 토큰이 있는 경우
+      if (!lot) {
+        let expIdx = lines.findIndex(l => /사용기한|EXPIR|202\d[.\-/]/i.test(l));
+        let qtyIdx = lines.findIndex(l => /수량|QTY|\d+\s*EA\b/i.test(l));
+        if (expIdx >= 0 && qtyIdx > expIdx) {
+          for (let k = expIdx + 1; k < qtyIdx; k++) {
+            const cand = pickLotToken(lines[k]);
+            if (cand && cand.length >= 2 && cand.length <= 10) { lot = cand; break; }
+          }
+        }
+      }
+
+      // 5) 제품명 / Product Name (한글 제품명 최우선, 없으면 영문 제품명 조합)
+      const headerStopRe = /제조일자|제조일|PACKING\s*DATE|MFG|사용기한|유통기한|유통일자|EXPIRATION|로트번호|LOT\s*NO|수량|\bQTY\b|바코드|BAR\s*CODE|\b20\d{2}[.\-/]\d{1,2}[.\-/]\d{1,2}\b/i;
+      const labelPrefixRe = /^(?:제\s*품\s*명|품\s*목\s*명|상\s*품\s*명|PRODUCT\s*NAME|ITEM\s*NAME)\s*[:.\-_]?\s*/i;
+      const korCandidates = [];
+      const engCandidates = [];
+
+      for (let i = 0; i < lines.length; i++) {
+        const rawL = lines[i];
+        if (headerStopRe.test(rawL)) {
+          if (korCandidates.length > 0 || engCandidates.length > 0) break;
+          continue;
+        }
+        let cleaned = rawL
+          .replace(labelPrefixRe, '')
+          .replace(/(?:제\s*품\s*명|PRODUCT\s*NAME)/gi, '')
+          .replace(/^[:.\-_\s]+|[:.\-_\s]+$/g, '')
+          .trim();
+        if (!cleaned || cleaned.length < 2) continue;
+        if (/^[\d\s.\-/]+$/.test(cleaned)) continue;
+
+        if (/[가-힣]/.test(cleaned)) {
+          // 한글 제품명 앞뒤 표 테두리 찌꺼기 알파벳 1자 제거
+          cleaned = cleaned.replace(/^[A-Za-z]\s+(?=[가-힣])/, '').replace(/\s+[A-Za-z]$/, '').trim();
+          if (cleaned.length >= 2) korCandidates.push(cleaned);
+        } else if (/[A-Za-z]{2,}/.test(cleaned)) {
+          engCandidates.push(cleaned);
+        }
+      }
+
+      let productName = '';
+      if (korCandidates.length > 0) {
+        productName = korCandidates.slice(0, 2).join(' ').replace(/\s+/g, ' ').trim();
+      } else if (engCandidates.length > 0) {
+        productName = engCandidates.slice(0, 2).join(' ').replace(/\s+/g, ' ').trim();
+      }
+
+      return {
+        barcode: barcode,
+        productName: productName,
+        expDate: expDate,
+        lot: lot,
+        packQty: packQty
+      };
+    }
+
+    async function detectBarcodeFromCapturedCanvas(canvasEl) {
+      if (!canvasEl || !('BarcodeDetector' in window)) return '';
+      try {
+        let det = (typeof nativeDetector !== 'undefined' && nativeDetector) ? nativeDetector : null;
+        if (!det) {
+          const supported = await window.BarcodeDetector.getSupportedFormats();
+          const pref = ['ean_13', 'ean_8', 'code_128', 'code_39', 'upc_a', 'upc_e'].filter(f => supported.includes(f));
+          det = new window.BarcodeDetector({ formats: pref.length > 0 ? pref : supported });
+        }
+        const found = await det.detect(canvasEl);
+        if (!found || found.length === 0) return '';
+        const vals = found.map(b => String(b.rawValue || '').trim().toUpperCase()).filter(Boolean);
+        // 로케이션 코드 제외, 880/EAN-13 우선 반환
+        const nonLoc = vals.filter(v => !/^(B?\d+F)-[A-Z0-9]+-[A-Z0-9]+/i.test(v) && !/^B\d{1,2}-\d{1,2}-\d{1,2}$/i.test(v));
+        const ean = nonLoc.find(v => /^(880\d{10}|\d{13})$/.test(v));
+        return ean || nonLoc[0] || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
     async function captureAndReadLabelOcr() {
       if (isOcrRunning) return;
       const statusBox = document.getElementById('ocrStatusBox');
       const snapBtn = document.getElementById('btnRunOcrSnap');
+      const is1FMode = (selectedFloor === '1F' || String(currentAuditLoc || '').startsWith('1F-'));
 
       statusBox.style.display = 'block';
-      statusBox.textContent = '⏳ 라벨 전체 글자 판독 중... (약 1~2초)';
+      statusBox.textContent = is1FMode
+        ? (ocrKorWorkerInstance
+            ? '⏳ 1층 라벨(한글+영문+바코드) 판독 중... (약 1~2초)'
+            : '⏳ 1층 한글+영문 라벨 인식 엔진 로딩 중... (최초 1회 약 3~5초)')
+        : '⏳ 라벨 전체 글자 판독 중... (약 1~2초)';
 
       try {
         if (typeof Tesseract === 'undefined') {
@@ -2131,7 +2334,7 @@
         isOcrRunning = true;
         if (snapBtn) snapBtn.disabled = true;
 
-        // 화면 전체 영역(96% x 94%)을 캡처해 위아래 Product Code와 LOT 번호가 잘리지 않도록 처리
+        // 화면 전체 영역(96% x 94%) 캡처: 원본 캔버스(바코드 인식용) + 대비강조 캔버스(OCR용)
         const vw = video.videoWidth;
         const vh = video.videoHeight;
         const cropW = Math.floor(vw * 0.96);
@@ -2139,16 +2342,24 @@
         const sx = Math.floor((vw - cropW) / 2);
         const sy = Math.floor((vh - cropH) / 2);
 
-        const canvas = document.createElement('canvas');
+        const rawCanvas = document.createElement('canvas');
         const targetW = Math.min(1440, cropW);
         const scale = targetW / cropW;
-        canvas.width = targetW;
-        canvas.height = Math.floor(cropH * scale);
+        rawCanvas.width = targetW;
+        rawCanvas.height = Math.floor(cropH * scale);
+        const rawCtx = rawCanvas.getContext('2d');
+        rawCtx.drawImage(video, sx, sy, cropW, cropH, 0, 0, rawCanvas.width, rawCanvas.height);
 
+        // 1단계: 캡처된 전체 라벨 프레임에서 바코드(EAN-13 등) 즉시 병행 판독
+        const detectedBcPromise = detectBarcodeFromCapturedCanvas(rawCanvas);
+
+        const canvas = document.createElement('canvas');
+        canvas.width = rawCanvas.width;
+        canvas.height = rawCanvas.height;
         const ctx = canvas.getContext('2d');
-        ctx.drawImage(video, sx, sy, cropW, cropH, 0, 0, canvas.width, canvas.height);
+        ctx.drawImage(rawCanvas, 0, 0);
 
-        // 그레이스케일 + 대비 강조 (비닐 포장 반사 보정)
+        // 그레이스케일 + 대비 강조 (비닐 포장 반사 · 박스 음영 보정)
         const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const d = imgData.data;
         for (let i = 0; i < d.length; i += 4) {
@@ -2160,12 +2371,87 @@
         }
         ctx.putImageData(imgData, 0, 0);
 
+        // ================= 1층 전용: 한글+영문 라벨 전체 판독 분기 =================
+        if (is1FMode) {
+          let activeWorker = null;
+          let usedKor = false;
+          try {
+            if (!ocrKorWorkerInstance) {
+              ocrKorWorkerInstance = await Tesseract.createWorker('kor+eng');
+            }
+            activeWorker = ocrKorWorkerInstance;
+            usedKor = true;
+          } catch (korErr) {
+            if (!ocrWorkerInstance) {
+              ocrWorkerInstance = await Tesseract.createWorker('eng');
+            }
+            activeWorker = ocrWorkerInstance;
+          }
+
+          const [ret1F, detectedBc] = await Promise.all([
+            activeWorker.recognize(canvas),
+            detectedBcPromise
+          ]);
+          const text1F = (ret1F && ret1F.data && ret1F.data.text) ? ret1F.data.text : '';
+          const p1f = parse1FBoxLabelOcrFields(text1F, detectedBc);
+
+          const hasAny1F = !!(p1f.barcode || p1f.productName || p1f.expDate || p1f.lot || p1f.packQty > 0);
+          if (!hasAny1F) {
+            statusBox.innerHTML = '⚠️ 1층 라벨 표를 또렷하게 읽지 못했습니다. <b>라벨 표가 화면에 꽉 차도록 가까이 맞춘 뒤</b> 다시 눌러 주세요.';
+            return;
+          }
+
+          const dictHit = p1f.barcode ? lookup1FBarcodeDict(p1f.barcode) : null;
+          const finalBc = p1f.barcode || '';
+          const finalName = (dictHit && dictHit.skuName)
+            ? dictHit.skuName
+            : (p1f.productName || (finalBc ? `미등록 바코드 (${finalBc})` : ''));
+          const finalExp = p1f.expDate || (dictHit ? (dictHit.expDate || '') : '');
+          const finalLot = p1f.lot || (dictHit ? (dictHit.lot || '') : '');
+          const finalPack = p1f.packQty > 0
+            ? p1f.packQty
+            : ((dictHit && Number(dictHit.packQty) > 0) ? Number(dictHit.packQty) : 1);
+
+          stopPhysicalScan(true);
+          playBeep(1550, 0.08);
+
+          addFoundItemEntry({
+            skuId: finalBc,
+            skuName: finalName,
+            lot: finalLot,
+            expDate: finalExp,
+            palletId: '',
+            originLoc: '',
+            packQty: finalPack,
+            actualQty: finalPack,
+            sourceLabel: `🔤 1층 라벨 판독${finalBc ? ' (' + finalBc + ')' : ''}${usedKor ? '' : ' [영문]'}`
+          });
+
+          const summaryParts = [
+            finalBc ? `<b>[${escapeHtml(finalBc)}]</b>` : '<b style="color:#fbbf24;">[바코드 확인]</b>',
+            finalName ? escapeHtml(finalName) : '제품명 입력 필요',
+            finalExp ? `유통 <b>${escapeHtml(finalExp)}</b>` : '',
+            finalLot ? `LOT <b>${escapeHtml(finalLot)}</b>` : '',
+            `입수 <b>${finalPack}EA</b>`
+          ].filter(Boolean);
+
+          statusBox.style.display = 'block';
+          statusBox.innerHTML = `✅ 판독 완료: ${summaryParts.join(' · ')}`;
+          showToast(`🔤 1층 라벨 인식 완료! (입수 ${finalPack}EA · 박스 수만 확인)`);
+          return;
+        }
+
+        // ================= 기존 3층/2층: 영문 품목코드 라벨 판독 =================
         if (!ocrWorkerInstance) {
           ocrWorkerInstance = await Tesseract.createWorker('eng');
         }
-        const ret = await ocrWorkerInstance.recognize(canvas);
+        const [ret, detectedBc3F] = await Promise.all([
+          ocrWorkerInstance.recognize(canvas),
+          detectedBcPromise
+        ]);
         const text = (ret && ret.data && ret.data.text) ? ret.data.text : '';
         const parsed = parseBoxLabelOcrFields(text);
+        if (!parsed.barcodeNum && detectedBc3F) parsed.barcodeNum = detectedBc3F;
 
         if (!parsed.matchedCatalog && !parsed.rawSku && !parsed.barcodeNum) {
           statusBox.innerHTML = '⚠️ 라벨 글자를 또렷하게 읽지 못했습니다. <b>라벨 표 전체가 보이게 맞춘 뒤</b> 다시 눌러주시거나 아래 검색창에 숫자 3자리(예: 150)를 입력해 주세요.';
@@ -2565,23 +2851,29 @@
               </div>
               <button type="button" class="btn-mini" onclick="removeFoundItem(${fIdx})">삭제</button>
             </div>
-            ${(selectedFloor === '1F' || String(it.skuName || '').startsWith('미등록 바코드') || String(it.sourceLabel || '').includes('직접 입력') || String(it.sourceLabel || '').includes('바코드 스캔') || String(it.sourceLabel || '').includes('기억된')) ? `
+            ${(selectedFloor === '1F' || String(it.skuName || '').startsWith('미등록 바코드') || String(it.sourceLabel || '').includes('직접 입력') || String(it.sourceLabel || '').includes('바코드 스캔') || String(it.sourceLabel || '').includes('기억된') || String(it.sourceLabel || '').includes('라벨 판독')) ? `
             <div class="found-1f-fields">
               <div class="found-1f-fld">
-                <label>제품명 (1회 입력 시 바코드·입수량 자동 기억)</label>
+                <label>제품명 (1회 저장 시 바코드·입수량 자동 기억)</label>
                 <input type="text" id="foundName_${fIdx}" value="${escapeHtml(String(it.skuName || '').startsWith('미등록 바코드') ? '' : (it.skuName || ''))}" placeholder="예: 롬앤 쥬시래스팅틴트 36 피치허니비" oninput="updateFoundItemField(${fIdx}, 'skuName', this.value)">
               </div>
-              <div class="found-1f-row3">
+              <div class="found-1f-row">
+                <div class="found-1f-fld">
+                  <label>바코드</label>
+                  <input type="text" id="foundSku_${fIdx}" value="${escapeHtml(it.skuId || '')}" placeholder="8809625249144" oninput="updateFoundItemField(${fIdx}, 'skuId', this.value)">
+                </div>
                 <div class="found-1f-fld">
                   <label>유통일자</label>
                   <input type="text" id="foundExp_${fIdx}" value="${escapeHtml(it.expDate || '')}" placeholder="2027.08.20" oninput="updateFoundItemField(${fIdx}, 'expDate', this.value)">
                 </div>
+              </div>
+              <div class="found-1f-row">
                 <div class="found-1f-fld">
                   <label>LOT</label>
                   <input type="text" id="foundLot_${fIdx}" value="${escapeHtml(it.lot || '')}" placeholder="SGZ" oninput="updateFoundItemField(${fIdx}, 'lot', this.value)">
                 </div>
                 <div class="found-1f-fld">
-                  <label>입수량</label>
+                  <label>입수량 (EA/박스)</label>
                   <input type="number" id="foundPack_${fIdx}" value="${pack}" min="1" placeholder="180" oninput="updateFoundPackQty(${fIdx}, this.value)">
                 </div>
               </div>
@@ -2742,10 +3034,12 @@
 
       // 스캔/검색으로 추가된 실물 품목(교체·혼적·1층 자유실사) 저장
       currentFoundItems.forEach((it, fIdx) => {
+        const skuEl = document.getElementById(`foundSku_${fIdx}`);
         const nameEl = document.getElementById(`foundName_${fIdx}`);
         const lotEl = document.getElementById(`foundLot_${fIdx}`);
         const expEl = document.getElementById(`foundExp_${fIdx}`);
         const packEl = document.getElementById(`foundPack_${fIdx}`);
+        if (skuEl && skuEl.value.trim()) it.skuId = skuEl.value.trim().toUpperCase();
         if (nameEl && nameEl.value.trim()) it.skuName = nameEl.value.trim();
         if (lotEl) it.lot = lotEl.value.trim();
         if (expEl) it.expDate = expEl.value.trim();
@@ -6875,7 +7169,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-19-v41.5-1f-list-export';
+    const APP_BUILD_ID = '2026-12-19-v41.6-1f-label-ocr';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
