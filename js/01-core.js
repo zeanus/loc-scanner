@@ -1,4 +1,4 @@
-// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v41.2-20261217)
+// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v41.4-20261219)
     // =========================================================================
     // ★ 층별 독립 설정 ★
     // =========================================================================
@@ -7,19 +7,17 @@
         name: '1층',
         label: '1F',
         accent: '#0284c7',
-        sample: 'A01-01-01',
+        sample: 'B11-01-16',
         defaultZones: [
-          'A01','A02','A03','A04','A05','A06','A07',
-          'A08','A09','A10','A11','A12','A13','A14',
-          'EVENT','TEMP'
+          'B01','B02','B03','B04','B05','B06',
+          'B07','B08','B09','B10','B11'
         ],
         ranges: [
           { key: 'ALL', label: '전체', test: () => true },
-          { key: 'A1-7', label: 'A01~07', test: z => /^A0?[1-7]$/.test(z) },
-          { key: 'A8-14', label: 'A08~14', test: z => /^A(0?[89]|1[0-4])$/.test(z) },
-          { key: 'FLAT', label: '평치/기타', test: z => !/^A\d+$/.test(z) }
+          { key: 'B1-6', label: 'B01~06', test: z => /^B0?[1-6]$/.test(z) },
+          { key: 'B7-11', label: 'B07~11', test: z => /^B(0?[7-9]|1[0-1])$/.test(z) }
         ],
-        tiers: ['00','01','02','03','04','05']
+        tiers: ['01','02','03','04','05']
       },
       '2F': {
         name: '2층',
@@ -273,13 +271,43 @@
     let lastRawScanCode = '';
     let lastAutoPrefixed = false;
 
+    let _builtIn1FCellsCache = null;
+    function getBuiltIn1FCells() {
+      if (_builtIn1FCellsCache) return _builtIn1FCellsCache;
+      const list = [];
+      for (let z = 1; z <= 11; z++) {
+        const zStr = 'B' + String(z).padStart(2, '0');
+        for (let t = 1; t <= 5; t++) {
+          const tStr = String(t).padStart(2, '0');
+          for (let c = 1; c <= 60; c++) {
+            const cStr = String(c).padStart(2, '0');
+            list.push(`1F-${zStr}-${tStr}-${cStr}`);
+          }
+        }
+      }
+      _builtIn1FCellsCache = list;
+      return list;
+    }
+
+    function normalize1FCellCode(rawNoFloor) {
+      const m = String(rawNoFloor || '').trim().toUpperCase().match(/^B(\d{1,2})-(\d{1,2})-(\d{1,2})$/);
+      if (!m) return String(rawNoFloor || '').trim().toUpperCase();
+      return `B${String(parseInt(m[1], 10)).padStart(2, '0')}-${String(parseInt(m[2], 10)).padStart(2, '0')}-${String(parseInt(m[3], 10)).padStart(2, '0')}`;
+    }
+
     function attachFloorIfMissing(rawCode, fallbackFloor) {
       const clean = String(rawCode || '').trim().toUpperCase();
       if (!clean) return { code: '', autoAdded: false };
       if (FLOOR_PREFIX_REGEX.test(clean)) {
+        if (clean.startsWith('1F-')) {
+          return { code: `1F-${normalize1FCellCode(clean.slice(3))}`, autoAdded: false };
+        }
         return { code: clean, autoAdded: false };
       }
       const fl = (fallbackFloor && FLOOR_CONFIG[fallbackFloor]) ? fallbackFloor : selectedFloor;
+      if (fl === '1F') {
+        return { code: `1F-${normalize1FCellCode(clean)}`, autoAdded: true };
+      }
       return { code: `${fl}-${clean}`, autoAdded: true };
     }
 
@@ -297,8 +325,14 @@
 
       if (rest.length >= 3) {
         zone = rest[0] || '';
-        bay = rest[1] || '';
-        level = rest[2] || '';
+        // v41.4: 1층 B01~B11 선반 체계 = 구역(B01~B11) - 단(01~05) - 셀번호(01~60)
+        if (floor === '1F' && /^B\d+$/i.test(zone)) {
+          level = rest[1] || '';
+          bay = rest[2] || '';
+        } else {
+          bay = rest[1] || '';
+          level = rest[2] || '';
+        }
       } else if (rest.length === 2) {
         zone = rest[0] || '';
         bay = rest[1] || '';
@@ -1139,8 +1173,10 @@
         }
       });
 
-      // 1) WMS 로케이션 마스터 빈자리 목록 반영
-      const masterEmptyList = wmsMasterEmptyByFloor[selectedFloor] || [];
+      // 1) WMS 로케이션 마스터 빈자리 목록 반영 (+ v41.4: 1F 내장 B01~B11 5단x60셀 자동 생성)
+      const masterEmptyList = (selectedFloor === '1F')
+        ? ((wmsMasterEmptyByFloor['1F'] && wmsMasterEmptyByFloor['1F'].length > 0) ? wmsMasterEmptyByFloor['1F'] : getBuiltIn1FCells())
+        : (wmsMasterEmptyByFloor[selectedFloor] || []);
       if (masterEmptyList.length > 0) {
         masterEmptyList.forEach(rawLoc => {
           const upperLoc = String(rawLoc || '').trim().toUpperCase();
@@ -1159,9 +1195,9 @@
               bay: parsed.bay,
               level: parsed.level,
               status: '빈자리',
-              worker: 'WMS마스터',
+              worker: selectedFloor === '1F' ? '1층셀' : 'WMS마스터',
               memo: '',
-              skuSummary: '재고 없음 (빈 로케이션)',
+              skuSummary: selectedFloor === '1F' ? '1층 실사 대기 (B01~B11 · 5단×60셀)' : '재고 없음 (빈 로케이션)',
               sysQty: 0,
               holdQty: 0,
               timestamp: 0,

@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-17-v41.2-putaway-barcode -->
+  <!-- Build: 2026-12-19-v41.4-1f-shelf-audit -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <!-- 바코드 없는 박스라벨(GLMX081 등) 글자 자동 판독용 OCR -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=v41.2-20261217">
+  <link rel="stylesheet" href="./css/app.css?v=v41.4-20261219">
 </head>
 <body>
 
@@ -433,7 +433,11 @@
         </button>
         <button type="button" class="v40-tool-tile" onclick="closeMoreToolsSheet(); downloadAuditExcel()">
           <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span>실사지 엑셀 저장<span class="v40-tool-sub">.xlsx 다운로드</span></span>
+          <span>실사지 엑셀 저장<span class="v40-tool-sub">.xlsx 다운로드 (1F/3F)</span></span>
+        </button>
+        <button type="button" class="v40-tool-tile" onclick="closeMoreToolsSheet(); copyAuditTsvForTransfer()">
+          <svg viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          <span>실사표 전체 복사<span class="v40-tool-sub">엑셀·시트 붙여넣기용</span></span>
         </button>
         <label class="v40-tool-tile">
           <svg viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
@@ -1896,12 +1900,12 @@
     </div>
   </div>
 
-  <script src="./js/01-core.js?v=v41.2-20261217"></script>
-  <script src="./js/02-scanner.js?v=v41.2-20261217"></script>
-  <script src="./js/03-inventory-map.js?v=v41.2-20261217"></script>
-  <script src="./js/04-inbound.js?v=v41.2-20261217"></script>
-  <script src="./js/05-forensic.js?v=v41.2-20261217"></script>
-  <script src="./js/06-shell-ops.js?v=v41.2-20261217"></script>
+  <script src="./js/01-core.js?v=v41.4-20261219"></script>
+  <script src="./js/02-scanner.js?v=v41.4-20261219"></script>
+  <script src="./js/03-inventory-map.js?v=v41.4-20261219"></script>
+  <script src="./js/04-inbound.js?v=v41.4-20261219"></script>
+  <script src="./js/05-forensic.js?v=v41.4-20261219"></script>
+  <script src="./js/06-shell-ops.js?v=v41.4-20261219"></script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
 </body>
 </html>

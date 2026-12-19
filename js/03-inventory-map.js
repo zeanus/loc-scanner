@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.2-20261217)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.4-20261219)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -69,7 +69,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.2 Putaway Barcode`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.4 1F Shelf Audit`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -1235,6 +1235,52 @@
       updateAuditNextButtonLabel(currentAuditLoc);
     }
 
+
+    // ================= v41.4: 1층 자유실사 로컬 바코드 사전 (바코드 -> 제품명/제조/유통 자동 기억) =================
+    const ONE_F_BARCODE_DICT_KEY = 'wms_1f_barcode_dict_v1';
+    function load1FBarcodeDict() {
+      try {
+        const raw = localStorage.getItem(ONE_F_BARCODE_DICT_KEY);
+        const obj = raw ? JSON.parse(raw) : {};
+        return (obj && typeof obj === 'object') ? obj : {};
+      } catch (e) { return {}; }
+    }
+    function save1FBarcodeDictEntry(barcode, skuName, lot, expDate) {
+      const bc = String(barcode || '').trim().toUpperCase();
+      const nm = String(skuName || '').trim();
+      if (!bc || !nm || nm.startsWith('미등록 바코드')) return;
+      try {
+        const dict = load1FBarcodeDict();
+        dict[bc] = {
+          skuName: nm,
+          lot: String(lot || '').trim(),
+          expDate: String(expDate || '').trim(),
+          ts: Date.now()
+        };
+        const keys = Object.keys(dict);
+        if (keys.length > 2000) {
+          keys.sort((a, b) => (dict[a].ts || 0) - (dict[b].ts || 0));
+          keys.slice(0, keys.length - 2000).forEach(k => delete dict[k]);
+        }
+        localStorage.setItem(ONE_F_BARCODE_DICT_KEY, JSON.stringify(dict));
+      } catch (e) {}
+    }
+    function lookup1FBarcodeDict(barcode) {
+      const bc = String(barcode || '').trim().toUpperCase();
+      if (!bc) return null;
+      const dict = load1FBarcodeDict();
+      return dict[bc] || dict[bc.replace(/^0+/, '')] || null;
+    }
+    function strip1FPrefixForExport(locStr) {
+      const s = String(locStr || '').trim().toUpperCase();
+      return s.startsWith('1F-') ? s.slice(3) : s;
+    }
+    function updateFoundItemField(fIdx, field, val) {
+      const it = currentFoundItems[fIdx];
+      if (!it) return;
+      it[field] = String(val || '');
+    }
+
     function openAuditModalForCode(rawCode) {
       stopPhysicalScan(false);
       isModalOpen = true;
@@ -1285,7 +1331,8 @@
       const autoEmptyWrap = document.getElementById('auditAutoEmptyWrap');
 
       if (matchedSys.length === 0) {
-        badge.textContent = '⚠️ 전산재고 없음 (빈 로케이션)';
+        const is1FFreeAudit = (selectedFloor === '1F' || loc.startsWith('1F-'));
+        badge.textContent = is1FFreeAudit ? '🏷️ 1층 자유실사 셀 (바코드·수량 입력)' : '⚠️ 전산재고 없음 (빈 로케이션)';
         swapBtn.style.display = 'none';
         if (autoEmptyWrap) autoEmptyWrap.style.display = 'none';
 
@@ -1293,29 +1340,53 @@
         const prevEmpty = mergedResults.get(emptyKey);
         const initQty = prevEmpty ? Number(prevEmpty.actualQty) : 0;
 
-        container.innerHTML = `
-          <div class="audit-item-box ${initQty === 0 && currentFoundItems.length === 0 ? 'matched' : 'has-diff'}" id="auditBox_0">
-            <div class="audit-item-sku">전산상 등록된 재고가 없는 빈 자리입니다.</div>
-            <div class="audit-item-sub">실제로도 비어 있다면 그대로 <b>[실사 저장]</b>을 누르시고, 물건이 놓여 있다면 위 <b>[➕ 실물 추가]</b>를 눌러 파렛트ID 또는 상품 바코드를 찍어주세요.</div>
-            <div class="audit-sys-bar">
-              <span>전산재고: 0 EA</span>
-              <span class="diff-pill ${initQty === 0 && currentFoundItems.length === 0 ? 'diff-ok' : 'diff-plus'}" id="auditDiff_0">
-                ${currentFoundItems.length > 0 ? `실물 ${currentFoundItems.length}건 발견` : (initQty === 0 ? '빈자리 일치 (0)' : '+' + initQty)}
-              </span>
+        if (is1FFreeAudit) {
+          const short1FLoc = strip1FPrefixForExport(loc);
+          container.innerHTML = `
+            <div class="audit-item-box matched" id="auditBox_0">
+              <div class="audit-item-sku">🏷️ 1층 셀 [${escapeHtml(short1FLoc)}] 자유 실사</div>
+              <div class="audit-item-sub">아래에서 <b>📷 바코드 스캔</b> 또는 직접 입력으로 품목을 추가하세요. 실제로 빈 셀이면 품목 없이 그대로 <b>[⚡ 저장]</b>을 누르면 빈 셀 확인으로 기록됩니다.</div>
+              <div class="audit-sys-bar">
+                <span>등록 품목: <strong>${currentFoundItems.length}건</strong></span>
+                <span class="diff-pill diff-ok" id="auditDiff_0">
+                  ${currentFoundItems.length > 0 ? `실사 ${currentFoundItems.length}건 입력됨` : (prevEmpty ? '빈 셀 확인완료' : '실사 대기')}
+                </span>
+              </div>
+              <input type="hidden" id="auditAct_0" value="${initQty}">
             </div>
-            <input type="hidden" id="auditAct_0" value="${initQty}">
-            <div class="empty-modal-quick-bar">
-              <button type="button" class="btn btn-primary" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '빈자리등록')">📋 빈자리 등록</button>
-              ${(() => {
-                const curItem = allData.find(d => String(d.code || '').toUpperCase() === loc);
-                return (curItem && curItem.status === '선점중')
-                  ? `<button type="button" class="btn btn-amber" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '빈자리')">🔓 선점 해제</button>`
-                  : `<button type="button" class="btn btn-amber" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '선점중')">🏷️ 선점</button>`;
-              })()}
-              <button type="button" class="btn btn-green" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '입고완료')">✅ 입고완료</button>
+          `;
+          // 1층 셀 열자마자 바코드 스캔·검색 패널 자동 펼침 (1탭 단축)
+          const extraWrap = document.getElementById('auditExtraWrap');
+          if (extraWrap) {
+            extraWrap.style.display = 'block';
+            const titleEl = document.getElementById('foundPanelTitle');
+            if (titleEl) titleEl.textContent = '📷 1층 셀 품목 바코드 스캔 / 직접 입력';
+          }
+        } else {
+          container.innerHTML = `
+            <div class="audit-item-box ${initQty === 0 && currentFoundItems.length === 0 ? 'matched' : 'has-diff'}" id="auditBox_0">
+              <div class="audit-item-sku">전산상 등록된 재고가 없는 빈 자리입니다.</div>
+              <div class="audit-item-sub">실제로도 비어 있다면 그대로 <b>[실사 저장]</b>을 누르시고, 물건이 놓여 있다면 위 <b>[➕ 실물 추가]</b>를 눌러 파렛트ID 또는 상품 바코드를 찍어주세요.</div>
+              <div class="audit-sys-bar">
+                <span>전산재고: 0 EA</span>
+                <span class="diff-pill ${initQty === 0 && currentFoundItems.length === 0 ? 'diff-ok' : 'diff-plus'}" id="auditDiff_0">
+                  ${currentFoundItems.length > 0 ? `실물 ${currentFoundItems.length}건 발견` : (initQty === 0 ? '빈자리 일치 (0)' : '+' + initQty)}
+                </span>
+              </div>
+              <input type="hidden" id="auditAct_0" value="${initQty}">
+              <div class="empty-modal-quick-bar">
+                <button type="button" class="btn btn-primary" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '빈자리등록')">📋 빈자리 등록</button>
+                ${(() => {
+                  const curItem = allData.find(d => String(d.code || '').toUpperCase() === loc);
+                  return (curItem && curItem.status === '선점중')
+                    ? `<button type="button" class="btn btn-amber" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '빈자리')">🔓 선점 해제</button>`
+                    : `<button type="button" class="btn btn-amber" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '선점중')">🏷️ 선점</button>`;
+                })()}
+                <button type="button" class="btn btn-green" onclick="quickStatusFromModal('${loc.replace(/'/g, "\\'")}', '입고완료')">✅ 입고완료</button>
+              </div>
             </div>
-          </div>
-        `;
+          `;
+        }
       } else {
         badge.textContent = `🔍 전산 품목 ${matchedSys.length}건 대조`;
         swapBtn.style.display = 'block';
@@ -2115,7 +2186,7 @@
       stopPhysicalScan(true);
 
       // 로케이션 바코드를 실수로 다시 찍은 경우 안내
-      if (/^(B?\d+F)-[A-Z0-9]+-[A-Z0-9]+/i.test(code)) {
+      if (/^(B?\d+F)-[A-Z0-9]+-[A-Z0-9]+/i.test(code) || (selectedFloor === '1F' && /^B\d{1,2}-\d{1,2}-\d{1,2}$/i.test(code))) {
         showToast(`로케이션 코드(${code})가 찍혔습니다. 박스/파렛트 라벨을 찍어주세요.`);
         return;
       }
@@ -2229,19 +2300,22 @@
         }
       }
 
-      // 3순위: 업로드된 전산재고에 없는 신규 바코드 -> 바코드 번호 자동 입력 상태로 추가
+      // 3순위: 1층 로컬 바코드 사전 조회 후 없으면 바코드 번호 자동 입력 상태로 추가
+      const dictHit = lookup1FBarcodeDict(code);
       addFoundItemEntry({
         skuId: code,
-        skuName: `미등록 바코드 (${code})`,
-        lot: '',
-        expDate: '',
+        skuName: dictHit ? dictHit.skuName : `미등록 바코드 (${code})`,
+        lot: dictHit ? (dictHit.lot || '') : '',
+        expDate: dictHit ? (dictHit.expDate || '') : '',
         palletId: '',
         originLoc: '',
         packQty: 1,
         actualQty: 1,
-        sourceLabel: `🆕 미등록 스캔 (${code})`
+        sourceLabel: dictHit ? `💾 기억된 바코드 (${code})` : `🆕 바코드 스캔 (${code})`
       });
-      showToast(`전산에 없는 바코드(${code})입니다. 수량을 입력해 주세요.`);
+      showToast(dictHit
+        ? `💾 자동 매칭: ${dictHit.skuName} (수량 확인)`
+        : `📦 바코드(${code}) 추가됨 · 제품명·유통일·수량을 입력하세요.`);
     }
 
     function selectScannedChoice(kind, code, idx) {
@@ -2389,16 +2463,17 @@
       document.getElementById('foundSearchInput').value = '';
       document.getElementById('foundAcDropdown').classList.remove('open');
 
+      const dictHit = lookup1FBarcodeDict(raw);
       addFoundItemEntry({
         skuId: raw,
-        skuName: raw,
-        lot: '',
-        expDate: '',
+        skuName: dictHit ? dictHit.skuName : raw,
+        lot: dictHit ? (dictHit.lot || '') : '',
+        expDate: dictHit ? (dictHit.expDate || '') : '',
         palletId: '',
         originLoc: '',
         packQty: 1,
         actualQty: 1,
-        sourceLabel: '✏️ 직접 입력'
+        sourceLabel: dictHit ? '💾 기억된 품목' : '✏️ 직접 입력'
       });
     }
 
@@ -2451,6 +2526,23 @@
               </div>
               <button type="button" class="btn-mini" onclick="removeFoundItem(${fIdx})">삭제</button>
             </div>
+            ${(selectedFloor === '1F' || String(it.skuName || '').startsWith('미등록 바코드') || String(it.sourceLabel || '').includes('직접 입력') || String(it.sourceLabel || '').includes('바코드 스캔') || String(it.sourceLabel || '').includes('기억된')) ? `
+            <div class="found-1f-fields">
+              <div class="found-1f-fld">
+                <label>제품명 (1회 입력 시 같은 바코드 자동 기억)</label>
+                <input type="text" id="foundName_${fIdx}" value="${escapeHtml(String(it.skuName || '').startsWith('미등록 바코드') ? '' : (it.skuName || ''))}" placeholder="예: 롬앤 글래스팅 컬러 글로스 S09" oninput="updateFoundItemField(${fIdx}, 'skuName', this.value)">
+              </div>
+              <div class="found-1f-row">
+                <div class="found-1f-fld">
+                  <label>제조일자 / LOT</label>
+                  <input type="text" id="foundLot_${fIdx}" value="${escapeHtml(it.lot || '')}" placeholder="예: 2025-05-17" oninput="updateFoundItemField(${fIdx}, 'lot', this.value)">
+                </div>
+                <div class="found-1f-fld">
+                  <label>유통일자</label>
+                  <input type="text" id="foundExp_${fIdx}" value="${escapeHtml(it.expDate || '')}" placeholder="예: 2028-05-16" oninput="updateFoundItemField(${fIdx}, 'expDate', this.value)">
+                </div>
+              </div>
+            </div>` : ''}
             <div class="calc-grid" style="margin-top:8px;">
               <div class="calc-field">
                 <label>박스 수 (×${pack})</label>
@@ -2605,11 +2697,21 @@
         });
       }
 
-      // 스캔/검색으로 추가된 실물 품목(교체 또는 혼적 발견) 저장
+      // 스캔/검색으로 추가된 실물 품목(교체·혼적·1층 자유실사) 저장
       currentFoundItems.forEach((it, fIdx) => {
+        const nameEl = document.getElementById(`foundName_${fIdx}`);
+        const lotEl = document.getElementById(`foundLot_${fIdx}`);
+        const expEl = document.getElementById(`foundExp_${fIdx}`);
+        if (nameEl && nameEl.value.trim()) it.skuName = nameEl.value.trim();
+        if (lotEl) it.lot = lotEl.value.trim();
+        if (expEl) it.expDate = expEl.value.trim();
+
         const actEl = document.getElementById(`foundAct_${fIdx}`);
         const qty = actEl ? (Number(actEl.value) || 0) : (Number(it.actualQty) || 0);
         if (qty > 0) {
+          if (fl === '1F') {
+            save1FBarcodeDictEntry(it.skuId, it.skuName, it.lot, it.expDate);
+          }
           const baseLot = formatAuditLotForSheet(it.palletId, it.lot);
           const origPart = (it.originLoc && !baseLot.includes(`원위치:${it.originLoc}`)) ? `원위치:${it.originLoc}` : '';
           const lotMemo = [baseLot, origPart].filter(Boolean).join(' / ');
@@ -2618,16 +2720,16 @@
             floor: fl,
             zone: zone,
             loc: loc,
-            type: '전산외발견',
+            type: fl === '1F' ? '1층실사' : '전산외발견',
             skuId: it.skuId,
-            skuName: it.skuName,
+            skuName: it.skuName || it.skuId,
             lot: lotMemo,
             expDate: it.expDate || '',
             packQty: it.packQty || 1,
             sysQty: 0,
             actualQty: qty,
             diffQty: qty,
-            judge: '전산외',
+            judge: fl === '1F' ? '실사완료' : '전산외',
             worker: worker,
             memo: makeItemMemo(it.rowKey, qty),
             isExtra: true,
@@ -2649,11 +2751,9 @@
 
       itemsToSave.forEach(it => auditResultsMap.set(it.rowKey, it));
 
-      // 폰 오프라인 캐시에도 최신 실사결과 즉시 반영
+      // 폰 오프라인 캐시에도 최신 실사결과 즉시 반영 (1층 신규 캐시 포함)
       AuditCacheDB.load(fl).then(cached => {
-        if (cached) {
-          AuditCacheDB.save(fl, cached.rawSysRows || [], Array.from(auditResultsMap.values()));
-        }
+        AuditCacheDB.save(fl, (cached && cached.rawSysRows) ? cached.rawSysRows : [], Array.from(auditResultsMap.values()));
       });
 
       // 실사 수량 0(실물 없음)일 때 [빈자리 현황] 시트에도 자동 연동 등록
@@ -2749,6 +2849,39 @@
 
       const header = ['로케이션', '판정', 'SKU ID', 'SKU명', '제품LOT(파렛트ID)', '입고LOT', '전산수량', '실사수량', '오차', '실사자', '메모'].join('\t');
       copyToClipboard(header + '\n' + rows.join('\n'), `오차·추가 ${rows.length}건 복사 완료! 엑셀에 붙여넣으세요.`);
+    }
+
+
+    function copyAuditTsvForTransfer() {
+      const merged = getMergedAuditMap();
+      const rows = [];
+      merged.forEach(it => {
+        if (it.floor !== selectedFloor) return;
+        if (selectedZones.size > 0 && !selectedZones.has(it.zone)) return;
+        rows.push(it);
+      });
+      if (rows.length === 0) {
+        showToast(`복사할 ${selectedFloor} 실사 기록이 아직 없습니다.`);
+        return;
+      }
+      rows.sort((a, b) => compareLocZoneTierBay(a.loc, b.loc) || String(a.skuId || '').localeCompare(String(b.skuId || '')));
+      const header = ['로케이션', '바코드/SKU', '제품명', '제조일자/LOT', '유통일자', '실사수량', '구분', '실사자', '메모'].join('\t');
+      const body = rows.map(it => {
+        const isEmp = (!it.isExtra && it.skuId === 'EMPTY');
+        const locOut = (selectedFloor === '1F') ? strip1FPrefixForExport(it.loc) : (it.loc || '');
+        return [
+          locOut,
+          isEmp ? '' : (it.skuId || ''),
+          isEmp ? '(빈 셀 확인)' : (it.skuName || ''),
+          isEmp ? '' : (it.lot || ''),
+          isEmp ? '' : (it.expDate || ''),
+          Number(it.actualQty) || 0,
+          isEmp ? '빈셀' : (it.judge || '실사완료'),
+          it.worker || '',
+          stripSecondCheckTags(it.memo || '')
+        ].join('\t');
+      });
+      copyToClipboard(header + '\n' + body.join('\n'), `📋 ${selectedFloor} 실사표 ${rows.length}건 복사 완료! 엑셀·시트에 바로 붙여넣으세요.`);
     }
 
     function compareLocZoneTierBay(locA, locB) {
@@ -2942,6 +3075,63 @@
       diffRows.sort((a, b) => compareLocZoneTierBay(a['로케이션'], b['로케이션']));
 
       const wb = XLSX.utils.book_new();
+
+      if (selectedFloor === '1F') {
+        const oneFAoa = [
+          ['순번', '로케이션', '바코드', '제품명', '제조일자/LOT', '유통일자', '실사수량(EA)', '구분', '실사자', '메모', '실사일시']
+        ];
+        const audited1FRows = [];
+        merged.forEach(it => {
+          if (it.floor !== '1F') return;
+          if (selectedZones.size > 0 && !selectedZones.has(it.zone)) return;
+          audited1FRows.push(it);
+        });
+        audited1FRows.sort((a, b) => compareLocZoneTierBay(a.loc, b.loc) || String(a.skuId || '').localeCompare(String(b.skuId || '')));
+        let s1 = 1;
+        audited1FRows.forEach(it => {
+          const isEmp = (!it.isExtra && it.skuId === 'EMPTY');
+          const dtStr = it.ts ? new Date(it.ts).toLocaleString('ko-KR') : '';
+          oneFAoa.push([
+            s1++,
+            strip1FPrefixForExport(it.loc),
+            isEmp ? '' : (it.skuId || ''),
+            isEmp ? '(빈 셀 확인)' : (it.skuName || ''),
+            isEmp ? '' : (it.lot || ''),
+            isEmp ? '' : (it.expDate || ''),
+            Number(it.actualQty) || 0,
+            isEmp ? '빈셀' : (it.judge || '실사완료'),
+            it.worker || '',
+            stripSecondCheckTags(it.memo || ''),
+            dtStr
+          ]);
+        });
+        if (oneFAoa.length === 1) {
+          oneFAoa.push(['', '아직 저장된 1층 실사 기록이 없습니다.', '', '', '', '', '', '', '', '', '']);
+        }
+        const ws1F = XLSX.utils.aoa_to_sheet(oneFAoa);
+        ws1F['!cols'] = [
+          { wch: 6 }, { wch: 13 }, { wch: 16 }, { wch: 42 }, { wch: 14 },
+          { wch: 13 }, { wch: 12 }, { wch: 10 }, { wch: 11 }, { wch: 22 }, { wch: 19 }
+        ];
+        XLSX.utils.book_append_sheet(wb, ws1F, '1층_실사결과');
+
+        // 전체 셀 현황 시트(B01~B11)도 보조로 첨부하되 로케이션은 B11-01-16 형식으로 정리
+        const cleanFormAoa = formAoa.map((r, ri) => ri >= 2 ? [r[0], strip1FPrefixForExport(r[1]), ...r.slice(2)] : r);
+        const wsAll1F = XLSX.utils.aoa_to_sheet(cleanFormAoa);
+        wsAll1F['!cols'] = [
+          { wch: 6 }, { wch: 13 }, { wch: 16 }, { wch: 14 }, { wch: 12 },
+          { wch: 42 }, { wch: 9 }, { wch: 12 }, { wch: 11 }, { wch: 11 },
+          { wch: 9 }, { wch: 10 }, { wch: 11 }, { wch: 20 }
+        ];
+        XLSX.utils.book_append_sheet(wb, wsAll1F, '1층_전체셀_현황');
+
+        const now1 = new Date();
+        const st1 = `${now1.getFullYear()}${String(now1.getMonth() + 1).padStart(2, '0')}${String(now1.getDate()).padStart(2, '0')}_${String(now1.getHours()).padStart(2, '0')}${String(now1.getMinutes()).padStart(2, '0')}`;
+        const zSuf1 = selectedZones.size === 1 ? `_${Array.from(selectedZones)[0]}` : '';
+        XLSX.writeFile(wb, `1층_재고실사${zSuf1}_${st1}.xlsx`);
+        showToast(`📥 1층 실사 엑셀 저장 완료! (실사 기록 ${audited1FRows.length}건)`);
+        return;
+      }
 
       const wsForm = XLSX.utils.aoa_to_sheet(formAoa);
       wsForm['!merges'] = [{ s: { r: 0, c: 0 }, e: { r: 0, c: 9 } }];
@@ -5711,7 +5901,17 @@
       let topTxt = '빈';
       let subTxt = '';
 
-      if (isWarn) {
+      if (selectedFloor === '1F' && aInfo && (aInfo.state === 'EXTRA' || aInfo.state === 'MATCH')) {
+        cls = 'st-1f-done';
+        if (aInfo.state === 'EXTRA') {
+          topTxt = '실사✓';
+          const aq1 = Number(aInfo.actQty) || 0;
+          subTxt = aq1 >= 1000 ? `${(aq1 / 1000).toFixed(1)}k` : `${aq1}`;
+        } else {
+          topTxt = '✓빈';
+          subTxt = '0';
+        }
+      } else if (isWarn) {
         cls = 'st-warn';
         if (aInfo && (aInfo.state === 'DIFF' || aInfo.state === 'EXTRA')) {
           topTxt = '오차';
@@ -5877,6 +6077,34 @@
     }
 
     function render3FFloorPlanHtml(curZone, partnerZone) {
+      if (selectedFloor === '1F') {
+        const zones1F = (FLOOR_CONFIG['1F'] && FLOOR_CONFIG['1F'].defaultZones) || [];
+        const doneByZone = new Map();
+        auditStateByLocMap.forEach((aInfo, locKey) => {
+          if (!locKey.startsWith('1F-') || !aInfo || aInfo.state === 'TODO') return;
+          const z = normalizeZone(parseCodeParts(locKey, '1F').zone);
+          doneByZone.set(z, (doneByZone.get(z) || 0) + 1);
+        });
+        let totalDone1F = 0;
+        doneByZone.forEach(v => { totalDone1F += v; });
+        const btns1F = zones1F.map(z => {
+          const cnt = doneByZone.get(z) || 0;
+          const cls = ['fp-1f-btn', z === curZone ? 'fp-active' : '', cnt > 0 ? 'has-done' : ''].filter(Boolean).join(' ');
+          return `<button type="button" class="${cls}" onclick="selectMapZone('${z}')">
+            <span class="fp-name">${z}</span>
+            <span class="fp-cnt">${cnt > 0 ? '✓' + cnt : '300'}</span>
+          </button>`;
+        }).join('');
+        return `
+          <div class="floorplan-card">
+            <div class="floorplan-head">
+              <span class="floorplan-title">🏢 1층 구역 선택 (B01~B11 · 5단×60셀)</span>
+              <span style="font-size:10.5px; font-weight:800; color:#6ee7b7;">실사완료 ${totalDone1F.toLocaleString()}셀</span>
+            </div>
+            <div class="fp-1f-strip" id="floorPlanScroll">${btns1F}</div>
+          </div>
+        `;
+      }
       if (selectedFloor !== '3F') return '';
       const zoneCounts = buildZoneCounts();
       const zoneAuditMap = mapAuditHeatmap ? buildZoneAuditStatsMap() : null;
@@ -6168,7 +6396,7 @@
         }).join('');
       };
 
-      const bayHeaderRow = `<tr><th class="rm-sticky-col">단\\열</th>` +
+      const bayHeaderRow = `<tr><th class="rm-sticky-col">${selectedFloor === '1F' ? '단\\셀' : '단\\열'}</th>` +
         colSpecs.map(col => col.isGap
           ? `<th class="rm-gap-col" title="열 단절(벽/기둥)"></th>`
           : `<th class="rm-bay-th">${col.label}</th>`
@@ -6227,7 +6455,7 @@
         <div class="rackmap-card">
           <div class="rm-head">
             <div class="rm-title">${titleBadge} ${g33Hint}</div>
-            <span style="font-size:11px; font-weight:700; color:#94a3b8;">${orderedBays.length}열 · ${dirHint}</span>
+            <span style="font-size:11px; font-weight:700; color:#94a3b8;">${orderedBays.length}${selectedFloor === '1F' ? '셀' : '열'} · ${dirHint}</span>
           </div>
 
           <div class="rm-controls">
@@ -6525,7 +6753,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-17-v41.2-putaway-barcode';
+    const APP_BUILD_ID = '2026-12-19-v41.4-1f-shelf-audit';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';

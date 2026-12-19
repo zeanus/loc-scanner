@@ -1,4 +1,4 @@
-/* WMS Inventory & Location Scanner Stylesheet (v41.2-20261217) */
+/* WMS Inventory & Location Scanner Stylesheet (v41.4-20261219) */
     :root {
       --primary: #2563eb;
       --floor-accent: #2563eb;
@@ -4327,4 +4327,92 @@
   font-weight: 900;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
   cursor: pointer;
+}
+
+/* =========================================================================
+   v41.4 1F SHELF AUDIT (B01~B11 x 5 Tiers x 60 Cells) INLINE FIELDS & MAP BAR
+   ========================================================================= */
+.found-1f-fields {
+  margin-top: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 8px;
+  border-radius: 8px;
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid #334155;
+}
+.found-1f-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.found-1f-fld label {
+  display: block;
+  font-size: 10px;
+  font-weight: 800;
+  color: #94a3b8;
+  margin-bottom: 2px;
+}
+.found-1f-fld input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 6px 8px;
+  border-radius: 6px;
+  border: 1px solid #475569;
+  background: #0b1120;
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 700;
+}
+.found-1f-fld input:focus {
+  outline: none;
+  border-color: #38bdf8;
+}
+.fp-1f-strip {
+  display: flex;
+  gap: 5px;
+  overflow-x: auto;
+  padding: 2px 0 4px 0;
+  -webkit-overflow-scrolling: touch;
+}
+.fp-1f-btn {
+  flex: 0 0 auto;
+  min-width: 50px;
+  padding: 6px 7px;
+  border-radius: 8px;
+  border: 1px solid #334155;
+  background: #0f172a;
+  color: #cbd5e1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  cursor: pointer;
+}
+.fp-1f-btn.fp-active {
+  background: rgba(2, 132, 199, 0.28);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.fp-1f-btn .fp-name {
+  font-size: 12px;
+  font-weight: 900;
+}
+.fp-1f-btn .fp-cnt {
+  font-size: 10px;
+  font-weight: 800;
+  padding: 1px 5px;
+  border-radius: 99px;
+  background: #1e293b;
+  color: #94a3b8;
+}
+.fp-1f-btn.has-done .fp-cnt {
+  background: rgba(16, 185, 129, 0.22);
+  color: #6ee7b7;
+}
+.rm-cell.st-1f-done {
+  background: linear-gradient(180deg, rgba(16, 185, 129, 0.28), rgba(6, 95, 70, 0.52)) !important;
+  border-color: #34d399 !important;
+  color: #ecfdf5 !important;
 }
