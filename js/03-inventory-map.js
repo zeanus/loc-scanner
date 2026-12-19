@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.6-20261219)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.8-20261219)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -58,7 +58,12 @@
           auditResultsMap = new Map();
           (auditJson.results || []).forEach(item => {
             if (item && item.rowKey) {
-              auditResultsMap.set(String(item.rowKey), item);
+              if (item.judge === '삭제') return;
+              const rkStr = String(item.rowKey);
+              if (!item.isExtra && (rkStr.includes('|EXTRA|') || item.type === '1층실사' || item.type === '전산외발견' || item.judge === '전산외' || item.judge === '실사완료')) {
+                item.isExtra = true;
+              }
+              auditResultsMap.set(rkStr, item);
               if (silent && item.loc && !prevDoneLocs.has(item.loc)) {
                 newlyCompletedLocs.add(item.loc);
               }
@@ -69,7 +74,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.6 1F Label OCR`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.8 1F Edit+OCR`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -925,11 +930,13 @@
         if (task.payload && task.payload.action === 'saveAudit' && Array.isArray(task.payload.items)) {
           task.payload.items.forEach(it => {
             if (it && it.rowKey) {
-              merged.set(String(it.rowKey), it);
+              if (it.judge === '삭제') merged.delete(String(it.rowKey));
+              else merged.set(String(it.rowKey), it);
             }
           });
         }
       });
+      merged.forEach((v, k) => { if (v && v.judge === '삭제') merged.delete(k); });
       return merged;
     }
 
@@ -1339,13 +1346,22 @@
       currentAuditModalRows = matchedSys;
       currentMultiLotGroups = [];
 
-      // 이 로케이션에 이미 저장된 전산외/교체 실물 품목 복원
+      // 이 로케이션에 이미 저장된 전산외/교체/1층 자유실사 품목 복원 (v41.7: 서버 재조회 후 isExtra 누락 방어)
       currentFoundItems = [];
       let savedMemo = '';
       mergedResults.forEach(res => {
-        if (res.loc === loc) {
+        if (String(res.loc || '').trim().toUpperCase() === loc) {
+          if (res.judge === '삭제') return;
           if (res.memo && !savedMemo) savedMemo = res.memo;
-          if (res.isExtra) {
+          const rk = String(res.rowKey || '');
+          const isExtraEntry = !!(
+            res.isExtra ||
+            rk.includes('|EXTRA|') ||
+            res.type === '1층실사' ||
+            res.type === '전산외발견' ||
+            (matchedSys.length === 0 && res.skuId && res.skuId !== 'EMPTY')
+          );
+          if (isExtraEntry) {
             currentFoundItems.push({
               rowKey: res.rowKey,
               skuId: res.skuId,
@@ -1356,7 +1372,7 @@
               originLoc: res.originLoc || '',
               packQty: Number(res.packQty) || 1,
               actualQty: Number(res.actualQty) || 0,
-              sourceLabel: res.sourceLabel || ''
+              sourceLabel: res.sourceLabel || (res.type === '1층실사' ? '🏷️ 1층 저장됨' : '실물 발견')
             });
           }
         }
@@ -1612,6 +1628,7 @@
       }
 
       const recheckBanner = document.getElementById('auditRecheckBanner');
+      const is1FModal = (selectedFloor === '1F' || loc.startsWith('1F-'));
       currentAuditCanRecheck = (hasPrevDiffOrExtra || !!prevSecondInfo);
       if (recheckBanner) {
         if (prevSecondInfo) {
@@ -1619,20 +1636,28 @@
           recheckBanner.innerHTML = `
             <div>✅ 2차 재검수 확정 완료 (1차: ${prevSecondInfo.firstQty !== null ? prevSecondInfo.firstQty.toLocaleString() : '-'}EA → 2차: ${prevSecondInfo.secondQty.toLocaleString()}EA · 검수자: ${escapeHtml(prevSecondInfo.secondWorker || prevFirstWorker || '-')})</div>
             <label class="recheck-opt-row">
-              <input type="checkbox" id="chkSecondConfirm" checked onchange="syncRecheckSaveBtnLabels()">
-              <span>2차 검수 확정 상태 유지/재저장</span>
+              <input type="checkbox" id="chkSecondConfirm" ${is1FModal ? '' : 'checked'} onchange="syncRecheckSaveBtnLabels()">
+              <span>${is1FModal ? '2차 검수 확정으로 저장 (체크 해제 시 1차 실사 값 직접 수정)' : '2차 검수 확정 상태 유지/재저장 (1차 수정 시 체크 해제)'}</span>
             </label>
           `;
         } else if (hasPrevDiffOrExtra) {
           const sumTxt = prevFirstSummary.slice(0, 2).join(', ');
           recheckBanner.className = 'recheck-banner pending';
-          recheckBanner.innerHTML = `
-            <div>⚠️ 1차 오차·추가 발생 건 (1차 검수자: ${escapeHtml(prevFirstWorker || '-')}${sumTxt ? ' · ' + escapeHtml(sumTxt) : ''})</div>
-            <label class="recheck-opt-row">
-              <input type="checkbox" id="chkSecondConfirm" checked onchange="syncRecheckSaveBtnLabels()">
-              <span><strong>✅ 2차 검수 확정으로 저장</strong> (재고실사지 [2차 검수] 열에 자동 반영)</span>
-            </label>
-          `;
+          recheckBanner.innerHTML = is1FModal
+            ? `
+              <div>✏️ 1차 실사 저장됨 (${escapeHtml(prevFirstWorker || '-')}${sumTxt ? ' · ' + escapeHtml(sumTxt) : ''}) — 아래 카드 수정 후 <b>[⚡ 저장]</b>하면 1차 값이 바로 덮어쓰입니다.</div>
+              <label class="recheck-opt-row">
+                <input type="checkbox" id="chkSecondConfirm" onchange="syncRecheckSaveBtnLabels()">
+                <span>2차 검수 확정으로 별도 기록할 때만 체크 (체크 시 [2차] 열에 반영)</span>
+              </label>
+            `
+            : `
+              <div>⚠️ 1차 오차·추가 발생 건 (1차 검수자: ${escapeHtml(prevFirstWorker || '-')}${sumTxt ? ' · ' + escapeHtml(sumTxt) : ''})</div>
+              <label class="recheck-opt-row">
+                <input type="checkbox" id="chkSecondConfirm" checked onchange="syncRecheckSaveBtnLabels()">
+                <span><strong>✅ 2차 검수 확정으로 저장</strong> (1차 값 수정 시 이 체크를 해제하세요)</span>
+              </label>
+            `;
         } else {
           recheckBanner.className = 'recheck-banner';
           recheckBanner.innerHTML = '';
@@ -2126,7 +2151,7 @@
       };
     }
 
-    // ================= v41.6: 1층 롬앤/아시아 박스 라벨 전용 한글+영문 OCR 파서 =================
+    // ================= v41.8: 1층 롬앤/아시아 박스 라벨 전용 한글+영문 OCR 파서 (열분리·오인식 보강) =================
     function parse1FBoxLabelOcrFields(rawText, detectedBarcode) {
       const text = String(rawText || '');
       const lines = text.split(/\r?\n/)
@@ -2137,20 +2162,30 @@
       const cleanDetected = String(detectedBarcode || '').replace(/\s+/g, '').trim().toUpperCase();
       const barcode = cleanDetected || extractSpacedBarcodeFromText(text);
 
-      // 2) 입수량 (예: 180EA, 180 EA, 수량 / Qty 행 숫자)
-      let packQty = 0;
-      const eaM = text.toUpperCase().match(/(?:^|[^\d])(\d{1,4})\s*(?:EA|PCS)\b/);
-      if (eaM) {
-        packQty = parseInt(eaM[1], 10) || 0;
-      }
+      // 2) 입수량 추출 헬퍼 (180EA, 18OEA, 180FA, 180개, 180바 등 OCR 오인식 보정)
+      const extractQty1F = (src) => {
+        const up = String(src || '').replace(/[|｜\[\](){}_]+/g, ' ').toUpperCase();
+        const fixed = up.replace(/(^|[^\w])([0-9OIL]{1,4})\s*(?:EA|FA|E4|CA|BA|GA|PCS|PC)(?=$|[^A-Z0-9])/g, (_, p1, numStr) => {
+          const cleanNum = numStr.replace(/O/g, '0').replace(/[IL]/g, '1');
+          return `${p1}${cleanNum}EA`;
+        });
+        const mEa = fixed.match(/(?:^|[^\d])(\d{1,4})\s*(?:EA|개|입|바)(?=$|[^A-Z0-9가-힣])/);
+        if (mEa) {
+          const v = parseInt(mEa[1], 10) || 0;
+          if (v >= 1 && v <= 9999 && !(v >= 2020 && v <= 2035)) return v;
+        }
+        return 0;
+      };
+
+      let packQty = extractQty1F(text);
       if (!packQty) {
         for (let i = 0; i < lines.length; i++) {
           if (/수량|QTY/i.test(lines[i])) {
-            const mSame = lines[i].match(/(?:^|[^\d])(\d{1,4})(?:\s*(?:EA|개))?(?:[^\d]|$)/i);
-            if (mSame) { packQty = parseInt(mSame[1], 10) || 0; break; }
-            if (lines[i + 1]) {
-              const mNext = lines[i + 1].match(/^(\d{1,4})\b/);
-              if (mNext) { packQty = parseInt(mNext[1], 10) || 0; break; }
+            const nums = (lines[i].match(/\b(\d{1,4})\b/g) || []).map(Number).filter(v => v >= 1 && v <= 9999 && !(v >= 2020 && v <= 2035));
+            if (nums.length > 0) { packQty = nums[nums.length - 1]; break; }
+            if (lines[i + 1] && !/바코드|BAR|20\d{2}/i.test(lines[i + 1])) {
+              const nums2 = (lines[i + 1].match(/\b(\d{1,4})\b/g) || []).map(Number).filter(v => v >= 1 && v <= 9999 && !(v >= 2020 && v <= 2035));
+              if (nums2.length > 0) { packQty = nums2[0]; break; }
             }
           }
         }
@@ -2194,8 +2229,13 @@
         expDate = allDatesFound[0];
       }
 
-      // 4) 로트번호 / Lot no. (예: SGZ, DFB, HHB — 표 중앙정렬로 위/아래 줄에 떨어지는 경우도 대응)
-      const LOT_STOP = new Set(['LOT', 'NO', 'NUMBER', 'QTY', 'EA', 'DATE', 'EXP', 'EXPIRATION', 'PACKING', 'PRODUCT', 'NAME', 'BAR', 'CODE', 'BARCODE', 'PCS']);
+      // 4) 로트번호 / Lot no. + 열분리 시퀀스 폴백 (마지막 날짜 행 아래 1~4줄에서 LOT·입수량 순차 추출)
+      const LOT_STOP = new Set([
+        'LOT', 'NO', 'NUMBER', 'QTY', 'EA', 'PCS', 'PC', 'DATE', 'EXP', 'EXPIRATION',
+        'PACKING', 'MFG', 'PRODUCT', 'NAME', 'ITEM', 'BAR', 'CODE', 'BARCODE', 'BOX',
+        'PACK', 'UNIT', 'TOTAL', 'ROM', 'ND', 'ROMAND', 'TINT', 'JUICY', 'LASTING',
+        'MADE', 'KOREA', 'IN', 'THE', 'OF', 'AND', 'FOR', 'NET', 'WT', 'NO1', 'NO2'
+      ]);
       const pickLotToken = (str) => {
         const cleaned = String(str || '')
           .replace(/로트번호|로트|LOT\s*NO\.?|LOT\s*NUMBER|LOT/gi, ' ')
@@ -2206,8 +2246,9 @@
         for (const tk of toks) {
           if (LOT_STOP.has(tk)) continue;
           if (/^\d{4}$/.test(tk) && (tk.startsWith('20') || tk.startsWith('19'))) continue;
-          if (/^\d{1,4}EA$/.test(tk)) continue;
-          if (/^[A-Z0-9][A-Z0-9\-]{1,14}$/.test(tk) && /[A-Z]/.test(tk)) return tk;
+          if (/^\d{1,4}(?:EA|FA|E4|PCS|PC|ML|G|MG)$/.test(tk)) continue;
+          if (/^880\d+$/.test(tk) || /^\d{6,}$/.test(tk)) continue;
+          if (/^[A-Z0-9][A-Z0-9\-]{1,13}$/.test(tk) && /[A-Z]/.test(tk)) return tk;
         }
         return '';
       };
@@ -2227,14 +2268,35 @@
           }
         }
       }
-      // 보조: 사용기한과 수량(EA) 사이에 단독 대문자 2~8자 토큰이 있는 경우
-      if (!lot) {
-        let expIdx = lines.findIndex(l => /사용기한|EXPIR|202\d[.\-/]/i.test(l));
-        let qtyIdx = lines.findIndex(l => /수량|QTY|\d+\s*EA\b/i.test(l));
-        if (expIdx >= 0 && qtyIdx > expIdx) {
-          for (let k = expIdx + 1; k < qtyIdx; k++) {
-            const cand = pickLotToken(lines[k]);
-            if (cand && cand.length >= 2 && cand.length <= 10) { lot = cand; break; }
+
+      // 표가 왼쪽 열 / 오른쪽 열로 나뉘어 읽힌 경우: 마지막 날짜 값(예: 2027.08.20) 바로 아래 1~4줄에서 LOT & 입수량 추출
+      let lastDateIdx = -1;
+      for (let i = 0; i < lines.length; i++) {
+        if (/\b(20\d{2}[.\-/]\d{1,2}[.\-/]\d{1,2}|\d{1,2}[.\-/]\d{1,2}[.\-/]20\d{2})\b/.test(lines[i])) {
+          lastDateIdx = i;
+        }
+      }
+      if (lastDateIdx >= 0) {
+        for (let k = lastDateIdx + 1; k < Math.min(lines.length, lastDateIdx + 5); k++) {
+          const ln = lines[k];
+          if (/바코드|BAR\s*CODE/i.test(ln) || extractSpacedBarcodeFromText(ln)) break;
+          const qLine = extractQty1F(ln);
+          if (!lot && !qLine) {
+            const cand = pickLotToken(ln);
+            if (cand && cand.length >= 2 && cand.length <= 10) {
+              lot = cand;
+              continue;
+            }
+          }
+          if (!packQty) {
+            if (qLine) { packQty = qLine; continue; }
+            const mPure = ln.match(/^\s*(\d{1,4})\s*[A-Za-z가-힣]{0,2}\s*$/);
+            if (mPure) {
+              const v = parseInt(mPure[1], 10) || 0;
+              if (v >= 2 && v <= 5000 && !(v >= 2020 && v <= 2035)) {
+                packQty = v;
+              }
+            }
           }
         }
       }
@@ -3080,10 +3142,32 @@
         }
       });
 
-      // 기존에 이 로케이션에 있던 이전 전산외발견 항목 중 삭제된 항목 정리
+      // 기존에 이 로케이션에 있던 이전 전산외발견/1층실사 항목 중 삭제된 항목 정리 + 서버 동기화 삭제(tombstone) 전송
       const keptKeys = new Set(itemsToSave.map(x => x.rowKey));
+      const deletedServerItems = [];
       auditResultsMap.forEach((val, k) => {
-        if (val.loc === loc && val.isExtra && !keptKeys.has(k)) {
+        const isEx = !!(val.isExtra || String(k).includes('|EXTRA|') || val.type === '1층실사');
+        if (String(val.loc || '').trim().toUpperCase() === loc && isEx && !keptKeys.has(k)) {
+          deletedServerItems.push({
+            rowKey: k,
+            floor: fl,
+            zone: zone,
+            loc: loc,
+            type: val.type || (fl === '1F' ? '1층실사' : '전산외발견'),
+            skuId: val.skuId || '',
+            skuName: val.skuName || '',
+            lot: val.lot || '',
+            expDate: val.expDate || '',
+            packQty: Number(val.packQty) || 1,
+            sysQty: 0,
+            actualQty: 0,
+            diffQty: 0,
+            judge: '삭제',
+            worker: worker,
+            memo: '앱에서 삭제됨',
+            isExtra: true,
+            ts: nowTs
+          });
           auditResultsMap.delete(k);
         }
       });
@@ -3118,7 +3202,7 @@
         payload: {
           action: 'saveAudit',
           floor: fl,
-          items: itemsToSave
+          items: itemsToSave.concat(deletedServerItems)
         }
       });
 
@@ -7169,7 +7253,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-19-v41.6-1f-label-ocr';
+    const APP_BUILD_ID = '2026-12-19-v41.8-1f-edit-del-ocr';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';

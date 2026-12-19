@@ -1,4 +1,4 @@
-// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v41.6-20261219)
+// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v41.8-20261219)
     // =========================================================================
     // ★ 층별 독립 설정 ★
     // =========================================================================
@@ -673,7 +673,14 @@
       auditSysRows = hydrateAuditSysRows(cached.rawSysRows, floor);
       auditResultsMap = new Map();
       (cached.resultsArray || []).forEach(item => {
-        if (item && item.rowKey) auditResultsMap.set(String(item.rowKey), item);
+        if (item && item.rowKey) {
+          if (item.judge === '삭제') return;
+          const rkStr = String(item.rowKey);
+          if (!item.isExtra && (rkStr.includes('|EXTRA|') || item.type === '1층실사' || item.type === '전산외발견' || item.judge === '전산외' || item.judge === '실사완료')) {
+            item.isExtra = true;
+          }
+          auditResultsMap.set(rkStr, item);
+        }
       });
       buildAuditLookupIndexes();
       const dt = new Date(cached.savedAt || Date.now());
