@@ -1,4 +1,4 @@
-// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v41.4-20261219)
+// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v41.5-20261219)
     // =========================================================================
     // ★ 층별 독립 설정 ★
     // =========================================================================
@@ -7,7 +7,7 @@
         name: '1층',
         label: '1F',
         accent: '#0284c7',
-        sample: 'B11-01-16',
+        sample: 'B11-00-09',
         defaultZones: [
           'B01','B02','B03','B04','B05','B06',
           'B07','B08','B09','B10','B11'
@@ -17,7 +17,7 @@
           { key: 'B1-6', label: 'B01~06', test: z => /^B0?[1-6]$/.test(z) },
           { key: 'B7-11', label: 'B07~11', test: z => /^B(0?[7-9]|1[0-1])$/.test(z) }
         ],
-        tiers: ['01','02','03','04','05']
+        tiers: ['00','01','02','03','04','05']
       },
       '2F': {
         name: '2층',
@@ -277,7 +277,7 @@
       const list = [];
       for (let z = 1; z <= 11; z++) {
         const zStr = 'B' + String(z).padStart(2, '0');
-        for (let t = 1; t <= 5; t++) {
+        for (let t = 0; t <= 5; t++) {
           const tStr = String(t).padStart(2, '0');
           for (let c = 1; c <= 60; c++) {
             const cStr = String(c).padStart(2, '0');
@@ -1197,7 +1197,7 @@
               status: '빈자리',
               worker: selectedFloor === '1F' ? '1층셀' : 'WMS마스터',
               memo: '',
-              skuSummary: selectedFloor === '1F' ? '1층 실사 대기 (B01~B11 · 5단×60셀)' : '재고 없음 (빈 로케이션)',
+              skuSummary: selectedFloor === '1F' ? '1층 실사 대기 (B01~B11 · 00~05단×60셀)' : '재고 없음 (빈 로케이션)',
               sysQty: 0,
               holdQty: 0,
               timestamp: 0,

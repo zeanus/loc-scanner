@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.4-20261219)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.5-20261219)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -69,7 +69,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.4 1F Shelf Audit`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.5 1F List Export`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -1245,7 +1245,7 @@
         return (obj && typeof obj === 'object') ? obj : {};
       } catch (e) { return {}; }
     }
-    function save1FBarcodeDictEntry(barcode, skuName, lot, expDate) {
+    function save1FBarcodeDictEntry(barcode, skuName, lot, expDate, packQty) {
       const bc = String(barcode || '').trim().toUpperCase();
       const nm = String(skuName || '').trim();
       if (!bc || !nm || nm.startsWith('미등록 바코드')) return;
@@ -1255,6 +1255,7 @@
           skuName: nm,
           lot: String(lot || '').trim(),
           expDate: String(expDate || '').trim(),
+          packQty: Math.max(1, parseInt(packQty, 10) || 1),
           ts: Date.now()
         };
         const keys = Object.keys(dict);
@@ -1275,10 +1276,46 @@
       const s = String(locStr || '').trim().toUpperCase();
       return s.startsWith('1F-') ? s.slice(3) : s;
     }
+    function formatExpDot1F(rawExp) {
+      const s = String(rawExp || '').trim();
+      if (!s) return '';
+      const m = s.match(/^(\d{4})[-./](\d{1,2})[-./](\d{1,2})/);
+      if (m) return `${m[1]}.${m[2].padStart(2, '0')}.${m[3].padStart(2, '0')}`;
+      return s;
+    }
     function updateFoundItemField(fIdx, field, val) {
       const it = currentFoundItems[fIdx];
       if (!it) return;
       it[field] = String(val || '');
+    }
+    function updateFoundPackQty(fIdx, rawVal) {
+      const it = currentFoundItems[fIdx];
+      if (!it) return;
+      const prevPack = it.packQty > 0 ? it.packQty : 1;
+      const newPack = Math.max(1, parseInt(rawVal, 10) || 1);
+      it.packQty = newPack;
+
+      const lblEl = document.getElementById(`foundBoxLbl_${fIdx}`);
+      if (lblEl) lblEl.textContent = `박스 수 (×${newPack})`;
+      const subEl = document.getElementById(`foundPackSub_${fIdx}`);
+      if (subEl) subEl.textContent = String(newPack);
+
+      const boxEl = document.getElementById(`foundBox_${fIdx}`);
+      const remEl = document.getElementById(`foundRem_${fIdx}`);
+      const actEl = document.getElementById(`foundAct_${fIdx}`);
+      if (!boxEl || !remEl || !actEl) return;
+
+      const curAct = Number(actEl.value) || 0;
+      if (prevPack === 1 && curAct === 1 && newPack > 1) {
+        it.actualQty = newPack;
+        boxEl.value = 1;
+        remEl.value = 0;
+        actEl.value = newPack;
+      } else {
+        it.actualQty = curAct;
+        boxEl.value = Math.floor(curAct / newPack);
+        remEl.value = curAct % newPack;
+      }
     }
 
     function openAuditModalForCode(rawCode) {
@@ -2302,6 +2339,7 @@
 
       // 3순위: 1층 로컬 바코드 사전 조회 후 없으면 바코드 번호 자동 입력 상태로 추가
       const dictHit = lookup1FBarcodeDict(code);
+      const dictPack = (dictHit && Number(dictHit.packQty) > 0) ? Number(dictHit.packQty) : 1;
       addFoundItemEntry({
         skuId: code,
         skuName: dictHit ? dictHit.skuName : `미등록 바코드 (${code})`,
@@ -2309,8 +2347,8 @@
         expDate: dictHit ? (dictHit.expDate || '') : '',
         palletId: '',
         originLoc: '',
-        packQty: 1,
-        actualQty: 1,
+        packQty: dictPack,
+        actualQty: dictPack,
         sourceLabel: dictHit ? `💾 기억된 바코드 (${code})` : `🆕 바코드 스캔 (${code})`
       });
       showToast(dictHit
@@ -2464,6 +2502,7 @@
       document.getElementById('foundAcDropdown').classList.remove('open');
 
       const dictHit = lookup1FBarcodeDict(raw);
+      const dictPack = (dictHit && Number(dictHit.packQty) > 0) ? Number(dictHit.packQty) : 1;
       addFoundItemEntry({
         skuId: raw,
         skuName: dictHit ? dictHit.skuName : raw,
@@ -2471,8 +2510,8 @@
         expDate: dictHit ? (dictHit.expDate || '') : '',
         palletId: '',
         originLoc: '',
-        packQty: 1,
-        actualQty: 1,
+        packQty: dictPack,
+        actualQty: dictPack,
         sourceLabel: dictHit ? '💾 기억된 품목' : '✏️ 직접 입력'
       });
     }
@@ -2521,7 +2560,7 @@
               <div>
                 <span class="badge badge-extra" style="margin-left:0; margin-bottom:3px;">${escapeHtml(it.sourceLabel || '실물 발견')}</span>
                 <div class="audit-item-sku">[${escapeHtml(it.skuId)}] ${escapeHtml(it.skuName)}</div>
-                <div class="audit-item-sub">${isValidLotToken(it.palletId) ? `제품LOT(PLT): <strong style="color:#38bdf8;">${escapeHtml(it.palletId)}</strong> · ` : ''}${isValidLotToken(it.lot) ? `입고/상세: <strong>${escapeHtml(it.lot)}</strong> · ` : ''}입수: ${pack} EA</div>
+                <div class="audit-item-sub">${isValidLotToken(it.palletId) ? `제품LOT(PLT): <strong style="color:#38bdf8;">${escapeHtml(it.palletId)}</strong> · ` : ''}${isValidLotToken(it.lot) ? `입고/상세: <strong>${escapeHtml(it.lot)}</strong> · ` : ''}입수: <span id="foundPackSub_${fIdx}">${pack}</span> EA</div>
                 ${originBadge}
               </div>
               <button type="button" class="btn-mini" onclick="removeFoundItem(${fIdx})">삭제</button>
@@ -2529,23 +2568,27 @@
             ${(selectedFloor === '1F' || String(it.skuName || '').startsWith('미등록 바코드') || String(it.sourceLabel || '').includes('직접 입력') || String(it.sourceLabel || '').includes('바코드 스캔') || String(it.sourceLabel || '').includes('기억된')) ? `
             <div class="found-1f-fields">
               <div class="found-1f-fld">
-                <label>제품명 (1회 입력 시 같은 바코드 자동 기억)</label>
-                <input type="text" id="foundName_${fIdx}" value="${escapeHtml(String(it.skuName || '').startsWith('미등록 바코드') ? '' : (it.skuName || ''))}" placeholder="예: 롬앤 글래스팅 컬러 글로스 S09" oninput="updateFoundItemField(${fIdx}, 'skuName', this.value)">
+                <label>제품명 (1회 입력 시 바코드·입수량 자동 기억)</label>
+                <input type="text" id="foundName_${fIdx}" value="${escapeHtml(String(it.skuName || '').startsWith('미등록 바코드') ? '' : (it.skuName || ''))}" placeholder="예: 롬앤 쥬시래스팅틴트 36 피치허니비" oninput="updateFoundItemField(${fIdx}, 'skuName', this.value)">
               </div>
-              <div class="found-1f-row">
-                <div class="found-1f-fld">
-                  <label>제조일자 / LOT</label>
-                  <input type="text" id="foundLot_${fIdx}" value="${escapeHtml(it.lot || '')}" placeholder="예: 2025-05-17" oninput="updateFoundItemField(${fIdx}, 'lot', this.value)">
-                </div>
+              <div class="found-1f-row3">
                 <div class="found-1f-fld">
                   <label>유통일자</label>
-                  <input type="text" id="foundExp_${fIdx}" value="${escapeHtml(it.expDate || '')}" placeholder="예: 2028-05-16" oninput="updateFoundItemField(${fIdx}, 'expDate', this.value)">
+                  <input type="text" id="foundExp_${fIdx}" value="${escapeHtml(it.expDate || '')}" placeholder="2027.08.20" oninput="updateFoundItemField(${fIdx}, 'expDate', this.value)">
+                </div>
+                <div class="found-1f-fld">
+                  <label>LOT</label>
+                  <input type="text" id="foundLot_${fIdx}" value="${escapeHtml(it.lot || '')}" placeholder="SGZ" oninput="updateFoundItemField(${fIdx}, 'lot', this.value)">
+                </div>
+                <div class="found-1f-fld">
+                  <label>입수량</label>
+                  <input type="number" id="foundPack_${fIdx}" value="${pack}" min="1" placeholder="180" oninput="updateFoundPackQty(${fIdx}, this.value)">
                 </div>
               </div>
             </div>` : ''}
             <div class="calc-grid" style="margin-top:8px;">
               <div class="calc-field">
-                <label>박스 수 (×${pack})</label>
+                <label id="foundBoxLbl_${fIdx}">박스 수 (×${pack})</label>
                 <input type="number" id="foundBox_${fIdx}" value="${boxes}" min="0" oninput="recalcFoundFromBox(${fIdx})">
                 <div class="box-step-row">
                   <button type="button" class="btn-box-step" onclick="stepFoundBox(${fIdx}, -1)">-1박스</button>
@@ -2702,15 +2745,17 @@
         const nameEl = document.getElementById(`foundName_${fIdx}`);
         const lotEl = document.getElementById(`foundLot_${fIdx}`);
         const expEl = document.getElementById(`foundExp_${fIdx}`);
+        const packEl = document.getElementById(`foundPack_${fIdx}`);
         if (nameEl && nameEl.value.trim()) it.skuName = nameEl.value.trim();
         if (lotEl) it.lot = lotEl.value.trim();
         if (expEl) it.expDate = expEl.value.trim();
+        if (packEl) it.packQty = Math.max(1, parseInt(packEl.value, 10) || 1);
 
         const actEl = document.getElementById(`foundAct_${fIdx}`);
         const qty = actEl ? (Number(actEl.value) || 0) : (Number(it.actualQty) || 0);
         if (qty > 0) {
           if (fl === '1F') {
-            save1FBarcodeDictEntry(it.skuId, it.skuName, it.lot, it.expDate);
+            save1FBarcodeDictEntry(it.skuId, it.skuName, it.lot, it.expDate, it.packQty);
           }
           const baseLot = formatAuditLotForSheet(it.palletId, it.lot);
           const origPart = (it.originLoc && !baseLot.includes(`원위치:${it.originLoc}`)) ? `원위치:${it.originLoc}` : '';
@@ -2865,16 +2910,45 @@
         return;
       }
       rows.sort((a, b) => compareLocZoneTierBay(a.loc, b.loc) || String(a.skuId || '').localeCompare(String(b.skuId || '')));
-      const header = ['로케이션', '바코드/SKU', '제품명', '제조일자/LOT', '유통일자', '실사수량', '구분', '실사자', '메모'].join('\t');
+
+      if (selectedFloor === '1F') {
+        const header1F = ['순번', '로케이션', '바코드', '제품명', '유통일자', 'LOT', '입수량', '전산수량', '1차', '2차', '비고'].join('\t');
+        const body1F = rows.map((it, idx) => {
+          const isEmp = (!it.isExtra && it.skuId === 'EMPTY');
+          const sc = parseSecondCheckMeta(it.memo);
+          const curAct = Number(it.actualQty) || 0;
+          const firstChk = (sc.hasSecond && sc.firstQty !== null) ? sc.firstQty : curAct;
+          const secondChk = sc.hasSecond ? (sc.secondQty !== null ? sc.secondQty : curAct) : '';
+          const cleanM = stripSecondCheckTags(it.memo || '');
+          const remark = cleanM || (isEmp ? '빈셀' : '전산외');
+          return [
+            idx + 1,
+            strip1FPrefixForExport(it.loc),
+            isEmp ? '' : (it.skuId || ''),
+            isEmp ? '(빈 셀 확인)' : (it.skuName || ''),
+            isEmp ? '' : formatExpDot1F(it.expDate || ''),
+            isEmp ? '' : (it.lot || ''),
+            isEmp ? '' : (Number(it.packQty) || 1),
+            Number(it.sysQty) || 0,
+            firstChk,
+            secondChk,
+            remark
+          ].join('\t');
+        });
+        copyToClipboard(header1F + '\n' + body1F.join('\n'), `📋 1층 재고조사 리스트 ${rows.length}건 복사 완료! 엑셀 양식에 바로 붙여넣으세요.`);
+        return;
+      }
+
+      const header = ['로케이션', '바코드/SKU', '제품명', 'LOT', '유통일자', '입수량', '실사수량', '구분', '실사자', '메모'].join('\t');
       const body = rows.map(it => {
         const isEmp = (!it.isExtra && it.skuId === 'EMPTY');
-        const locOut = (selectedFloor === '1F') ? strip1FPrefixForExport(it.loc) : (it.loc || '');
         return [
-          locOut,
+          it.loc || '',
           isEmp ? '' : (it.skuId || ''),
           isEmp ? '(빈 셀 확인)' : (it.skuName || ''),
           isEmp ? '' : (it.lot || ''),
           isEmp ? '' : (it.expDate || ''),
+          isEmp ? '' : (Number(it.packQty) || 1),
           Number(it.actualQty) || 0,
           isEmp ? '빈셀' : (it.judge || '실사완료'),
           it.worker || '',
@@ -3077,59 +3151,107 @@
       const wb = XLSX.utils.book_new();
 
       if (selectedFloor === '1F') {
-        const oneFAoa = [
-          ['순번', '로케이션', '바코드', '제품명', '제조일자/LOT', '유통일자', '실사수량(EA)', '구분', '실사자', '메모', '실사일시']
-        ];
+        const now1 = new Date();
+        const dotDate = `${now1.getFullYear()}.${String(now1.getMonth() + 1).padStart(2, '0')}.${String(now1.getDate()).padStart(2, '0')}`;
         const audited1FRows = [];
+        const zoneFoundSet = new Set();
+        const firstWorkers = new Set();
+        const secondWorkers = new Set();
+
         merged.forEach(it => {
           if (it.floor !== '1F') return;
           if (selectedZones.size > 0 && !selectedZones.has(it.zone)) return;
           audited1FRows.push(it);
+          if (it.zone) zoneFoundSet.add(it.zone);
+          if (it.worker) firstWorkers.add(it.worker);
+          const sc0 = parseSecondCheckMeta(it.memo);
+          if (sc0.hasSecond && sc0.secondWorker) secondWorkers.add(sc0.secondWorker);
         });
         audited1FRows.sort((a, b) => compareLocZoneTierBay(a.loc, b.loc) || String(a.skuId || '').localeCompare(String(b.skuId || '')));
+
+        const zoneLbl = selectedZones.size > 0
+          ? Array.from(selectedZones).sort(compareZoneCodes).join(', ')
+          : (zoneFoundSet.size > 0 ? Array.from(zoneFoundSet).sort(compareZoneCodes).join(', ') : 'B01~B11');
+        const w1Str = firstWorkers.size > 0 ? Array.from(firstWorkers).join(', ') : (workerHdr || '');
+        const w2Str = secondWorkers.size > 0 ? Array.from(secondWorkers).join(', ') : '';
+
+        // 1층 현장 재고조사 리스트 양식 1:1 매칭 (11열)
+        const oneFAoa = [
+          [`${dotDate} 이천1풀필먼트센터 롬앤/아시아 재고조사 리스트`, '', '', '', '', '', '', '', '1차검수자', '2차검수자', 'KEY -IN'],
+          [`로케이션존 : ${zoneLbl}`, '', '', '', '', '', '', '', w1Str, w2Str, ''],
+          ['순번', '로케이션', '바코드', '제품명', '유통일자', 'LOT', '입수량', '전산수량', '1차', '2차', '비고']
+        ];
+        const raw1FAoa = [
+          ['순번', '로케이션', '바코드', '제품명', '유통일자', 'LOT', '입수량', '전산수량', '1차', '2차', '비고', '실사자', '실사일시']
+        ];
+
         let s1 = 1;
         audited1FRows.forEach(it => {
           const isEmp = (!it.isExtra && it.skuId === 'EMPTY');
+          const sc = parseSecondCheckMeta(it.memo);
+          const curAct = Number(it.actualQty) || 0;
+          const firstChk = (sc.hasSecond && sc.firstQty !== null) ? sc.firstQty : curAct;
+          const secondChk = sc.hasSecond ? (sc.secondQty !== null ? sc.secondQty : curAct) : '';
+          const cleanM = stripSecondCheckTags(it.memo || '');
+          const remark = cleanM || (isEmp ? '빈셀' : '전산외');
+          const locDisp = strip1FPrefixForExport(it.loc);
+          const expDot = isEmp ? '' : formatExpDot1F(it.expDate || '');
+          const packVal = isEmp ? '' : (Number(it.packQty) || 1);
+          const sysVal = Number(it.sysQty) || 0;
           const dtStr = it.ts ? new Date(it.ts).toLocaleString('ko-KR') : '';
-          oneFAoa.push([
+
+          const baseRow = [
             s1++,
-            strip1FPrefixForExport(it.loc),
+            locDisp,
             isEmp ? '' : (it.skuId || ''),
             isEmp ? '(빈 셀 확인)' : (it.skuName || ''),
+            expDot,
             isEmp ? '' : (it.lot || ''),
-            isEmp ? '' : (it.expDate || ''),
-            Number(it.actualQty) || 0,
-            isEmp ? '빈셀' : (it.judge || '실사완료'),
-            it.worker || '',
-            stripSecondCheckTags(it.memo || ''),
-            dtStr
-          ]);
+            packVal,
+            sysVal,
+            firstChk,
+            secondChk,
+            remark
+          ];
+          oneFAoa.push(baseRow);
+          raw1FAoa.push([...baseRow, it.worker || '', dtStr]);
         });
-        if (oneFAoa.length === 1) {
+
+        if (audited1FRows.length === 0) {
           oneFAoa.push(['', '아직 저장된 1층 실사 기록이 없습니다.', '', '', '', '', '', '', '', '', '']);
         }
+
         const ws1F = XLSX.utils.aoa_to_sheet(oneFAoa);
+        ws1F['!merges'] = [
+          { s: { r: 0, c: 0 }, e: { r: 0, c: 7 } },
+          { s: { r: 1, c: 0 }, e: { r: 1, c: 7 } }
+        ];
         ws1F['!cols'] = [
-          { wch: 6 }, { wch: 13 }, { wch: 16 }, { wch: 42 }, { wch: 14 },
-          { wch: 13 }, { wch: 12 }, { wch: 10 }, { wch: 11 }, { wch: 22 }, { wch: 19 }
+          { wch: 6 },  // 순번
+          { wch: 13 }, // 로케이션
+          { wch: 16 }, // 바코드
+          { wch: 42 }, // 제품명
+          { wch: 13 }, // 유통일자
+          { wch: 11 }, // LOT
+          { wch: 9 },  // 입수량
+          { wch: 10 }, // 전산수량
+          { wch: 10 }, // 1차
+          { wch: 10 }, // 2차
+          { wch: 16 }  // 비고
         ];
-        XLSX.utils.book_append_sheet(wb, ws1F, '1층_실사결과');
+        XLSX.utils.book_append_sheet(wb, ws1F, '재고조사_리스트');
 
-        // 전체 셀 현황 시트(B01~B11)도 보조로 첨부하되 로케이션은 B11-01-16 형식으로 정리
-        const cleanFormAoa = formAoa.map((r, ri) => ri >= 2 ? [r[0], strip1FPrefixForExport(r[1]), ...r.slice(2)] : r);
-        const wsAll1F = XLSX.utils.aoa_to_sheet(cleanFormAoa);
-        wsAll1F['!cols'] = [
-          { wch: 6 }, { wch: 13 }, { wch: 16 }, { wch: 14 }, { wch: 12 },
-          { wch: 42 }, { wch: 9 }, { wch: 12 }, { wch: 11 }, { wch: 11 },
-          { wch: 9 }, { wch: 10 }, { wch: 11 }, { wch: 20 }
+        const wsRaw1F = XLSX.utils.aoa_to_sheet(raw1FAoa);
+        wsRaw1F['!cols'] = [
+          { wch: 6 }, { wch: 13 }, { wch: 16 }, { wch: 42 }, { wch: 13 }, { wch: 11 },
+          { wch: 9 }, { wch: 10 }, { wch: 10 }, { wch: 10 }, { wch: 16 }, { wch: 12 }, { wch: 19 }
         ];
-        XLSX.utils.book_append_sheet(wb, wsAll1F, '1층_전체셀_현황');
+        XLSX.utils.book_append_sheet(wb, wsRaw1F, '실사원본_이력');
 
-        const now1 = new Date();
         const st1 = `${now1.getFullYear()}${String(now1.getMonth() + 1).padStart(2, '0')}${String(now1.getDate()).padStart(2, '0')}_${String(now1.getHours()).padStart(2, '0')}${String(now1.getMinutes()).padStart(2, '0')}`;
         const zSuf1 = selectedZones.size === 1 ? `_${Array.from(selectedZones)[0]}` : '';
-        XLSX.writeFile(wb, `1층_재고실사${zSuf1}_${st1}.xlsx`);
-        showToast(`📥 1층 실사 엑셀 저장 완료! (실사 기록 ${audited1FRows.length}건)`);
+        XLSX.writeFile(wb, `1층_재고조사리스트${zSuf1}_${st1}.xlsx`);
+        showToast(`📥 1층 재고조사 리스트 엑셀 저장 완료! (${audited1FRows.length}건)`);
         return;
       }
 
@@ -6092,13 +6214,13 @@
           const cls = ['fp-1f-btn', z === curZone ? 'fp-active' : '', cnt > 0 ? 'has-done' : ''].filter(Boolean).join(' ');
           return `<button type="button" class="${cls}" onclick="selectMapZone('${z}')">
             <span class="fp-name">${z}</span>
-            <span class="fp-cnt">${cnt > 0 ? '✓' + cnt : '300'}</span>
+            <span class="fp-cnt">${cnt > 0 ? '✓' + cnt : '360'}</span>
           </button>`;
         }).join('');
         return `
           <div class="floorplan-card">
             <div class="floorplan-head">
-              <span class="floorplan-title">🏢 1층 구역 선택 (B01~B11 · 5단×60셀)</span>
+              <span class="floorplan-title">🏢 1층 구역 선택 (B01~B11 · 00~05단×60셀)</span>
               <span style="font-size:10.5px; font-weight:800; color:#6ee7b7;">실사완료 ${totalDone1F.toLocaleString()}셀</span>
             </div>
             <div class="fp-1f-strip" id="floorPlanScroll">${btns1F}</div>
@@ -6753,7 +6875,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-19-v41.4-1f-shelf-audit';
+    const APP_BUILD_ID = '2026-12-19-v41.5-1f-list-export';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
