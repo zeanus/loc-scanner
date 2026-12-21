@@ -1,4 +1,4 @@
-/* WMS Inventory & Location Scanner Stylesheet (v41.8-20261219) */
+/* WMS Inventory & Location Scanner Stylesheet (v41.9-20261221) */
     :root {
       --primary: #2563eb;
       --floor-accent: #2563eb;
@@ -4420,4 +4420,38 @@
   background: linear-gradient(180deg, rgba(16, 185, 129, 0.28), rgba(6, 95, 70, 0.52)) !important;
   border-color: #34d399 !important;
   color: #ecfdf5 !important;
+}
+
+/* =========================================================================
+   v41.9 LIVE ALLOCATION BANNER & PUTAWAY LOCKED ALLOC CELL
+   ========================================================================= */
+.live-alloc-banner {
+  background: linear-gradient(135deg, rgba(234, 88, 12, 0.24), rgba(154, 52, 18, 0.34));
+  border: 1.5px solid #f97316;
+  border-radius: 10px;
+  padding: 9px 11px;
+  margin-bottom: 8px;
+  color: #ffedd5;
+}
+.live-alloc-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fed7aa;
+}
+.live-alloc-meta {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fde68a;
+  margin-top: 3px;
+  line-height: 1.4;
+}
+.rm-cell.st-pw-alloc {
+  background: rgba(234, 88, 12, 0.24) !important;
+  border-color: #f97316 !important;
+  color: #fdba74 !important;
+  opacity: 0.88 !important;
 }

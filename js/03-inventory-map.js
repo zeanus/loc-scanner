@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.8-20261219)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.9-20261221)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -74,7 +74,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.8 1F Edit+OCR`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.9 LiveAlloc`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -1325,6 +1325,43 @@
       }
     }
 
+
+    function renderAuditLiveAllocBanner(loc) {
+      const box = document.getElementById('auditLiveAllocBanner');
+      if (!box) return;
+      const upper = String(loc || '').trim().toUpperCase();
+      const alloc = (wmsAllocByLocMap && wmsAllocByLocMap.get(upper)) || null;
+      const sysInfo = (auditSysByLocMap && auditSysByLocMap.get(upper)) || null;
+      const sysHold = sysInfo ? (Number(sysInfo.holdQty) || 0) : 0;
+      const sysTot  = sysInfo ? (Number(sysInfo.totalQty) || 0) : 0;
+      const sysAv   = sysInfo ? (Number(sysInfo.availQty) || 0) : 0;
+
+      if (!alloc && sysHold <= 0) {
+        box.style.display = 'none';
+        box.innerHTML = '';
+        return;
+      }
+
+      const qtyVal = (alloc && Number(alloc.qty) > 0) ? Number(alloc.qty) : sysHold;
+      const toPart = (alloc && alloc.toLoc) ? ` → ${escapeHtml(alloc.toLoc)}` : '';
+      const rsnPart = (alloc && alloc.reason) ? escapeHtml(alloc.reason) : '출고 확정 마무리 전 할당 잠금';
+      const dtPart  = (alloc && alloc.workDt) ? `작업일: ${escapeHtml(alloc.workDt)}` : '';
+      const pltPart = (alloc && alloc.palletId) ? `PLT: ${escapeHtml(alloc.palletId)}` : '';
+      const skuPart = (alloc && alloc.skus && alloc.skus.length > 0) ? alloc.skus.slice(0, 2).map(s => escapeHtml(s)).join(', ') : '';
+      const availPart = sysTot > 0 ? `전산 ${sysTot.toLocaleString()}EA (가용 ${sysAv.toLocaleString()}EA)` : '';
+      const metaLine = [rsnPart, dtPart, pltPart, availPart].filter(Boolean).join(' · ');
+
+      box.style.display = 'block';
+      box.innerHTML = `
+        <div class="live-alloc-head">
+          <span>🔒 출고·이동 할당 진행중${toPart}</span>
+          <span>${qtyVal > 0 ? qtyVal.toLocaleString() + ' EA' : '할당중'}</span>
+        </div>
+        ${skuPart ? `<div class="live-alloc-meta" style="color:#fff7ed;">📦 ${skuPart}</div>` : ''}
+        <div class="live-alloc-meta">${metaLine}</div>
+      `;
+    }
+
     function openAuditModalForCode(rawCode) {
       stopPhysicalScan(false);
       isModalOpen = true;
@@ -1334,6 +1371,7 @@
 
       document.getElementById('auditModalLocDisplay').textContent = loc;
       if (typeof renderAuditDispatchBanner === 'function') renderAuditDispatchBanner(loc);
+      renderAuditLiveAllocBanner(loc);
       document.getElementById('auditModalMemo').value = '';
       document.querySelectorAll('#auditMemoChips .chip').forEach(c => c.classList.remove('active'));
       document.getElementById('foundSearchInput').value = '';
@@ -6411,6 +6449,17 @@
           topTxt = '✓빈';
           subTxt = '0';
         }
+      } else if (isRes) {
+        cls = 'st-res';
+        topTxt = '선점';
+        if (item.timestamp > 0 && (Date.now() - item.timestamp) >= STALE_RESERVE_MS) {
+          subTxt = `${Math.floor((Date.now() - item.timestamp) / 3600000)}h+`;
+        }
+      } else if (isAlloc) {
+        cls = 'st-alloc';
+        topTxt = isWarn ? '할당!' : '할당';
+        const aq = alloc ? alloc.qty : sysHoldQty;
+        if (aq > 0) subTxt = aq >= 1000 ? `${(aq / 1000).toFixed(1)}k` : `${aq}`;
       } else if (isWarn) {
         cls = 'st-warn';
         if (aInfo && (aInfo.state === 'DIFF' || aInfo.state === 'EXTRA')) {
@@ -6423,17 +6472,6 @@
           topTxt = `D-${sysInfo.minDaysToExp}`;
         }
         if (hasSysStock) subTxt = sysQty >= 1000 ? `${(sysQty / 1000).toFixed(1)}k` : `${sysQty}`;
-      } else if (isRes) {
-        cls = 'st-res';
-        topTxt = '선점';
-        if (item.timestamp > 0 && (Date.now() - item.timestamp) >= STALE_RESERVE_MS) {
-          subTxt = `${Math.floor((Date.now() - item.timestamp) / 3600000)}h+`;
-        }
-      } else if (isAlloc) {
-        cls = 'st-alloc';
-        topTxt = '할당';
-        const aq = alloc ? alloc.qty : sysHoldQty;
-        if (aq > 0) subTxt = aq >= 1000 ? `${(aq / 1000).toFixed(1)}k` : `${aq}`;
       } else if (hasSysStock) {
         cls = 'st-stock';
         const firstSys = aInfo && aInfo.firstSys;
@@ -6468,9 +6506,14 @@
           cls = (!isNaN(lvN) && lvN <= 2) ? 'st-pw-empty st-pw-low' : 'st-pw-empty';
           topTxt = '빈';
           subTxt = (!isNaN(lvN) && lvN <= 2) ? '저단★' : '적치';
+        } else if (isAlloc) {
+          cls = 'st-pw-alloc';
+          topTxt = '🔒할당';
+          const aqPw = alloc ? alloc.qty : sysHoldQty;
+          subTxt = aqPw > 0 ? (aqPw >= 1000 ? `${(aqPw / 1000).toFixed(1)}k` : `${aqPw}`) : '잠금';
         } else {
           cls = 'st-pw-dim';
-          topTxt = isAlloc ? '할당' : (isWarn ? '주의' : '재고');
+          topTxt = isWarn ? '주의' : '재고';
           subTxt = '';
         }
       } else if (mapAuditHeatmap) {
@@ -7253,7 +7296,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-19-v41.8-1f-edit-del-ocr';
+    const APP_BUILD_ID = '2026-12-21-v41.9-live-alloc-fix';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
