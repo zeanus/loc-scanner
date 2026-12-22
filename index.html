@@ -14,7 +14,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <title>빈 로케이션 · 재고조사 스캐너</title>
-  <!-- Build: 2026-12-21-v41.9-live-alloc-fix -->
+  <!-- Build: 2026-12-22-v42.0-history-wide-view -->
   <script>
     // Google Apps Script 웹 앱 URL
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbyQUV5Pm4W6Ocp06swFBZbXxHMqYfncR-emzegPJBQMjuos5LHecKB2fs1ELNvNa9M/exec';
@@ -25,7 +25,7 @@
   <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js" defer></script>
   <!-- 바코드 없는 박스라벨(GLMX081 등) 글자 자동 판독용 OCR -->
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js" defer></script>
-  <link rel="stylesheet" href="./css/app.css?v=v41.9-20261221">
+  <link rel="stylesheet" href="./css/app.css?v=v42.0-20261222">
 </head>
 <body>
 
@@ -864,12 +864,14 @@
           </div>
         </div>
 
-        <!-- 현재 로케이션 이동·변동 경위 바로 보기 -->
+        <!-- 현재 로케이션 이동·변동 경위 바로 보기 (v42.0 넓게 보기 + 한눈에/상세 토글) -->
         <div class="hist-inline-wrap" id="auditLocHistoryWrap">
           <div class="hist-inline-head">
-            <span style="font-size:11.5px; font-weight:800; color:#e2e8f0;" id="auditLocHistTitle">이 자리 이동·변동 경위 (장기 아카이브)</span>
-            <div style="display:flex; gap:5px;">
-              <button type="button" class="btn-xs" style="border-color:rgba(45,212,191,0.45); color:#5eead4;" id="btnLoadInlineHist" onclick="toggleInlineLocHistory()">불러오기 ▼</button>
+            <span style="font-size:11.5px; font-weight:800; color:#e2e8f0; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" id="auditLocHistTitle">이동·변동 경위 (장기 아카이브)</span>
+            <div style="display:flex; gap:4px; flex-shrink:0;">
+              <button type="button" class="btn-xs hist-density-btn" id="btnInlineHistDensity" onclick="toggleHistoryCompactMode()" title="한눈에/상세 전환">한눈에</button>
+              <button type="button" class="btn-xs" style="border-color:rgba(56,189,248,0.45); color:#7dd3fc;" onclick="openHistoryModal(currentAuditLoc)" title="전체화면으로 크게 보기">⛶ 크게</button>
+              <button type="button" class="btn-xs" style="border-color:rgba(45,212,191,0.45); color:#5eead4;" id="btnLoadInlineHist" onclick="toggleInlineLocHistory()">경위 불러오기 ▼</button>
             </div>
           </div>
           <div id="auditLocHistSkuPivots" style="padding:0 10px 7px 10px; background:#1e293b; display:none;"></div>
@@ -916,54 +918,59 @@
     </div>
   </div>
 
-  <!-- ================= 모달 3: 로케이션 · SKU · 파렛트 30일 이동경위 추적 ================= -->
-  <div id="historyModal" class="modal-backdrop">
-    <div class="modal-sheet" style="max-height:92vh;">
-      <div class="modal-header">
-        <span class="modal-badge audit">📜 장기 이동 · 변동 경위 추적 (누적 아카이브)</span>
-        <button type="button" class="btn-xs" onclick="closeHistoryModal()">닫기 ✕</button>
-      </div>
-
-      <div class="row-flex" style="margin-bottom:8px;">
-        <input type="text" id="historySearchInput"
-               placeholder="로케이션(3F-G03-54-05) · SKU · 파렛트ID · LOT"
-               style="text-transform:uppercase;"
-               onkeydown="if(event.key==='Enter') runHistorySearch()">
-        <button type="button" class="btn btn-audit" style="flex:0.32; padding:10px;" onclick="runHistorySearch()">추적</button>
-      </div>
-
-      <div class="hist-sum-grid" id="historySummaryGrid">
-        <div class="hist-sum-box">
-          <div class="hist-sum-num" id="hSumStock" style="color:#0284c7;">-</div>
-          <div class="hist-sum-lbl">현재 전산잔량</div>
+  <!-- ================= 모달 3: 로케이션 · SKU · 파렛트 장기 이동경위 추적 (v42.0 전체화면 플렉스 + 한눈에 보기) ================= -->
+  <div id="historyModal" class="modal-backdrop" onclick="if(event.target===this) closeHistoryModal()">
+    <div class="modal-sheet v40-flex-sheet hist-full-sheet">
+      <div class="hist-modal-hdr">
+        <div class="modal-header" style="margin-bottom:6px;">
+          <span class="modal-badge audit">📜 장기 아카이브 경위 추적</span>
+          <div style="display:flex; gap:5px; align-items:center;">
+            <button type="button" class="btn-xs hist-density-btn" id="btnModalHistDensity" onclick="toggleHistoryCompactMode()">한눈에</button>
+            <button type="button" class="btn-xs" onclick="closeHistoryModal()">닫기 ✕</button>
+          </div>
         </div>
-        <div class="hist-sum-box">
-          <div class="hist-sum-num" id="hSumIn" style="color:#16a34a;">0</div>
-          <div class="hist-sum-lbl">적치·유입</div>
+
+        <div class="row-flex" style="margin-bottom:6px; gap:5px;">
+          <input type="text" id="historySearchInput"
+                 placeholder="로케이션 · SKU · 파렛트ID · LOT"
+                 style="text-transform:uppercase; padding:7px 9px; font-size:12.5px;"
+                 onkeydown="if(event.key==='Enter') runHistorySearch()">
+          <button type="button" class="btn btn-audit" style="flex:0.26; padding:7px 6px; font-size:12.5px;" onclick="runHistorySearch()">추적</button>
         </div>
-        <div class="hist-sum-box">
-          <div class="hist-sum-num" id="hSumMove" style="color:#ea580c;">0</div>
-          <div class="hist-sum-lbl">이동·할당</div>
+
+        <div class="hist-sum-grid hist-sum-compact" id="historySummaryGrid">
+          <div class="hist-sum-box">
+            <div class="hist-sum-num" id="hSumStock" style="color:#38bdf8;">-</div>
+            <div class="hist-sum-lbl">전산잔량</div>
+          </div>
+          <div class="hist-sum-box">
+            <div class="hist-sum-num" id="hSumIn" style="color:#4ade80;">0</div>
+            <div class="hist-sum-lbl">적치·유입</div>
+          </div>
+          <div class="hist-sum-box">
+            <div class="hist-sum-num" id="hSumMove" style="color:#fb923c;">0</div>
+            <div class="hist-sum-lbl">이동·할당</div>
+          </div>
+          <div class="hist-sum-box">
+            <div class="hist-sum-num" id="hSumPick" style="color:#f87171;">0</div>
+            <div class="hist-sum-lbl">피킹출고</div>
+          </div>
         </div>
-        <div class="hist-sum-box">
-          <div class="hist-sum-num" id="hSumPick" style="color:#dc2626;">0</div>
-          <div class="hist-sum-lbl">피킹출고</div>
+
+        <div class="status-seg hist-seg-compact" id="historyTypeSeg">
+          <button type="button" class="seg-btn active" data-ht="ALL" onclick="setHistoryTypeFilter('ALL')">전체</button>
+          <button type="button" class="seg-btn" data-ht="IN" onclick="setHistoryTypeFilter('IN')">적치</button>
+          <button type="button" class="seg-btn" data-ht="MOVE" onclick="setHistoryTypeFilter('MOVE')">이동·할당</button>
+          <button type="button" class="seg-btn" data-ht="PICK" onclick="setHistoryTypeFilter('PICK')">피킹출고</button>
+          <button type="button" class="seg-btn" data-ht="ATTR" onclick="setHistoryTypeFilter('ATTR')">속성변경</button>
+        </div>
+
+        <div id="historyModalMeta" class="hist-meta-bar">
+          검색어를 입력하고 [추적]을 누르면 장기 아카이브 이동·적치·피킹 경위가 표시됩니다.
         </div>
       </div>
 
-      <div class="status-seg" id="historyTypeSeg" style="margin-bottom:9px; overflow-x:auto;">
-        <button type="button" class="seg-btn active" data-ht="ALL" onclick="setHistoryTypeFilter('ALL')">전체</button>
-        <button type="button" class="seg-btn" data-ht="IN" onclick="setHistoryTypeFilter('IN')">적치</button>
-        <button type="button" class="seg-btn" data-ht="MOVE" onclick="setHistoryTypeFilter('MOVE')">이동·할당</button>
-        <button type="button" class="seg-btn" data-ht="PICK" onclick="setHistoryTypeFilter('PICK')">피킹출고</button>
-        <button type="button" class="seg-btn" data-ht="ATTR" onclick="setHistoryTypeFilter('ATTR')">속성변경</button>
-      </div>
-
-      <div id="historyModalMeta" style="font-size:11px; color:#94a3b8; margin-bottom:6px; font-weight:700;">
-        검색어를 입력하고 [추적]을 누르면 최근 30일 입고적치·이동·피킹 경위가 요약됩니다.
-      </div>
-
-      <div id="historyModalList" style="max-height:52vh; overflow-y:auto;"></div>
+      <div id="historyModalList" class="hist-modal-list-body"></div>
     </div>
   </div>
 
@@ -1903,12 +1910,12 @@
     </div>
   </div>
 
-  <script src="./js/01-core.js?v=v41.9-20261221"></script>
-  <script src="./js/02-scanner.js?v=v41.9-20261221"></script>
-  <script src="./js/03-inventory-map.js?v=v41.9-20261221"></script>
-  <script src="./js/04-inbound.js?v=v41.9-20261221"></script>
-  <script src="./js/05-forensic.js?v=v41.9-20261221"></script>
-  <script src="./js/06-shell-ops.js?v=v41.9-20261221"></script>
+  <script src="./js/01-core.js?v=v42.0-20261222"></script>
+  <script src="./js/02-scanner.js?v=v42.0-20261222"></script>
+  <script src="./js/03-inventory-map.js?v=v42.0-20261222"></script>
+  <script src="./js/04-inbound.js?v=v42.0-20261222"></script>
+  <script src="./js/05-forensic.js?v=v42.0-20261222"></script>
+  <script src="./js/06-shell-ops.js?v=v42.0-20261222"></script>
   <div id="iosHiddenScannerHost" style="display:none;"></div>
 </body>
 </html>

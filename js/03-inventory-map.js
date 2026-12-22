@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v41.9-20261221)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v42.0-20261222)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -74,7 +74,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v41.9 LiveAlloc`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v42.0 WideHist`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -3698,29 +3698,76 @@
       showToast(`📥 재고실사지 엑셀 다운로드 완료! (총 ${seqNo - 1}행 · 1차검수 ${filledCount}건 반영)`);
     }
 
-    // ================= 30일 이동 · 변동 경위 추적 로직 =================
+    // ================= 장기 아카이브 이동 · 변동 경위 추적 로직 (v42.0 한눈에/상세 + 62vh 인라인 + 전체화면 모달) =================
+    const HIST_COMPACT_KEY = 'wms_hist_compact_mode_v1';
     let historyCacheItems = [];
     let historyTypeFilter = 'ALL';
     let historyLastFocusLoc = '';
     let inlineHistOpen = false;
     let inlineHistLoadedLoc = '';
+    let inlineHistCacheData = null; // { loc, items, summary, archiveRange }
+    let historyCompactMode = true;
+    try {
+      const savedHc = localStorage.getItem(HIST_COMPACT_KEY);
+      if (savedHc === '0') historyCompactMode = false;
+    } catch (e) {}
+
+    function syncHistoryCompactButtons() {
+      const lbl = historyCompactMode ? '📋 한눈에' : '📄 상세';
+      ['btnInlineHistDensity', 'btnModalHistDensity'].forEach(id => {
+        const b = document.getElementById(id);
+        if (!b) return;
+        b.textContent = lbl;
+        b.classList.toggle('is-compact', historyCompactMode);
+      });
+    }
+
+    function toggleHistoryCompactMode() {
+      historyCompactMode = !historyCompactMode;
+      try { localStorage.setItem(HIST_COMPACT_KEY, historyCompactMode ? '1' : '0'); } catch (e) {}
+      syncHistoryCompactButtons();
+      if (inlineHistOpen && inlineHistCacheData && inlineHistCacheData.loc === currentAuditLoc) {
+        renderInlineLocHistoryFromCache();
+      }
+      const hm = document.getElementById('historyModal');
+      if (hm && hm.classList.contains('open')) {
+        renderHistoryModalList(historyLastFocusLoc);
+      }
+      showToast(historyCompactMode ? '📋 한눈에 보기 (항목 터치 시 상세 펼침)' : '📄 상세 카드 보기');
+    }
+
+    function toggleCompactHistCard(el, ev) {
+      if (ev && ev.target && ev.target.closest('button')) return;
+      if (el) el.classList.toggle('expanded');
+    }
+
+    function formatShortHistDt(dtStr) {
+      const s = String(dtStr || '').trim();
+      const m = s.match(/^\d{4}-(\d{2}-\d{2})(?:\s+(\d{2}:\d{2}))?/);
+      if (m) return m[2] ? `${m[1]} ${m[2]}` : m[1];
+      return s;
+    }
 
     function classifyHistoryKind(evType) {
       const t = String(evType || '');
-      if (t.includes('적치')) return { kind: 'IN', cardCls: 'hc-in', badgeCls: 'hb-in' };
-      if (t.includes('피킹')) return { kind: 'PICK', cardCls: 'hc-pick', badgeCls: 'hb-pick' };
-      if (t.includes('할당') || t.includes('출고')) return { kind: 'MOVE', cardCls: 'hc-alloc', badgeCls: 'hb-alloc' };
-      if (t.includes('이동')) return { kind: 'MOVE', cardCls: 'hc-move', badgeCls: 'hb-move' };
-      return { kind: 'ATTR', cardCls: 'hc-attr', badgeCls: 'hb-attr' };
+      if (t.includes('적치')) return { kind: 'IN', cardCls: 'hc-in', badgeCls: 'hb-in', shortLbl: '적치' };
+      if (t.includes('피킹')) return { kind: 'PICK', cardCls: 'hc-pick', badgeCls: 'hb-pick', shortLbl: '피킹' };
+      if (t.includes('할당') || t.includes('출고')) return { kind: 'MOVE', cardCls: 'hc-alloc', badgeCls: 'hb-alloc', shortLbl: '할당' };
+      if (t.includes('이동')) return { kind: 'MOVE', cardCls: 'hc-move', badgeCls: 'hb-move', shortLbl: '이동' };
+      return { kind: 'ATTR', cardCls: 'hc-attr', badgeCls: 'hb-attr', shortLbl: '변경' };
     }
 
     function renderHistoryCardHtml(it, focusLoc) {
       const cls = classifyHistoryKind(it.type);
+      const stripFl = (s) => String(s || '').replace(/^3F-/, '');
       const fromTxt = it.fromLoc ? escapeHtml(it.fromLoc) : '-';
       const toTxt = it.toLoc ? escapeHtml(it.toLoc) : '-';
       const routeHtml = (it.fromLoc && it.toLoc)
         ? `${fromTxt} → ${toTxt}`
         : (it.toLoc ? toTxt : (it.fromLoc ? fromTxt : '-'));
+      const shortRouteHtml = (it.fromLoc && it.toLoc)
+        ? `${escapeHtml(stripFl(it.fromLoc))}→${escapeHtml(stripFl(it.toLoc))}`
+        : (it.toLoc ? escapeHtml(stripFl(it.toLoc)) : (it.fromLoc ? escapeHtml(stripFl(it.fromLoc)) : '-'));
 
       let qtyPrefix = '';
       if (focusLoc) {
@@ -3731,7 +3778,7 @@
       } else if (cls.kind === 'PICK') {
         qtyPrefix = '-';
       }
-      const qtyColor = qtyPrefix === '+' ? '#15803d' : (qtyPrefix === '-' ? '#b91c1c' : '#0f172a');
+      const qtyColor = qtyPrefix === '+' ? '#4ade80' : (qtyPrefix === '-' ? '#f87171' : '#f1f5f9');
 
       const metaParts = [];
       if (isValidLotToken(it.palletId)) metaParts.push(`제품LOT(PLT): <strong>${escapeHtml(it.palletId)}</strong>`);
@@ -3752,6 +3799,36 @@
       }
       if (it.toLoc && /^(B?\d+F)-/.test(it.toLoc) && it.toLoc !== focusLoc) {
         pivotBtns.push(`<button type="button" class="hist-pivot-btn" onclick="openHistoryModal('${safeTo}')">📍 ${escapeHtml(it.toLoc)}</button>`);
+      }
+
+      if (historyCompactMode) {
+        const shortDt = formatShortHistDt(it.dt);
+        const lotShort = isValidLotToken(it.palletId) ? it.palletId : (isValidLotToken(it.lot) ? it.lot : '');
+        const skuDisp = `${it.skuId ? `[${escapeHtml(it.skuId)}] ` : ''}${escapeHtml(it.skuName || '')}`;
+        return `
+          <div class="hist-card is-compact ${cls.cardCls}" onclick="toggleCompactHistCard(this, event)">
+            <div class="hist-c-row1">
+              <div class="hist-c-left">
+                <span class="hist-c-badge ${cls.badgeCls}">${escapeHtml(cls.shortLbl)}</span>
+                <span class="hist-c-dt">${escapeHtml(shortDt)}</span>
+                <span class="hist-c-route">${shortRouteHtml}</span>
+              </div>
+              <span class="hist-c-qty" style="color:${qtyColor};">${qtyPrefix}${(Number(it.qty) || 0).toLocaleString()}</span>
+            </div>
+            <div class="hist-c-row2">
+              <span class="hist-c-sku">${skuDisp || '-'}</span>
+              ${lotShort ? `<span class="hist-c-lot">${escapeHtml(lotShort)}</span>` : ''}
+            </div>
+            <div class="hist-c-expand">
+              <div class="hist-meta">
+                <div><strong>${escapeHtml(it.type || '변동')}</strong> · ${escapeHtml(it.dt || '')} · ${routeHtml}</div>
+                ${metaParts.length > 0 ? `<div>${metaParts.join(' · ')}</div>` : ''}
+                ${detailHtml}
+              </div>
+              ${pivotBtns.length > 0 ? `<div class="hist-pivot-row">${pivotBtns.join('')}</div>` : ''}
+            </div>
+          </div>
+        `;
       }
 
       return `
@@ -3776,9 +3853,32 @@
       `;
     }
 
+    function renderInlineLocHistoryFromCache() {
+      const body = document.getElementById('auditLocHistBody');
+      const d = inlineHistCacheData;
+      if (!body || !d) return;
+      const items = d.items || [];
+      const s = d.summary || {};
+      const ar = d.archiveRange || {};
+      const spanTxt = (ar.oldestDate && ar.newestDate)
+        ? `보유 ${ar.spanDays || 0}일치 (${ar.oldestDate}~${ar.newestDate})`
+        : '누적 이력';
+      if (items.length === 0) {
+        body.innerHTML = `<div style="text-align:center; padding:10px; font-size:12px; color:#94a3b8;">${escapeHtml(spanTxt)} 동안 이 로케이션의 이동·속성변경 기록이 없습니다.</div>`;
+        return;
+      }
+      const sumLine = `<div class="hist-inline-sum-bar">` +
+        `<span>${escapeHtml(spanTxt)} · 유입 <span style="color:#4ade80;">+${(s.inQty || 0).toLocaleString()}</span> · 유출 <span style="color:#f87171;">-${(s.outQty || 0).toLocaleString()}</span> (${s.totalMatched || items.length}건)</span>` +
+        `<span style="font-size:10px; color:#94a3b8;">${historyCompactMode ? '행 터치=상세' : ''}</span>` +
+        `</div>`;
+      body.innerHTML = sumLine + items.map(it => renderHistoryCardHtml(it, d.loc)).join('');
+    }
+
     function resetInlineLocHistory(loc, matchedSys) {
       inlineHistOpen = false;
       inlineHistLoadedLoc = '';
+      inlineHistCacheData = null;
+      syncHistoryCompactButtons();
       const body = document.getElementById('auditLocHistBody');
       const btn = document.getElementById('btnLoadInlineHist');
       const pivWrap = document.getElementById('auditLocHistSkuPivots');
@@ -3807,14 +3907,23 @@
     async function toggleInlineLocHistory() {
       const body = document.getElementById('auditLocHistBody');
       const btn = document.getElementById('btnLoadInlineHist');
+      const wrap = document.getElementById('auditLocHistoryWrap');
       if (!body || !btn || !currentAuditLoc) return;
 
+      syncHistoryCompactButtons();
       inlineHistOpen = !inlineHistOpen;
       body.style.display = inlineHistOpen ? 'block' : 'none';
       btn.textContent = inlineHistOpen ? '접기 ▲' : '경위 불러오기 ▼';
       if (!inlineHistOpen) return;
 
-      if (inlineHistLoadedLoc === currentAuditLoc) return;
+      if (wrap && typeof wrap.scrollIntoView === 'function') {
+        setTimeout(() => wrap.scrollIntoView({ behavior: 'smooth', block: 'start' }), 40);
+      }
+
+      if (inlineHistLoadedLoc === currentAuditLoc && inlineHistCacheData) {
+        renderInlineLocHistoryFromCache();
+        return;
+      }
       body.innerHTML = '<div style="text-align:center; padding:12px; font-size:12px; color:#94a3b8;">⏳ 장기 누적 이력 불러오는 중...</div>';
 
       try {
@@ -3823,28 +3932,25 @@
         if (!json || !json.success) throw new Error((json && json.message) || '조회 실패');
 
         inlineHistLoadedLoc = currentAuditLoc;
-        const items = json.items || [];
-        const s = json.summary || {};
-        const ar = json.archiveRange || {};
-        const spanTxt = (ar.oldestDate && ar.newestDate)
-          ? `보유 ${ar.spanDays || 0}일치 (${ar.oldestDate}~${ar.newestDate})`
-          : '누적 이력';
-        if (items.length === 0) {
-          body.innerHTML = `<div style="text-align:center; padding:10px; font-size:12px; color:#94a3b8;">${escapeHtml(spanTxt)} 동안 이 로케이션의 이동·속성변경 기록이 없습니다.</div>`;
-          return;
+        inlineHistCacheData = {
+          loc: currentAuditLoc,
+          items: json.items || [],
+          summary: json.summary || {},
+          archiveRange: json.archiveRange || {}
+        };
+        renderInlineLocHistoryFromCache();
+        if (wrap && typeof wrap.scrollIntoView === 'function') {
+          setTimeout(() => wrap.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
         }
-        const sumLine = `<div style="font-size:11px; font-weight:800; color:#e2e8f0; margin-bottom:7px; padding:5px 8px; background:#1e293b; border-radius:6px;">` +
-          `${escapeHtml(spanTxt)} 요약: 유입 <span style="color:#4ade80;">+${(s.inQty || 0).toLocaleString()}</span> · 유출 <span style="color:#f87171;">-${(s.outQty || 0).toLocaleString()}</span> (총 ${s.totalMatched || items.length}건)` +
-          `</div>`;
-        body.innerHTML = sumLine + items.map(it => renderHistoryCardHtml(it, currentAuditLoc)).join('');
       } catch (err) {
-        body.innerHTML = `<div style="text-align:center; padding:10px; font-size:12px; color:#dc2626;">불러오기 실패: ${escapeHtml(err.message || err)}</div>`;
+        body.innerHTML = `<div style="text-align:center; padding:10px; font-size:12px; color:#f87171;">불러오기 실패: ${escapeHtml(err.message || err)}</div>`;
       }
     }
 
     function openHistoryModal(initialQuery) {
       isModalOpen = true;
       historyTypeFilter = 'ALL';
+      syncHistoryCompactButtons();
       document.querySelectorAll('#historyTypeSeg .seg-btn').forEach(b => {
         b.classList.toggle('active', b.dataset.ht === 'ALL');
       });
@@ -7296,7 +7402,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-21-v41.9-live-alloc-fix';
+    const APP_BUILD_ID = '2026-12-22-v42.0-history-wide-view';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
