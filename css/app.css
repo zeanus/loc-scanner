@@ -1,4 +1,4 @@
-/* WMS Inventory & Location Scanner Stylesheet (v42.0-20261222) */
+/* WMS Inventory & Location Scanner Stylesheet (v42.1-20261222) */
     :root {
       --primary: #2563eb;
       --floor-accent: #2563eb;
@@ -4623,6 +4623,13 @@
   margin-top: 6px;
   padding-top: 5px;
   border-top: 1px dashed #334155;
+  cursor: text;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.hist-c-route, .hist-c-sku, .hist-c-lot {
+  user-select: text;
+  -webkit-user-select: text;
 }
 .hist-card.is-compact.expanded .hist-c-expand {
   display: block;

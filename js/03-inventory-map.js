@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v42.0-20261222)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v42.1-20261222)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -74,7 +74,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v42.0 WideHist`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v42.1 HistCopyFix`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -3737,8 +3737,24 @@
     }
 
     function toggleCompactHistCard(el, ev) {
-      if (ev && ev.target && ev.target.closest('button')) return;
+      if (ev && ev.target) {
+        if (ev.target.closest('button') || ev.target.closest('a') || ev.target.closest('input')) return;
+        // 상세영역(.hist-c-expand) 클릭·드래그·블록지정 시에는 절대 접히지 않도록 보호
+        if (ev.target.closest('.hist-c-expand')) return;
+      }
+      // 상단 요약줄에서도 텍스트 드래그(블록지정) 중이면 접힘 방지
+      try {
+        const sel = window.getSelection ? window.getSelection() : null;
+        if (sel && String(sel.toString() || '').trim().length > 0) return;
+      } catch (e) {}
       if (el) el.classList.toggle('expanded');
+    }
+
+    function copyHistCardText(btn) {
+      const card = btn ? btn.closest('.hist-card') : null;
+      const raw = card ? card.getAttribute('data-copy') : '';
+      if (!raw) return;
+      copyToClipboard(raw, '📋 이력 내역 복사 완료!');
     }
 
     function formatShortHistDt(dtStr) {
@@ -3801,12 +3817,29 @@
         pivotBtns.push(`<button type="button" class="hist-pivot-btn" onclick="openHistoryModal('${safeTo}')">📍 ${escapeHtml(it.toLoc)}</button>`);
       }
 
+      const routePlain = (it.fromLoc && it.toLoc)
+        ? `${it.fromLoc} → ${it.toLoc}`
+        : (it.toLoc || it.fromLoc || '-');
+      const copyLine = [
+        `[${it.type || '변동'}]`,
+        it.dt || '',
+        routePlain,
+        it.skuId ? `[${it.skuId}] ${it.skuName || ''}`.trim() : (it.skuName || ''),
+        `${qtyPrefix}${(Number(it.qty) || 0).toLocaleString()}EA`,
+        isValidLotToken(it.palletId) ? `PLT:${it.palletId}` : '',
+        isValidLotToken(it.lot) ? `LOT:${it.lot}` : '',
+        it.worker || '',
+        it.detail || ''
+      ].filter(Boolean).join(' | ');
+      const safeCopyAttr = escapeHtml(copyLine);
+      pivotBtns.push(`<button type="button" class="hist-pivot-btn" style="border-color:rgba(250,204,21,0.45); color:#fde047;" onclick="copyHistCardText(this)">📋 복사</button>`);
+
       if (historyCompactMode) {
         const shortDt = formatShortHistDt(it.dt);
         const lotShort = isValidLotToken(it.palletId) ? it.palletId : (isValidLotToken(it.lot) ? it.lot : '');
         const skuDisp = `${it.skuId ? `[${escapeHtml(it.skuId)}] ` : ''}${escapeHtml(it.skuName || '')}`;
         return `
-          <div class="hist-card is-compact ${cls.cardCls}" onclick="toggleCompactHistCard(this, event)">
+          <div class="hist-card is-compact ${cls.cardCls}" data-copy="${safeCopyAttr}" onclick="toggleCompactHistCard(this, event)">
             <div class="hist-c-row1">
               <div class="hist-c-left">
                 <span class="hist-c-badge ${cls.badgeCls}">${escapeHtml(cls.shortLbl)}</span>
@@ -3832,7 +3865,7 @@
       }
 
       return `
-        <div class="hist-card ${cls.cardCls}">
+        <div class="hist-card ${cls.cardCls}" data-copy="${safeCopyAttr}">
           <div class="hist-card-top">
             <div>
               <span class="hist-badge ${cls.badgeCls}">${escapeHtml(it.type || '변동')}</span>
@@ -7402,7 +7435,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-22-v42.0-history-wide-view';
+    const APP_BUILD_ID = '2026-12-22-v42.1-hist-copy-fix';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
