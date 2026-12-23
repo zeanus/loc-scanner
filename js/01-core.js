@@ -1,4 +1,4 @@
-// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v42.1-20261222)
+// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v42.2-20261223)
     // =========================================================================
     // ★ 층별 독립 설정 ★
     // =========================================================================
@@ -586,9 +586,11 @@
         const sysQty = Number(r[9]) || 0;
         const availQty = (r[10] !== undefined && r[10] !== '') ? (Number(r[10]) || 0) : sysQty;
         const unavailQty = Number(r[11]) || 0;
-        const allocQty = (r[13] !== undefined && r[13] !== '') ? (Number(r[13]) || 0) : Math.max(0, sysQty - availQty);
-        const holdQty = Math.max(unavailQty, allocQty);
-        const isAllocated = (typeof r[14] === 'boolean') ? r[14] : (holdQty > 0);
+        const rawAllocQty = (r[13] !== undefined && r[13] !== '') ? (Number(r[13]) || 0) : Math.max(0, sysQty - availQty);
+        // v42.2: 보류·불량·파손(abnormal) 자체의 비가용 수량은 '할당'으로 오집계하지 않고 '보류·이상'으로 분리
+        const allocQty = abnormal ? 0 : rawAllocQty;
+        const holdQty = abnormal ? 0 : Math.max(unavailQty, allocQty);
+        const isAllocated = abnormal ? false : ((typeof r[14] === 'boolean') ? r[14] : (holdQty > 0));
 
         if (loc) {
           if (!auditSysByLocMap.has(loc)) {
