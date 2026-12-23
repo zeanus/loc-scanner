@@ -1,4 +1,4 @@
-// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v42.2-20261223)
+// Module 01: Core Config, State, IndexedDB Offline Cache & Sync Queue (v42.3-20261223)
     // =========================================================================
     // ★ 층별 독립 설정 ★
     // =========================================================================
@@ -1270,6 +1270,7 @@
         wmsAllocByLocMap.forEach((allocInfo, locKey) => {
           const upperLoc = String(locKey || '').trim().toUpperCase();
           if (!upperLoc || !upperLoc.startsWith(prefix)) return;
+          if (upperLoc.includes('브랜드출고')) return;
           const parsed = parseCodeParts(upperLoc, selectedFloor);
 
           if (map.has(upperLoc)) {

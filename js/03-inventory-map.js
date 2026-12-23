@@ -1,4 +1,4 @@
-// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v42.2-20261223)
+// Module 03: Inventory List, Audit Modal, OCR/Search, History, 2D Rack Map & PWA Update (v42.3-20261223)
     // ================= 스크롤 및 통합 데이터 로드 =================
     function scrollToTop() {
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -74,7 +74,7 @@
           lastAuditFetchTs = Date.now();
           if (pcSyncMeta && pcSyncMeta.syncMs) lastAuditSyncedPcMs = pcSyncMeta.syncMs;
           AuditCacheDB.save(reqFloor, auditJson.sysRows, auditJson.results || [], locPutawayDateMap, auditJson.putaways || [], locLastActMap, wmsExclusionsRaw, wmsIslandEmptiesMap);
-          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v42.2 AllocHoldSep`;
+          if (syncEl) syncEl.textContent = `📦 전산재고 ${auditSysRows.length.toLocaleString()}행 · v42.3 RackAllocMap`;
         }
 
         serverData = (json.success && Array.isArray(json.data)) ? json.data : [];
@@ -7435,7 +7435,7 @@
       }
     }
 
-    const APP_BUILD_ID = '2026-12-23-v42.2-alloc-hold-sep';
+    const APP_BUILD_ID = '2026-12-23-v42.3-rack-alloc-map';
     let pwaSwReg = null;
     let pwaWaitingWorker = null;
     let pwaRemoteBuildId = '';
